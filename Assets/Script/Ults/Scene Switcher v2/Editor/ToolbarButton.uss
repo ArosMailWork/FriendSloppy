@@ -1,0 +1,43 @@
+/* Container bao quanh */
+.toolbar-group-container {
+    flex-direction: row;
+    align-items: center;
+    height: 22px;
+    margin-left: 4px;
+    margin-right: 4px;
+    /* Viền bao quanh cả cụm */
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0.5);
+    background-color: #202020;
+}
+
+
+.toolbar-tech-button {
+    height: 22px;
+    padding-left: 10px;
+    padding-right: 10px;
+    -unity-font-style: bold;
+    font-size: 10px; /* Chữ nhỏ gọn, sắc nét */
+    color: #A0A0A0;
+    -unity-text-align: middle-center;
+    background-color: rgba(255, 255, 255, 0); /* Trong suốt để lấy màu container */
+}
+
+/* Hiệu ứng Hover: Sáng lên + đổi màu chữ sang trắng/cyan */
+.toolbar-tech-button:hover {
+    background-color: #383838;
+    color: #FFFFFF;
+}
+
+/* Active/Click effect */
+.toolbar-tech-button:active {
+    background-color: #151515;
+    color: #888888;
+}
+
+/* Đường kẻ ngăn cách giữa 2 nút */
+.tech-separator {
+    width: 1px;
+    height: 14px;
+    background-color: #444444;
+}

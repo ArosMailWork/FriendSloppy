@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- Container chính -->
+    <ui:VisualElement name="scene-switcher-toolbar-button-container" class="toolbar-group-container">
+        
+        <!-- Nút Scenes -->
+        <ui:Label name="scene-switcher-toolbar-button" 
+                  class="toolbar-tech-button btn-left" 
+                  text="SCENES" 
+                  tooltip="Switch Bookmarked Scene" />
+
+        <!-- Separator (đường kẻ dọc trang trí) -->
+        <ui:VisualElement class="tech-separator" />
+
+        <!-- Nút Combos -->
+        <ui:Label name="combo-switcher-toolbar-button" 
+                  class="toolbar-tech-button btn-right" 
+                  text="COMBOS" 
+                  tooltip="Select Scene Combo" />
+
+    </ui:VisualElement>
+</ui:UXML>

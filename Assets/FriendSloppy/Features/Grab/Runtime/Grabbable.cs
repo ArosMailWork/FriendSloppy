@@ -103,8 +103,8 @@ namespace FriendSloppy.Features.Grab
             public Rigidbody playerBody;
         }
 
-        private static readonly HashSet<Grabbable> ServerHeld = new HashSet<Grabbable>();   // server: props with holders
-        private static readonly Dictionary<uint, float> LastRequest = new Dictionary<uint, float>(); // server: rate limit per player
+        // No static state here: domain reload is disabled, so statics would leak Time.time values and netIds into the next Play session.
+        private readonly Dictionary<uint, float> _lastRequests = new Dictionary<uint, float>(); // server: rate limit per player
         private readonly Dictionary<uint, ServerHold> _serverHolds = new Dictionary<uint, ServerHold>();
         private readonly List<uint> _toRemove = new List<uint>();
         private readonly Dictionary<uint, float> _releaseTimes = new Dictionary<uint, float>(); // server: when each player let go
@@ -134,11 +134,7 @@ namespace FriendSloppy.Features.Grab
         public override void OnStartServer() => ApplyBodyMode();
         public override void OnStartClient() => ApplyBodyMode();
 
-        public override void OnStopServer()
-        {
-            ServerHeld.Remove(this);
-            ClearViews();
-        }
+        public override void OnStopServer() => ClearViews();
 
         public override void OnStopClient() => ClearViews();
 
@@ -230,11 +226,7 @@ namespace FriendSloppy.Features.Grab
                 break;
             }
             _serverHolds.Remove(playerNetId);
-            if (holders.Count == 0)
-            {
-                ServerHeld.Remove(this);
-                _gate?.ServerHeldChanged(false);
-            }
+            if (holders.Count == 0) _gate?.ServerHeldChanged(false);
         }
 
         // ---- commands (holder client -> server) ----
@@ -249,9 +241,9 @@ namespace FriendSloppy.Features.Grab
             uint id = player.netId;
 
             if (holders.Count >= maxHolders || IsHeldBy(id)) return;
-            if (LastRequest.TryGetValue(id, out float last) && Time.time - last < MinRequestInterval) return;
-            LastRequest[id] = Time.time;
-            foreach (Grabbable other in ServerHeld) if (other.IsHeldBy(id)) return; // one prop per player
+            if (_lastRequests.TryGetValue(id, out float last) && Time.time - last < MinRequestInterval) return;
+            _lastRequests[id] = Time.time;
+            if (ServerIsHoldingAny(id)) return; // one prop per player
 
             Vector3 anchorWorld = transform.TransformPoint(anchorLocal);
             if ((player.transform.position - anchorWorld).sqrMagnitude > maxGrabRange * maxGrabRange) return;
@@ -263,9 +255,17 @@ namespace FriendSloppy.Features.Grab
                 target = anchorWorld, startTime = Time.time, lastUpdate = Time.time, lastCommand = Time.time,
                 playerBody = player.GetComponent<Rigidbody>(),
             };
-            ServerHeld.Add(this);
             if (holders.Count == 1) _gate?.ServerHeldChanged(true);
             Body.WakeUp();
+        }
+
+        // Looks at the live spawned objects (not a cached list), so it can never go stale.
+        private static bool ServerIsHoldingAny(uint playerNetId)
+        {
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+                foreach (NetworkBehaviour behaviour in identity.NetworkBehaviours)
+                    if (behaviour is Grabbable prop && prop.IsHeldBy(playerNetId)) return true;
+            return false;
         }
 
         /// <summary>Holder -> server, ~20x per second: where the holder wants the grab point to be (world space).</summary>

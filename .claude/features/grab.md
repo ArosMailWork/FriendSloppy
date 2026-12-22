@@ -35,6 +35,9 @@ Prop transform: NetworkTransformUnreliable ServerToClient; clients' Rigidbody is
 Simulation per holder (n holders): spring `k = (mass/n) * spring`, damping against the holder player's velocity; the SPRING force is capped at `playerStrength * strengthMultiplier * 9.81` N, damping is added on top. Gravity stays on. Angular velocity damped and clamped. Throw speed = `Lerp(throwMinSpeed, throwMaxSpeed, charge) * clamp(strength*mult / mass, minThrowScale, 1)`.
 `IsTooHeavy` / `LiftCapacity` = `mass > holders * playerStrength * strengthMultiplier`, computed on every copy from the SyncList.
 
+## No statics for server state (domain reload is OFF)
+Project Settings > Editor > Enter Play Mode Options disables domain reload (fast Play, keep it), so C# statics survive into the next Play session while `Time.time` restarts near 0 and netIds repeat. A static rate-limit table once made the server silently reject every grab in the second session. `Grabbable` therefore keeps NO static server state: the request rate limit is per prop instance, and "one prop per player" scans `NetworkServer.spawned`. Keep it that way; a static that is truly needed must be reset with `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`.
+
 ## Tunables (defaults)
 `Grabbable` (per prop): `canBeGrabbed` true, `maxGrabRange` 6 m, `maxHolders` 4, `holdDistanceOverride` 0, `playerStrength` 45 kg, `strengthMultiplier` 1, `spring` 80, `dampingRatio` 1, `maxAngularSpeed` 8, `angularDamping` 4, `breakDistance` 3.5 m, `breakGraceTime` 0.75 s, `throwMinSpeed` 3, `throwMaxSpeed` 16, `minThrowScale` 0.1, `beam` (`GrabBeam.Style`): see Beam.
 `PlayerGrabber`: `grabRange` 4, `grabRadius` 0.25, `aimMask`, hold distance 1..3.5 m, `scrollStep` 0.35, `sendRate` 20 Hz, `chargeTime` 1.2 s, `regrabCooldown` 0.25, `requestTimeout` 2.

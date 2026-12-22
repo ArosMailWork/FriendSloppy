@@ -3,7 +3,8 @@
     "rootNamespace": "FriendSloppy.Audio.Editor",
     "references": [
         "FriendSloppy.Audio",
-        "FMODUnity"
+        "FMODUnity",
+        "Mirror"
     ],
     "includePlatforms": [
         "Editor"

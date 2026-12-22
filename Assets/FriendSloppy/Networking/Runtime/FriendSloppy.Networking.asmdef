@@ -4,7 +4,8 @@
     "references": [
         "FriendSloppy.Core",
         "FriendSloppy.Input",
-        "Mirror"
+        "Mirror",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

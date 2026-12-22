@@ -57,6 +57,8 @@ Throw release -> CmdThrowItem(vel, dir, force, torque) -> clamps -> Item.ServerT
 Delete `Features/HandItems/` (and `Features/CarryPlayer/`, which depends on it), remove `PlayerInventory`/`Item` components from prefabs, delete `App/Runtime/HandItemsHudBinding.cs` + its line in `LocalPlayerBinder` and the asmdef references in App/UI. UI scripts `InteractionUIPanel`, `HeldItemActionPanel`, `ItemInfo/*` use `PlayerInventory/Item/SpawnableSO` directly: delete them too or they will not compile. Interact, Grab and Player keep working.
 
 ## Known risks
+- Item `NetworkTransform`/`NetworkRigidbody*` MUST have `syncDirection = ServerToClient` (the server simulates thrown items). Mirror's `Reset()` (AddComponent in the editor) defaults it to `ClientToServer`; then the host is not the owner and `NetworkRigidbodyUnreliable.FixedUpdate` forces `isKinematic = true` every physics step, so a thrown item froze mid-air with zero velocity. `FPSTestSceneBuilder.BuildHandBall` sets it; do the same on real item prefabs.
+- Taking an item out of a pocket (1/2/3, scroll) re-parents it to `handTransform` in `Item.SetHandEnter` (it used to stay under the pocket, away from the hand).
 - Items have no server knowledge of the client-side hands lock: a modified client could still pick up while grabbing (harmless, Grab drops itself on `HandsChanged`).
 - `Item.onThrowVfx` is optional (HandBall in FPSTest has none): `RpcOnThrow` returns early without it. An exception inside any `[ClientRpc]` makes Mirror disconnect that client (the host's own connection too), so Rpc bodies must never touch optional references unguarded.
 - If the server gives an item while another feature owns the hands the claim fails silently (the item is in hand, the lock is not ours).

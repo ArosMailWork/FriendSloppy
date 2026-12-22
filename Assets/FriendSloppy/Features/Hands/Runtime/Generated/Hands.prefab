@@ -161,6 +161,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FriendSloppy.Features.Hands::FriendSloppy.Features.Hands.HandMotion
   gestureFade: 8
+  gestureMotionWeight: 0.5
   breath:
     period: 3.5
     height: 0.008

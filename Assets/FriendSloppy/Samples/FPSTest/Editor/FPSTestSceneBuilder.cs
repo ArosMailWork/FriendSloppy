@@ -774,6 +774,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             model.GetComponent<MeshRenderer>().sharedMaterial = _ballMat;
             var nrb = go.AddComponent<NetworkRigidbodyUnreliable>(); // Item switches it off while in the hand
             nrb.target = go.transform;
+            // AddComponent defaults a NetworkTransform to ClientToServer: the host is then not the owner and Mirror forces the Rigidbody kinematic every FixedUpdate (thrown ball froze mid-air). The server simulates items.
+            nrb.syncDirection = SyncDirection.ServerToClient;
             var item = go.AddComponent<Item>();
             SetString(item, "interactableName", "Ball");
             SetString(item, "tooltipMessage", "[E] Pick Up");

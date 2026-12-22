@@ -657,6 +657,7 @@ namespace FriendSloppy.Features.HandItems
         private void SetHandEnter(PlayerInventory playerInventory)
         {
             isInPocket = false;
+            transform.SetParent(playerInventory.handTransform); // coming from a pocket the item is still parented to it
             transform.localPosition = Vector3.zero;
             transform.localRotation = Quaternion.identity;
             modelTransform.localPosition = Vector3.zero;

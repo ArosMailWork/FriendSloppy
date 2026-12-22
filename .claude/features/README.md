@@ -15,4 +15,5 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Grab | [grab.md](grab.md) | Plug-and-play physics grab & carry (`Features/Grab`): `Grabbable` prop + `PlayerGrabber` feature, spring carry, throw, client authority while held, server-validated. |
 | Interact | [interact.md](interact.md) | Plug-and-play press-E interaction (`Features/Interact`): `PlayerInteract` feature, `InteractableBase`, sample `Door` + `PressButton`. |
 | Hand items | [hand-items.md](hand-items.md) | Pick up items, slots 1/2/3 + scroll, use (left mouse), throw (`Features/HandItems`): `PlayerInventory` feature + `Item`; hands lock + speed multiplier; CarryPlayer add-on. |
+| Interact label | [interact.md](interact.md) | Crosshair name/prompt label (`Features/InteractLabel`): `InteractTargetLabel` listens to `PlayerInteract.OnTargetInteractableChanged`. |
 | FPS test scene | [fps-test-scene.md](fps-test-scene.md) | Editor builder `Tools/FriendSloppy/Build FPS Test`: FPSPlayer prefab + FPSTest scene (host/client, crates, doors, button, hand ball) under `Samples/FPSTest`. |

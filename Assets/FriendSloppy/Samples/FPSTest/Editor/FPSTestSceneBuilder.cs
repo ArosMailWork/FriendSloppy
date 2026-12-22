@@ -9,6 +9,7 @@ using System.Text;
 using FriendSloppy.Features.Grab;
 using FriendSloppy.Features.HandItems;
 using FriendSloppy.Features.Interact;
+using FriendSloppy.Features.InteractLabel;
 using FriendSloppy.Input;
 using FriendSloppy.Networking;
 using FriendSloppy.Player;
@@ -16,6 +17,7 @@ using FriendSloppy.PlayerFeatures;
 using FriendSloppy.Samples.FPSTest;
 using kcp2k;
 using Mirror;
+using TMPro;
 using UnityEditor;
 using UnityEditor.Events;
 using UnityEditor.SceneManagement;
@@ -24,6 +26,7 @@ using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using GamePlayerSettings = FriendSloppy.Player.PlayerSettings; // UnityEditor.PlayerSettings would be ambiguous
 using Object = UnityEngine.Object;
 
@@ -103,13 +106,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 // Work in a fresh empty scene so building prefabs never dirties a scene the user has open.
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
                 EnsureFolder(GeneratedDir + "/Materials");
-                EnsureFolder(GeneratedDir + "/Resources/Materials");
                 EnsureFolder(GeneratedDir + "/Prefabs");
 
                 _playerLayer = EnsureLayer(PlayerLayerName);
                 _probeMask = ~((1 << _playerLayer) | (1 << LayerMask.NameToLayer("Ignore Raycast")));
                 BuildMaterials();
-                BuildOutlineStandIns();
                 BuildPlayerSettings();
                 ItemThrowSettings throwSettings = BuildThrowSettings();
                 GameObject playerPrefab = BuildPlayerPrefab(throwSettings);
@@ -175,18 +176,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             mat.color = color;
             EditorUtility.SetDirty(mat);
             return mat;
-        }
-
-        /// <summary>
-        /// InteractableBase adds an Outline on every client and Outline.Awake needs Resources/Materials/OutlineMask + OutlineFill, which are
-        /// not in the repo. Flat yellow unlit stand-ins keep the console clean (hover = yellow tint). Delete them once real ones exist.
-        /// </summary>
-        private static void BuildOutlineStandIns()
-        {
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
-            SaveMaterial(GeneratedDir + "/Resources/Materials/OutlineMask.mat", unlit, Color.yellow);
-            SaveMaterial(GeneratedDir + "/Resources/Materials/OutlineFill.mat", unlit, Color.yellow);
-            Report.Add("Outline stand-ins: Generated/Resources/Materials/OutlineMask|OutlineFill (real outline shader/materials are missing from the repo)");
         }
 
         /// <summary>PlayerController loads Resources/PlayerSettings in Awake and crashes without it; none exists in the repo.</summary>
@@ -407,6 +396,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildPressButton(doorB);
             BuildHandBall();
             BuildNetworkManager(playerPrefab);
+            BuildInteractHud();
 
             var binder = new GameObject("FPSTestCameraBinder").AddComponent<FPSTestCameraBinder>();
             SetObject(binder, "viewCamera", cam);
@@ -416,6 +406,53 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
             Report.Add("Scene: " + ScenePath + " (open; press Play, click Host)");
+        }
+
+        /// <summary>Screen-space canvas: crosshair dot + target name/prompt label (InteractLabel module).</summary>
+        private static void BuildInteractHud()
+        {
+            var canvasGo = new GameObject("InteractHUD", typeof(Canvas), typeof(CanvasScaler));
+            canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+
+            var dot = new GameObject("Crosshair", typeof(Image));
+            dot.transform.SetParent(canvasGo.transform, false);
+            dot.GetComponent<Image>().raycastTarget = false;
+            var dotRect = (RectTransform)dot.transform;
+            dotRect.anchorMin = dotRect.anchorMax = dotRect.pivot = new Vector2(0.5f, 0.5f);
+            dotRect.sizeDelta = new Vector2(6f, 6f);
+
+            var label = new GameObject("TargetLabel", typeof(RectTransform));
+            label.transform.SetParent(canvasGo.transform, false);
+            var labelRect = (RectTransform)label.transform;
+            labelRect.anchorMin = labelRect.anchorMax = labelRect.pivot = new Vector2(0.5f, 0.5f);
+            labelRect.sizeDelta = new Vector2(600f, 80f);
+            var nameText = MakeLabelText(label.transform, "Name", 30f, FontStyles.Bold, new Vector2(0f, 12f));
+            var promptText = MakeLabelText(label.transform, "Prompt", 22f, FontStyles.Normal, new Vector2(0f, -22f));
+
+            var component = canvasGo.AddComponent<InteractTargetLabel>(); // on the canvas: the label child is toggled, the listener stays active
+            SetObject(component, "root", label);
+            SetObject(component, "nameText", nameText);
+            SetObject(component, "promptText", promptText);
+            Report.Add("HUD: InteractHUD canvas (crosshair + InteractTargetLabel)");
+        }
+
+        private static TextMeshProUGUI MakeLabelText(Transform parent, string name, float size, FontStyles style, Vector2 position)
+        {
+            var go = new GameObject(name, typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            var text = go.GetComponent<TextMeshProUGUI>();
+            text.fontSize = size;
+            text.fontStyle = style;
+            text.alignment = TextAlignmentOptions.Center;
+            text.raycastTarget = false;
+            var rect = (RectTransform)go.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(600f, 36f);
+            rect.anchoredPosition = position;
+            return text;
         }
 
         private static void BuildLight()

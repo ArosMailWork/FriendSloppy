@@ -8,12 +8,15 @@
         "FriendSloppy.Input",
         "FriendSloppy.Networking",
         "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.InteractLabel",
         "FriendSloppy.Features.Grab",
         "FriendSloppy.Features.HandItems",
         "Mirror",
         "Mirror.Components",
         "Mirror.Transports",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [
         "Editor"

@@ -18,7 +18,7 @@ Result scene: `Generated/FPSTest.unity` (also added to Build Settings, left open
 ## What is in the scene
 Floor 40x40 + border walls, ramp + platform (east), 6 stairs (west), 4 spawn points (`PlayerSpawnPoint`, z = -16),
 6 grab crates (0.5-60 kg), wall A with a hand-opened door, wall B with a door opened by a red `PressButton` (south face, x = -3),
-one pick-up `HandBall` (Item), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`.
+`InteractHUD` canvas (crosshair dot + `InteractTargetLabel` name/prompt under it), one pick-up `HandBall` (Item), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`.
 All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
 
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)
@@ -35,10 +35,10 @@ Interact/grab masks = everything except the Player layer and Ignore Raycast. Piv
 - **Sample camera binder** instead of `LocalManager` (needs HUD setup): uses `PlayerFeatureHost.LocalPlayerReady` + `SetViewCamera`, hides the own body (shadow only).
 - **`FPSTestPlayerBody`** sets `PlayerController.hasBody = true` on every copy; the controller only moves a player with `hasBody` and nothing in the project writes it yet.
 - **`Generated/Resources/PlayerSettings.asset`**: `PlayerController` loads `Resources/PlayerSettings` and no such asset is in the repo.
-- **Outline stand-ins** `Generated/Resources/Materials/OutlineMask|OutlineFill` (flat yellow unlit): `InteractableBase` adds an `Outline` that needs those Resources, which are missing from the repo. Hover = yellow tint. Delete when real ones exist.
+- **Outline**: real shaders/materials live in `VFX/Runtime/Resources` (see [interact.md](interact.md)); the former stand-ins are gone.
 
 ## Known gaps
-- Steam/`PlayerProfile`/`SteamIdComponent`, HUD (`LocalManager`, interaction prompt), audio (FMOD), voice are not part of the test.
+- Steam/`PlayerProfile`/`SteamIdComponent`, HUD (`LocalManager`; the interaction label is a sample canvas), audio (FMOD), voice are not part of the test.
 - `HandBall`: no `SpawnableSO`, no hand rig (held item is invisible in hand), localisation falls back to the typed name. Untested at runtime.
 - Cross-assembly write of the `hasBody` SyncVar field is a plain field write (not synced); each copy sets it itself.
 - Unity was not run when this was written: report anything odd from the first Play to the next session.

@@ -35,6 +35,16 @@ Hover/hold commands follow the same pattern (`CmdOnHover`, `CmdOnHold`...). `Pla
 - PressButton: `NetworkIdentity`, `PressButton`, collider; optional `Visual` (moving part), `Linked Door`, UnityEvents. Interactable name/tooltip are on the `InteractableBase` fields.
 - Add the player's interact layer to `raycastLayer` and make sure walls are in the mask (they block the ray).
 
+## Hover outline
+`InteractableBase` adds `VFX/Outline` (yellow, width 5, `OutlineAll`) on hover. Real URP shaders `FriendSloppy/OutlineMask` + `FriendSloppy/OutlineFill` and the materials
+`Materials/OutlineMask|OutlineFill` live in `VFX/Runtime/Resources/` (work in every scene). Mask writes stencil 1 (no colour); Fill extrudes along the smooth normal (UV3, else normal)
+by `_OutlineWidth/1000` of view depth, only where stencil != 1, colour `_OutlineColor`. Properties set by `Outline.cs`: `_OutlineColor`, `_OutlineWidth`, `_ZTest`.
+
+## Target name label (`Features/InteractLabel`, asmdef `FriendSloppy.Features.InteractLabel`)
+`InteractTargetLabel` (on a screen-space canvas object) subscribes to `PlayerFeatureHost.LocalPlayerReady`, gets the local `PlayerInteract` and shows
+`InteractableName` + `[E] <TooltipMessage or "Interact">` in two TMP texts (child `root` toggled; hidden when no target / not `IsInteractable`). Texts, format, offset are serialized fields.
+Hold progress is not shown here (use `OnHoldProgressChanged` in the HUD). Remove: delete `Features/InteractLabel/` and the component in the scene (the test scene builder references it: drop `BuildInteractHud` + asmdef entry).
+
 ## Add your own interactable
 Derive from `InteractableBase`, override `ServerOnInteract` (check range, change state) and `RpcOnInteract` (local feedback). Do not reference HandItems.
 

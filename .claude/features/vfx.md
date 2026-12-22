@@ -18,7 +18,7 @@ Asmdef `FriendSloppy.VFX`, namespace `FriendSloppy.VFX`. References only `Mirror
 1. Create a `ParticleLibSO` (Create > FriendSloppy > VFX > Particle Library); set `lifetime` per entry (0 = manual despawn).
 2. First scene: GameObject with `ParticleManager` (assign library). `PoolManager` is created automatically on first use.
 3. Online scene: GameObject with `NetworkIdentity` + `NetworkVfx` (scene object, one per scene).
-4. Outline: materials must exist at `Resources/Materials/OutlineMask` and `.../OutlineFill` (paths unchanged).
+4. Outline: shipped in `VFX/Runtime/Resources/` (shaders `FriendSloppy/OutlineMask|OutlineFill`, URP); materials at `Resources/Materials/OutlineMask` and `.../OutlineFill` (paths unchanged).
 
 ## Usage
 ```csharp

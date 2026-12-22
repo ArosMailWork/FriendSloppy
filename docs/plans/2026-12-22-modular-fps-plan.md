@@ -38,9 +38,9 @@ Core <- Input, Audio, VFX, Networking, Lobby <- Interaction(Items+Inventory) <- 
 | 1 | W1a Core+Input+Networking+Lobby+SceneFlow modules | fullstack/sonnet | merged to Dev (3f0d70e) | task/w1a-core-input-net-lobby-modules-8e1c2c5e |
 | 1 | W1b Voice module (new, standalone) | fullstack/sonnet | merged to Dev (b49c3f3) | task/w1b-voice-chat-module-78b940ef |
 | 1 | W1c Audio+VFX modules (move SFX/Outline, port SkyMail FMOD + Pool/Particle, networked feedback) | fullstack/sonnet | merged to Dev (c34f771) | task/w1c-audio-vfx-modules-36afbbba |
-| 2 | W2a Interaction+Inventory+Player+UI decoupling (hotspots #1-#25, bugs #2,#3,#4,#6,#7,#17) | fullstack/sonnet | todo | |
-| 2 | W2b GameManager + spawn flow + network bootstrap (Bootstrap->Menu->Host/Join KCP|Steam->online scene with SceneDirector loading UI) | fullstack/sonnet | todo | |
-| 3 | W3a Gameplay: Health/Damage, hitscan gun Item, door/button interactables, MinigameBase + 1 sample minigame | fullstack/sonnet | todo | |
+| 2 | W2a Interaction+Inventory+Player+UI decoupling (hotspots #1-#25, bugs #2,#3,#4,#6,#7,#17) | fullstack/sonnet | done, waiting merge (d50ccae,095b80e) | task/w2a-interaction-player-ui-modules-424f16f1 |
+| 2 | W2b GameManager + spawn flow + network bootstrap (Bootstrap->Menu->Host/Join KCP|Steam->online scene with SceneDirector loading UI) | fullstack/sonnet | done, waiting merge (8db63d2) | task/w2b-gamemanager-spawn-network-bootstrap-71b1b636 |
+| 3 | W3a Gameplay: Health/Damage, hitscan gun Item, door/button interactables, MinigameBase + 1 sample minigame | fullstack/sonnet | done, waiting merge (8db63d2) | task/w2b-gamemanager-spawn-network-bootstrap-71b1b636 |
 | 3 | W3b FPS test scene editor builder (menu item generates scenes/prefabs/NetworkManager) + voice on player prefab | fullstack/sonnet | todo (after W3a) | |
 | 4 | Review whole branch set vs Mirror/SmoothSync rules | reviewer/opus | todo | |
 
@@ -59,3 +59,6 @@ Core <- Input, Audio, VFX, Networking, Lobby <- Interaction(Items+Inventory) <- 
 
 - 2026-12-22: Wave 1 cherry-picked onto `Dev` with new commit convention (see root CLAUDE.md). Next waves branch from Dev.
 
+- 2026-12-22 wave 2 done. Only conflict W2a vs W2b: `.claude/features/README.md` (each adds a row, keep both). Merge W2a then W2b.
+- W2a: Smooth Sync has no asmdef -> Item toggles "SmoothSyncMirror" by type name. DOTween Rigidbody ext replaced by DOTween.To+MoveRotation. Unverified asmdef names: Unity.TextMeshPro, UnityEngine.UI, Unity.Localization, Unity.ResourceManagement.
+- W2b: transport chosen by swapping Transport.active before start (one transport per session). Network objects live in MenuScene (not Bootstrap). Scene wiring steps in `.claude/features/game-flow.md` (W3b builder must follow them).

@@ -1,0 +1,20 @@
+{
+    "name": "FriendSloppy.Game",
+    "rootNamespace": "FriendSloppy.Game",
+    "references": [
+        "FriendSloppy.Networking",
+        "FriendSloppy.Lobby",
+        "FriendSloppy.SceneFlow",
+        "Mirror",
+        "UniTask"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

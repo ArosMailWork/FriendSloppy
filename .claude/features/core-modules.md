@@ -28,6 +28,12 @@ graph LR
   Net --> Core
   Net --> Input
   Net --> Mirror
+  Game["FriendSloppy.Game"]
+  Game --> Net
+  Game --> Lobby
+  Game --> Scene
+  Game --> Mirror
+  Game --> Uni
   Lobby --> Steam
   Scene --> Uni
   Scene --> Odin
@@ -67,7 +73,8 @@ Extension methods (`Rigidbody.Teleport`, `Transform.DestroyChildren`, ...) need 
 
 - `NetworkSingleton<T>`: `Instance` is null-safe (never throws, returns null + logs an error when absent) and re-resolves after the previous instance was destroyed (cache is reset in `OnDestroy`). No search while the app quits.
 - `SeededRandomManager : NetworkSingleton<SeededRandomManager>, IRandomSource`: registers itself in `FathF.RandomSource` on Awake and unregisters on destroy. `InitializeSeed(int)` still has no caller in this repo.
-- `PlayerSpawnManager`: events `OnAllPlayersSpawned`, `OnPlayerLateJoined`. Unused `LobbySettings` field removed. Spawn routines are still stubs, marked `// TODO(W2b)`.
+- `PlayerSpawnManager`: events `OnAllPlayersSpawned`, `OnPlayerLateJoined`. Spawn state machine implemented in W2b (spawn on ready, late join, `spawnTimeout`); spawn points are `PlayerSpawnPoint` components. See [game-flow.md](game-flow.md).
+- `FriendSloppyNetworkManager` (W2b): transport switch (KCP/Steam), hooks Mirror scene/ready/connect events into `PlayerSpawnManager`, events `SceneChangeStarted`, `ClientDisconnected`, `ClientErrored`, `HoldSceneActivation`.
 
 ## Lobby (`FriendSloppy.Lobby`) - com.rlabrecque.steamworks.net
 
@@ -75,6 +82,7 @@ Extension methods (`Rigidbody.Teleport`, `Transform.DestroyChildren`, ...) need 
 - `PlayerInfo` (serializable, implements `IPlayerIdentity`), `IPlayerIdentity { ulong SteamId; string DisplayName; Color Color; }`.
 - `SteamIdComponent`: `SetSteamID(ulong)` raises static event `SteamIdChanged(SteamIdComponent)`.
 - `SteamManager` (Steamworks.NET template, now in namespace `FriendSloppy.Lobby`): `SteamManager.Initialized`. Every `SteamUser.*` call in the project is guarded with it (UIColorPalette).
+- `SteamLobbyService` (W2b): friends-only lobby create/join/leave, overlay invite auto-join, host SteamID in lobby data, keeps `LobbySettings` roster in sync. See [game-flow.md](game-flow.md).
 - UI side (stays in `Assets/Script`): `UIColorPalette` subscribes to `SettingsChanged`/`PlayerRemoved` (in OnEnable/OnDisable), `UIColorManager` subscribes to `SteamIdChanged` and refreshes when the component is on its own GameObject.
 
 ## SceneFlow (`FriendSloppy.SceneFlow`) - UniTask, Odin Attributes, URP Runtime, UnityEngine.UI

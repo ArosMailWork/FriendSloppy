@@ -1,0 +1,175 @@
+using System;
+using Mirror;
+using UnityEngine;
+
+namespace FriendSloppy.Networking
+{
+    public enum NetworkTransportKind
+    {
+        /// <summary>KCP over UDP: LAN / direct IP (also ParrelSync testing).</summary>
+        Kcp,
+        /// <summary>FizzySteamworks: Steam lobby, address = host SteamID64.</summary>
+        Steam
+    }
+
+    /// <summary>
+    /// Project NetworkManager. Responsibilities:
+    /// - pick the transport (KCP or Steam) before the session starts,
+    /// - forward ready / connect / disconnect / scene-changed to <see cref="PlayerSpawnManager"/> (server-driven spawning),
+    /// - tell other modules about scene changes (<see cref="SceneChangeStarted"/>) and optionally hold the scene
+    ///   activation so a loading screen can cover the screen first (<see cref="HoldSceneActivation"/>).
+    /// Inspector: set Online Scene / Offline Scene, Player Prefab, both transports (components on the same object).
+    /// </summary>
+    public class FriendSloppyNetworkManager : NetworkManager
+    {
+        [Header("Transports (components on this object)")]
+        [SerializeField] private Transport kcpTransport;
+        [SerializeField] private Transport steamTransport;
+
+        /// <summary>Raised when a scene load that should be covered by a loading screen starts (server/host or client). Argument = scene name.</summary>
+        public event Action<string> SceneChangeStarted;
+        /// <summary>Raised on the client when the connection to the server ended.</summary>
+        public event Action ClientDisconnected;
+        /// <summary>Raised on the client for transport errors.</summary>
+        public event Action<string> ClientErrored;
+
+        private bool _holdSceneActivation;
+
+        /// <summary>
+        /// While true, the scene load started by Mirror stays at 90% (allowSceneActivation = false) so the old scene stays
+        /// visible. Set it to true inside a <see cref="SceneChangeStarted"/> handler, back to false once the screen is covered.
+        /// </summary>
+        public bool HoldSceneActivation
+        {
+            get => _holdSceneActivation;
+            set
+            {
+                _holdSceneActivation = value;
+                ApplyHold();
+            }
+        }
+
+        public NetworkTransportKind CurrentTransportKind { get; private set; } = NetworkTransportKind.Kcp;
+
+        public override void Awake()
+        {
+            // Spawning is server-driven by PlayerSpawnManager; clients must not send AddPlayer on their own.
+            autoCreatePlayer = false;
+            base.Awake();
+        }
+
+        /// <summary>Swap <see cref="Transport.active"/> before starting host/client. Refused while a session is running.</summary>
+        public bool SelectTransport(NetworkTransportKind kind)
+        {
+            if (NetworkServer.active || NetworkClient.active)
+            {
+                Debug.LogWarning("SelectTransport ignored: a network session is already running.");
+                return false;
+            }
+
+            Transport selected = kind == NetworkTransportKind.Kcp ? kcpTransport : steamTransport;
+            if (selected == null)
+            {
+                Debug.LogError($"No transport assigned for {kind} on {name}.");
+                return false;
+            }
+
+            transport = selected;
+            Transport.active = selected;
+            CurrentTransportKind = kind;
+            return true;
+        }
+
+        public override void Update()
+        {
+            ApplyHold();
+            base.Update();
+        }
+
+        public override void LateUpdate()
+        {
+            ApplyHold();
+            base.LateUpdate();
+        }
+
+        private void ApplyHold()
+        {
+            AsyncOperation op = loadingSceneAsync;
+            if (op == null || op.isDone) return;
+            // Mirror's own UpdateScene waits for isDone, so a held operation just stays pending.
+            op.allowSceneActivation = !_holdSceneActivation;
+        }
+
+        // ---- scene hooks ----
+
+        public override void OnServerChangeScene(string newSceneName)
+        {
+            base.OnServerChangeScene(newSceneName);
+            if (newSceneName != offlineScene && !Application.isBatchMode) SceneChangeStarted?.Invoke(newSceneName);
+        }
+
+        public override void OnClientChangeScene(string newSceneName, SceneOperation sceneOperation, bool customHandling)
+        {
+            base.OnClientChangeScene(newSceneName, sceneOperation, customHandling);
+            // Host: the server side already raised the event and does the load.
+            if (NetworkServer.active || sceneOperation != SceneOperation.Normal || newSceneName == offlineScene) return;
+            SceneChangeStarted?.Invoke(newSceneName);
+        }
+
+        public override void OnServerSceneChanged(string sceneName)
+        {
+            base.OnServerSceneChanged(sceneName);
+            if (TryGetSpawner(out PlayerSpawnManager spawner)) spawner.ServerOnSceneChanged(sceneName);
+        }
+
+        // ---- connection hooks (server) ----
+
+        public override void OnServerConnect(NetworkConnectionToClient conn)
+        {
+            base.OnServerConnect(conn);
+            if (TryGetSpawner(out PlayerSpawnManager spawner)) spawner.RegisterConnection(conn);
+        }
+
+        public override void OnServerReady(NetworkConnectionToClient conn)
+        {
+            base.OnServerReady(conn);
+            if (TryGetSpawner(out PlayerSpawnManager spawner)) spawner.OnClientSceneReady(conn);
+        }
+
+        public override void OnServerDisconnect(NetworkConnectionToClient conn)
+        {
+            if (TryGetSpawner(out PlayerSpawnManager spawner)) spawner.ServerOnDisconnected(conn);
+            base.OnServerDisconnect(conn);
+        }
+
+        /// <summary>Players are only spawned by <see cref="PlayerSpawnManager"/>; client AddPlayer requests are ignored.</summary>
+        public override void OnServerAddPlayer(NetworkConnectionToClient conn)
+        {
+            Debug.LogWarning($"Ignoring AddPlayer from connection {conn.connectionId}: players are spawned by PlayerSpawnManager.");
+        }
+
+        // ---- connection hooks (client) ----
+
+        public override void OnClientDisconnect()
+        {
+            base.OnClientDisconnect();
+            ClientDisconnected?.Invoke();
+        }
+
+        public override void OnClientError(TransportError error, string reason)
+        {
+            base.OnClientError(error, reason);
+            ClientErrored?.Invoke($"{error}: {reason}");
+        }
+
+        private PlayerSpawnManager _spawner;
+
+        // The spawner is a scene object of the online scene; it does not exist in the menu. No error log when missing.
+        private bool TryGetSpawner(out PlayerSpawnManager spawner)
+        {
+            if (_spawner == null) _spawner = FindAnyObjectByType<PlayerSpawnManager>();
+            spawner = _spawner;
+            return spawner != null;
+        }
+    }
+}

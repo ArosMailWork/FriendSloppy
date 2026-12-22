@@ -9,3 +9,4 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | VFX | [vfx.md](vfx.md) | Outline, Pool/PoolManager, pooled particles via ParticleLibSO, `NetworkVfx` (server -> client RPC by id). |
 | Voice chat | [voice-chat.md](voice-chat.md) | Mic -> Opus (Concentus) -> Mirror unreliable -> jitter buffer -> FMOD user stream + DSP voice FX presets. |
 | Interaction, Player, UI, App modules | [gameplay-modules.md](gameplay-modules.md) | Items/inventory/interact (server-validated commands), player movement/profile, HUD panels + cursors, and the `App` composition root (`LocalManager` + `LocalPlayerBinder`) that wires them. |
+| Game flow | [game-flow.md](game-flow.md) | Host/Join (KCP LAN or Steam lobby), `FriendSloppyNetworkManager`, server-driven player spawning, loading screen during Mirror scene change, `GameManager` state. |

@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e7db66303e752a46aee4f26ce37a2ee, type: 3}
+  m_Name: PlayerSettings
+  m_EditorClassIdentifier: FriendSloppy.Player::FriendSloppy.Player.PlayerSettings
+  playerRadius: 0.4
+  playerHeadRadius: 0.4
+  headHeight: 1.2
+  headHeightCrouch: 0.6
+  headMoveDuration: 0.2
+  maxSpeed: 5
+  acceleration: 15
+  sprintMaxSpeed: 8
+  crouchMaxSpeed: 2.5
+  rollMaxSpeed: 6
+  rollAcceleration: 10
+  jumpForce: 6.5
+  gravity: 20
+  groundCheckDistance: 0.15
+  maxSlopeAngle: 50
+  maxStepHeight: 0.4
+  stepCheckDistance: 0.5
+  stepUpDistance: 0.3
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 4294967035
+  landThreshold: 5
+  ragdollDuration: 2
+  minItemThrowForce: 0
+  maxItemThrowForce: 0
+  minItemThrowTorque: 0
+  maxItemThrowTorque: 0
+  itemThrowDuration: 0
+  throwThreshold: 0
+  constantMass: 0
+  maxThrowInheritedVelocity: 50

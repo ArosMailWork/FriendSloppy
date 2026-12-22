@@ -66,3 +66,4 @@ Core <- Input, Audio, VFX, Networking, Lobby <- Interaction(Items+Inventory) <- 
 - Sếp to discard old review tasks already folded into Dev: 10774ce9, 11fabfef, 8e1c2c5e, 78b940ef, 36afbbba.
 - W1b2 done (c0ec980): UniVoice 4.12.0 via npm scoped registry, FmodVoiceOutput : IAudioOutput, no package edits. Known gap: UniVoice MirrorServer trusts client sender id (spoofing), no jitter buffer, no proximity cutoff.
 - W2c input remake (4291c6e4, task/w2c-player-input-receiver-4291c6e4): PlayerInput Unity Events on prefab -> PlayerInputReceiver -> pushes into static InputEvents (Sếp choice), local only; InputReader = rebind service, API kept. Only touches Input module + new Networking/LocalPlayerInputActivator. Manager may NOT merge; Sếp approves in Orchestrator panel.
+- W2c done (d405805). Sếp must wire PlayerInput Unity Events on player prefab (see input.md).

@@ -7,7 +7,6 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Core, Input, Networking, Lobby, SceneFlow modules | [core-modules.md](core-modules.md) | Low-level reusable asmdef modules under `Assets/FriendSloppy/`: singletons, SO events, input hub, seeded RNG, Steam lobby data, scene transitions. |
 | Audio | [audio.md](audio.md) | FMOD one-shot/loop, SoundLibrary, `NetworkAudio` (server -> client RPC by id), bus volume, server-only physics SFX. |
 | VFX | [vfx.md](vfx.md) | Outline, Pool/PoolManager, pooled particles via ParticleLibSO, `NetworkVfx` (server -> client RPC by id). |
-| Voice chat | [voice-chat.md](voice-chat.md) | Mic -> Opus (Concentus) -> Mirror unreliable -> jitter buffer -> FMOD user stream + DSP voice FX presets. |
 | Interaction, Player, UI, App modules | [gameplay-modules.md](gameplay-modules.md) | Items/inventory/interact (server-validated commands), player movement/profile, HUD panels + cursors, and the `App` composition root (`LocalManager` + `LocalPlayerBinder`) that wires them. |
 | Game flow | [game-flow.md](game-flow.md) | Host/Join (KCP LAN or Steam lobby), `FriendSloppyNetworkManager`, server-driven player spawning, loading screen during Mirror scene change, `GameManager` state. |
 | Voice chat | [voice-chat.md](voice-chat.md) | UniVoice 4.12 (UniMic -> Opus -> Mirror) -> own FMOD `IAudioOutput` per peer (3D + DSP voice FX presets). |

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using FriendSloppy.Input;
 
 [Serializable]
 public class TagCursorMapping

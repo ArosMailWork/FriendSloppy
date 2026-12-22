@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using DG.Tweening;
-using Extensions;
 using JetBrains.Annotations;
 using Mirror;
 // using MoreMountains.Feedbacks;
@@ -10,6 +9,10 @@ using Smooth;
 using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
+using FriendSloppy.Core;
+using FriendSloppy.Input;
+using FriendSloppy.Lobby;
+using FriendSloppy.Networking;
 
 public class Item : InteractableBase
 {

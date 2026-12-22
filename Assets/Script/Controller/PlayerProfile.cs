@@ -1,10 +1,10 @@
 using System;
-using Extensions;
 using Mirror;
-using SkyBrave_Toolkit.Scripts.Scriptable_Game_Events;
 using Steamworks;
 using TMPro;
 using UnityEngine;
+using FriendSloppy.Core;
+using FriendSloppy.Lobby;
 
 public class PlayerProfile : NetworkBehaviour
 {

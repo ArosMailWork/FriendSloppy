@@ -1,9 +1,10 @@
 using System;
 using System.Collections.Generic;
-using Extensions;
 using JetBrains.Annotations;
 using Mirror;
 using UnityEngine;
+using FriendSloppy.Core;
+using FriendSloppy.Input;
 
 public class PlayerInteract : NetworkBehaviour
 {

@@ -1,6 +1,7 @@
 using System;
 using Mirror;
 using UnityEngine;
+using FriendSloppy.Input;
 
 public class PlayerHead : NetworkBehaviour
 {

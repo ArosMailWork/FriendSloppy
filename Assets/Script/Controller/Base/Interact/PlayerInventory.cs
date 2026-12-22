@@ -1,10 +1,10 @@
 using System;
 using System.Collections;
-using Extensions;
 using JetBrains.Annotations;
 using Mirror;
-using SkyBrave_Toolkit.Scripts.Scriptable_Game_Events;
 using UnityEngine;
+using FriendSloppy.Core;
+using FriendSloppy.Input;
 
 public class PlayerInventory : NetworkBehaviour
 {

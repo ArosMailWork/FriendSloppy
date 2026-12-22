@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using DG.Tweening;
-using Extensions;
 using UnityEngine;
 using UnityEngine.UI;
+using FriendSloppy.Core;
 
 public class CursorManager : MonoSingleton<CursorManager>
 {

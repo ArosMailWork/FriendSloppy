@@ -1,10 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
-using Extensions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
+using FriendSloppy.Core;
 
 public class ItemDescriptionDisplayManager : MonoBehaviour
 {

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using FriendSloppy.Core;
 
 [CreateAssetMenu(fileName = "SpawnableSO", menuName = "Spawnable/SpawnableSO")]
 public class SpawnableSO : ScriptableObject

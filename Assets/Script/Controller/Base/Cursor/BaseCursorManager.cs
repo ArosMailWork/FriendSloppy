@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Extensions;
 using UnityEngine;
+using FriendSloppy.Core;
 
 public abstract class BaseCursorManager : MonoSingleton<BaseCursorManager>
 {

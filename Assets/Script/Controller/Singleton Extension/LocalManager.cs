@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using Extensions;
 using Mirror;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using FriendSloppy.Core;
 
 public class LocalManager : MonoSingleton<LocalManager>
 {

@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using DG.Tweening;
 using Mirror;
 using UnityEngine;
+using FriendSloppy.Core;
+using FriendSloppy.Input;
 
 public class PlayerController : NetworkBehaviour
 {

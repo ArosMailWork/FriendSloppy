@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FriendSloppy.Lobby;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -63,6 +64,7 @@ public class UIColorManager : MonoBehaviour
     {
         UIColorPalette.PaletteChanged += OnPaletteChanged;
         LobbySettings.SettingsChanged += OnLobbySettingsChanged;
+        SteamIdComponent.SteamIdChanged += OnSteamIdChanged;
         ApplyColors();
     }
 
@@ -70,6 +72,15 @@ public class UIColorManager : MonoBehaviour
     {
         UIColorPalette.PaletteChanged -= OnPaletteChanged;
         LobbySettings.SettingsChanged -= OnLobbySettingsChanged;
+        SteamIdComponent.SteamIdChanged -= OnSteamIdChanged;
+    }
+
+    private void OnSteamIdChanged(SteamIdComponent changed)
+    {
+        if (changed != null && changed.gameObject == gameObject)
+        {
+            ApplyColors();
+        }
     }
 
     private void OnPaletteChanged(UIColorPalette changed)

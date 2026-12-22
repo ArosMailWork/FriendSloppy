@@ -685,6 +685,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var nt = go.AddComponent<NetworkTransformUnreliable>(); // Grabbable flips its syncDirection at runtime
             nt.target = go.transform;
             nt.syncDirection = SyncDirection.ServerToClient; // the server simulates grabbed props
+            go.AddComponent<Grabbable>();
             return go;
         }
 
@@ -717,6 +718,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 nt.syncDirection = SyncDirection.ServerToClient; // the server simulates the dummy
                 go.AddComponent<StaggerDummy>();
                 go.AddComponent<StaggerImpactDetector>();
+                go.AddComponent<Grabbable>();
             }
             Report.Add("Stagger dummies: 2 capsule NPCs at z=-9 (stagger on heavy hits, grabbable only while down)");
         }
@@ -742,6 +744,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 var nt = go.AddComponent<NetworkTransformUnreliable>();
                 nt.target = go.transform;
                 nt.syncDirection = SyncDirection.ServerToClient;
+                go.AddComponent<Grabbable>();
             }
             Report.Add("Props: " + CarryProps.Length + " co-op carry props (1/5/20/120 kg) at z=" + CarryPropsZ);
         }

@@ -429,10 +429,16 @@ MonoBehaviour:
   throwMinSpeed: 3
   throwMaxSpeed: 16
   minThrowScale: 0.1
-  beamMaterial: {fileID: 2100000, guid: 9b70714d62ca50345bffe3a8ac935d39, type: 2}
-  beamWidth: 0.025
-  beamOriginOffset: {x: 0.25, y: -0.25, z: 0.35}
-  beamSag: 0.06
+  beam:
+    width: 0.03
+    endWidthScale: 0.55
+    originOffset: {x: 0.25, y: -0.25, z: 0.35}
+    sag: 0.08
+    pull: 0.12
+    handLag: 0.07
+    objectLag: 0.16
+    strainJitter: 0.05
+    strainPulseBoost: 3
 --- !u!114 &7766752929880922420
 MonoBehaviour:
   m_ObjectHideFlags: 0

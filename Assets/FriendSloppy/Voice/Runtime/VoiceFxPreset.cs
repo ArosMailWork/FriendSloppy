@@ -44,6 +44,7 @@ namespace FriendSloppy.Voice
         // Deep     : PITCHSHIFT pitch 0.7.
         // Radio    : HIGHPASS 600 Hz -> LOWPASS 3400 Hz -> DISTORTION 0.35.
         // Wobble   : TREMOLO 5 Hz depth 0.9 -> FLANGE mix 50 / depth 0.6 / rate 1 Hz.
+        // Drunk    : PITCHSHIFT 0.88 -> FLANGE (slow, deep sweep = wavering pitch) -> LOWPASS 3000 Hz (slurred) -> DISTORTION 0.12.
         // Robot    : ECHO delay 18 ms, feedback 55 %, dry 0 dB, wet -3 dB -> DISTORTION 0.2.
         public static VoiceFxPreset[] CreateBuiltIns()
         {
@@ -73,6 +74,14 @@ namespace FriendSloppy.Voice
                         new VoiceFxParam((int)FMOD.DSP_ECHO.DRYLEVEL, 0f),
                         new VoiceFxParam((int)FMOD.DSP_ECHO.WETLEVEL, -3f)),
                     new VoiceFxDsp(FMOD.DSP_TYPE.DISTORTION, new VoiceFxParam((int)FMOD.DSP_DISTORTION.LEVEL, 0.2f))),
+                Make("Drunk",
+                    new VoiceFxDsp(FMOD.DSP_TYPE.PITCHSHIFT, new VoiceFxParam((int)FMOD.DSP_PITCHSHIFT.PITCH, 0.88f)),
+                    new VoiceFxDsp(FMOD.DSP_TYPE.FLANGE,
+                        new VoiceFxParam((int)FMOD.DSP_FLANGE.MIX, 60f),
+                        new VoiceFxParam((int)FMOD.DSP_FLANGE.DEPTH, 1f),
+                        new VoiceFxParam((int)FMOD.DSP_FLANGE.RATE, 0.3f)),
+                    new VoiceFxDsp(FMOD.DSP_TYPE.LOWPASS, new VoiceFxParam((int)FMOD.DSP_LOWPASS.CUTOFF, 3000f)),
+                    new VoiceFxDsp(FMOD.DSP_TYPE.DISTORTION, new VoiceFxParam((int)FMOD.DSP_DISTORTION.LEVEL, 0.12f))),
             };
         }
 

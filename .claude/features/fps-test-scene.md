@@ -13,12 +13,12 @@ Result scene: `Generated/FPSTest.unity` (also added to Build Settings, left open
 ## How to test
 - Single editor: open `FPSTest`, Play, click **Host** (top-left HUD). Walk around alone.
 - Two players: ParrelSync clone: original = **Host**, clone = **Client** (address `localhost`). Both open `FPSTest`, press Play.
-- Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold RMB grab a prop, scroll = distance, hold Q while grabbing = charge throw (release = throw), MMB zoom, LMB use held item, 1/2/3 slots.
+- Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold RMB grab a prop, scroll = distance, hold Q while grabbing = charge throw (release = throw), MMB zoom, LMB use held item (swing the bat), 1/2/3 slots.
 
 ## What is in the scene
 Floor 40x40 + border walls, ramp + platform (east), 6 stairs (west), 4 spawn points (`PlayerSpawnPoint`, z = -16),
 6 grab crates (0.5-60 kg), 4 co-op carry props near the spawn (`CarryProps`, z = -12.5: ball 1 kg, box 5 kg, barrel 20 kg, heavy block 120 kg = needs 3 players at 45 kg lift each), wall A with a hand-opened door, wall B with a door opened by a red `PressButton` (south face, x = -3),
-`InteractHUD` canvas (`GrabHud`: throw charge bar + "Too heavy" hint under the crosshair, see [grab.md](grab.md); crosshair dot + `InteractTargetLabel` name/prompt under it + `EmoteWheelUI` radial emote wheel, see [emotes.md](emotes.md); the crosshair dot follows the Gameplay > Crosshair setting via `CrosshairBinding`), `MenuCanvas` (Esc menu + settings menu, sort order 100, Rolade fonts, see [settings-ui.md](settings-ui.md)), one pick-up `HandBall` (Item), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`.
+`InteractHUD` canvas (`GrabHud`: throw charge bar + "Too heavy" hint under the crosshair, see [grab.md](grab.md); crosshair dot + `InteractTargetLabel` name/prompt under it + `EmoteWheelUI` radial emote wheel, see [emotes.md](emotes.md); the crosshair dot follows the Gameplay > Crosshair setting via `CrosshairBinding`), `MenuCanvas` (Esc menu + settings menu, sort order 100, Rolade fonts, see [settings-ui.md](settings-ui.md)), one pick-up `HandBall` (Item), one pick-up `Bat` (`MeleeWeapon`, lying at (1.5, -6), see [weapons.md](weapons.md)), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`, `VoiceChatManager` + `VoiceHudIcon` (see [voice-chat.md](voice-chat.md)).
 All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
 
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)

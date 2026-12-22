@@ -9,6 +9,6 @@ namespace FriendSloppy.Samples.FPSTest
     public class FPSTestPlayerBody : MonoBehaviour
     {
         // Start runs after Mirror applied the spawn payload, so our value wins over the server's default (false).
-        private void Start() => GetComponent<PlayerController>().hasBody = true;
+        private void Start() => GetComponent<PlayerController>().SetHasBody(true);
     }
 }

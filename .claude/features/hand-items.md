@@ -53,6 +53,9 @@ Throw release -> CmdThrowItem(vel, dir, force, torque) -> clamps -> Item.ServerT
 ## Events (plug-ins, e.g. `Features/ItemSounds`)
 `Item.ServerPickedUp / ServerDropped / ServerHandEntered / ServerHandExited (PlayerInventory)`, `ServerThrown ()` (right before its drop), `UseTriggered (bool)` (every client). Pure notifications, raised after the matching virtual hook.
 
+## Add-ons
+`Features/Weapons` (`MeleeWeapon : Item`, LMB swing, see [weapons.md](weapons.md)) derives from `Item`; HandItems does not know it.
+
 ## Remove the feature
 Delete `Features/HandItems/` (and `Features/CarryPlayer/`, which depends on it), remove `PlayerInventory`/`Item` components from prefabs, delete `App/Runtime/HandItemsHudBinding.cs` + its line in `LocalPlayerBinder` and the asmdef references in App/UI. UI scripts `InteractionUIPanel`, `HeldItemActionPanel`, `ItemInfo/*` use `PlayerInventory/Item/SpawnableSO` directly: delete them too or they will not compile. Interact, Grab and Player keep working.
 
@@ -62,3 +65,5 @@ Delete `Features/HandItems/` (and `Features/CarryPlayer/`, which depends on it),
 - Items have no server knowledge of the client-side hands lock: a modified client could still pick up while grabbing (harmless, Grab drops itself on `HandsChanged`).
 - `Item.onThrowVfx` is optional (HandBall in FPSTest has none): `RpcOnThrow` returns early without it. An exception inside any `[ClientRpc]` makes Mirror disconnect that client (the host's own connection too), so Rpc bodies must never touch optional references unguarded.
 - If the server gives an item while another feature owns the hands the claim fails silently (the item is in hand, the lock is not ours).
+- `Item.OnEnable` tweens `modelTransform` scale from 0 to `Vector3.one` (`ShowModelOnPickUp`): a Model authored at another scale (HandBall's 0.4 sphere) is blown up to 1 m. Items must keep the Model child at scale 1 (put scaled meshes under it) or override `ShowModelOnPickUp => false` (`MeleeWeapon` does).
+- Held visibility: the Model is hidden locally on E (`OnLocalPickUp`) and shown again by `SetHandEnter` (Rpc). The held item sits at `handTransform` (ViewPoint + (0.3,-0.25,0.5)), under the ViewPoint so the camera binder keeps it visible. Why HandBall looked invisible in hand was NOT confirmed (no Unity run); the Bat re-poses its Model every LateUpdate while held (`MeleeWeapon`), re-check in Play if either is missing.

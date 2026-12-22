@@ -54,7 +54,7 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 4. Add `VoicePlayer` to the **player prefab** (next to `NetworkIdentity`). Optional: `Voice Anchor` (head), min/max distance.
 5. FMOD: the scene needs an `FMOD Studio Listener`; `RuntimeManager` must be initialised.
 6. Push-to-talk: `settings.inputMode = PushToTalk` and set `VoiceChatManager.Instance.PushToTalkHeld` from input code.
-7. Presets: `Create > FriendSloppy > Voice FX Preset`, list them in `VoiceChatManager.presets` (index 0 = no effect). Empty list = built-ins 0 Default, 1 Chipmunk, 2 Deep, 3 Radio, 4 Wobble, 5 Robot. **Every client needs the same order**, the index is what is synced.
+7. Presets: `Create > FriendSloppy > Voice FX Preset`, list them in `VoiceChatManager.presets` (index 0 = no effect). Empty list = built-ins 0 Default, 1 Chipmunk, 2 Deep, 3 Radio, 4 Wobble, 5 Robot, 6 Drunk. **Every client needs the same order**, the index is what is synced.
 
 ## API
 
@@ -81,3 +81,24 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 
 ## Settings seam
 `VoiceChatManager.Current` = existing instance or null (never creates). The Settings module writes `Settings` (mode/gain/volume), calls `ApplyInputSettings()` and feeds `InputEvents.OnPushToTalkEvent` into `PushToTalkHeld` ([settings.md](settings.md)).
+
+## Icons (`Features/VoiceIcons`, asmdef `FriendSloppy.Features.VoiceIcons`)
+Optional module, Voice does not know it. Icons are drawn in code (`VoiceIconSprites.Mic` / `MicOff`, white, tinted by the components); assign your own sprite to replace them.
+- `VoiceSpeakingIcon` (player prefab, needs `VoicePlayer`): billboard mic above the head (height 2.2 m, 0.35 m) while `VoicePlayer.IsSpeaking`; never shown on yourself.
+- `VoiceHudIcon` (any scene object): own overlay canvas, bottom-left. Green = you transmit, grey = idle / PTT not held, red + slash = `Settings.muteSelf`. Hidden until `VoiceChatManager.IsReady`.
+Remove: delete the folder and the two components (FPS test: `BuildVoice` + the two lines in `BuildPlayerPrefab`).
+FPS test scene now has `VoiceChatManager`, `VoiceHudIcon`, an FMOD `StudioListener` on the camera and `VoicePlayer` + `VoiceSpeakingIcon` on `FPSPlayer`.
+
+## Review notes (read-through, not run)
+- The FPS test player prefab had no `VoicePlayer`, so remote voices would have had no 3D anchor: added.
+- A modded client cannot spoof its peer id for 3D placement (the server writes `voicePeerId`), but UniVoice's relay still trusts the sender id (see Limitations).
+- Mic capture starts as soon as `NetworkManager.singleton` exists, even if nobody joined: harmless, but the OS mic indicator lights up.
+
+## Drunk voice with FMOD (step by step)
+FMOD here = the built-in DSP effects of the FMOD core engine (no Studio project needed): each remote voice is an FMOD channel and `VoiceFxChain` plugs DSP units into it.
+1. **It already exists**: preset index 6 `Drunk` = pitch down 0.88, slow deep flange (the wavering "wobbly pitch"), lowpass 3000 Hz (slurred, dull), light distortion. Used when `presets` in `VoiceChatManager` is left empty.
+2. **Own tuning**: `Create > FriendSloppy > Voice FX Preset`, name it `Drunk`, add DSP rows in order (PITCHSHIFT -> FLANGE -> LOWPASS -> DISTORTION). Each row's parameters are `index = value`, the index is the number in FMOD's enum (e.g. `FMOD.DSP_PITCHSHIFT.PITCH` = 0). Drag the asset into `VoiceChatManager.presets`: then that list REPLACES the built-ins, so put `Default` at index 0 and keep the same order on every client.
+3. **Switch it on**: only the server decides, for everybody: `GetComponent<VoicePlayer>().SetFx(drunkIndex, 8f)` (index from your list; the second number = seconds until it reverts to Default, 0 = until changed). Every client sees the changed `fxPresetIndex` and `VoiceChatManager.TickOutput` re-applies the DSPs on that speaker's channel; no audio is re-sent.
+4. **When stunned**: call that line from the server code that staggers a player (e.g. inside the player's `ServerStagger`, with `staggerDuration + 2f` as the time). It is not wired yet: the stagger code lives on another branch; add the call after merging. Keep it optional (`TryGetComponent<VoicePlayer>`) so Player does not need to reference Voice.
+5. **Trying quickly**: in Play mode on the host, run `player.SetFx(6)` on a remote player's `VoicePlayer` (inspector context menu / a test script); the other client hears it.
+6. **Making it stronger/weaker**: lower `PITCH` (0.8) = slower, lower voice; higher flange `MIX` / lower `RATE` = more wavering; lower `LOWPASS` cutoff = more slurred. Pitch shift above ~1.5 or below ~0.6 starts to sound robotic.

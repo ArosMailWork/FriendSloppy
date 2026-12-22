@@ -1,0 +1,47 @@
+# Weapons (`Assets/FriendSloppy/Features/Weapons/Runtime`)
+
+Asmdef `FriendSloppy.Features.Weapons`, namespace `FriendSloppy.Features.Weapons`. References Core/Input/Networking/Audio/VFX (needed by `Item`'s base chain), PlayerFeatures, Interact, HandItems, **Mirror** (every asmdef that touches an `Item` needs Mirror). HandItems does not know it: removable.
+`IStaggerable` lives in `PlayerFeatures/Runtime/IStaggerable.cs` (`ServerStagger(Vector3 impulse, float duration)`), implemented by the player (separate work). Weapons only calls it.
+
+## Controls
+E on the weapon = pick up (it is an `Item`). Left mouse = swing (press only). Items in a pocket cannot swing.
+
+## `MeleeWeapon : Item` tunables (all public fields, defaults for the Bat)
+| Field | Default | Meaning |
+|---|---|---|
+| `reach` / `radius` | 1 / 0.7 m | hit sphere centre = eye + forward * reach, so it covers ~0.3 to 1.7 m in front |
+| `hitMask` | everything | layers a swing can hit (triggers ignored) |
+| `swingTime` / `hitDelay` / `cooldown` | 0.4 / 0.18 / 0.7 s | animation length / when the server checks the hit / min time between swings |
+| `playerImpulse` / `upwardBias` | 9 / 3 m/s | velocity change on a staggerable target: horizontal look direction * 9 + up * 3 |
+| `staggerDuration` | 2 s | tumble time (0 = the target's default) |
+| `propImpulse` | 12 N*s | `ForceMode.Impulse` on a loose non-kinematic Rigidbody (mass matters: a 1 kg prop gets 12 m/s, 20 kg gets 0.6 m/s), direction = look + 0.2 up |
+| `holdPosition` / `holdEuler` | (0,-0.1,0) / (25,0,15) | Model pose in the hand (+Y of the model = along the weapon, grip at the origin) |
+| `swingEuler` / `swingOffset` / `swingCurve` | (100,0,35) / (0,0,0.15) / wind-up then strike | extra rotation + position scaled by the curve (0..1 over swingTime, negative = wind-up) |
+
+## Network flow
+```
+LMB -> Item.TryUseItem -> MeleeWeapon.OnUseItem(true) on the holder only:
+    local cooldown ok -> swing visual at once + CmdSwing()
+CmdSwing (server): sender must own the holder, item in hand, server cooldown (cooldown*0.8) ->
+    RpcSwing() (visual on every client except the holder) + coroutine: wait hitDelay ->
+    still held? -> OverlapSphere from the HOLDER'S ViewPoint on the server (client sends no aim) ->
+    per collider: skip own body + the weapon; IStaggerable (GetComponentInParent) -> ServerStagger once per target;
+    else non-kinematic Rigidbody (not a player) -> AddForce Impulse once per body ->
+    any hit -> RpcHit(point) -> `MeleeWeapon.Hit` C# event on every client (hook sounds / VFX).
+```
+Props must be server-simulated (NetworkTransform/Rigidbody `syncDirection = ServerToClient`, see hand-items.md).
+The swing sound: use `ItemSounds.usePress` (plays on every client on press), no code needed.
+
+## Visuals
+The weapon animates only the `Model` child's local position/rotation (LateUpdate, while in the hand): never scale. The Model child must stay at scale 1 (the Item base class would tween it to 1; `MeleeWeapon` turns that tween off via `ShowModelOnPickUp`). The hands (spheres) are not animated by the swing: Weapons cannot reference the Hands module; if wanted, add a `PlayerHands.PlayGesture` call from an App-level binder on the `Hit`/swing event.
+
+## Add a new weapon
+Duplicate the Bat object/prefab in the FPS test (or build a prefab: `NetworkIdentity`, `Rigidbody`, collider, `Model` child at scale 1 with meshes along +Y, grip at origin, `NetworkRigidbodyUnreliable` with `syncDirection = ServerToClient`, `MeleeWeapon`, optional `ItemSounds`), change the numbers above. Another behaviour (ranged etc.) = another class deriving `Item`; no registration needed.
+
+## Remove the feature
+Delete `Features/Weapons/`, the `Bat` object (`BuildBat` + `_batMat` in `FPSTestSceneBuilder`, the asmdef reference in `FriendSloppy.Samples.FPSTest.Editor`). `IStaggerable` can stay.
+
+## Known notes
+- Untested in Unity (written without running): verify the pose/arc by eye and tune `hold*` / `swing*`.
+- Hit direction is the server's copy of the holder's ViewPoint (pitch synced by `PlayerController`, may lag a little).
+- A player that does not implement `IStaggerable` is ignored (its owner simulates it); props held by Grab are server bodies and can be knocked.

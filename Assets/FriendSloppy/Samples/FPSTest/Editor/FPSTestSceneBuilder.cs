@@ -13,11 +13,14 @@ using FriendSloppy.Features.HandItems;
 using FriendSloppy.Features.Hands.Editor;
 using FriendSloppy.Features.Interact;
 using FriendSloppy.Features.InteractLabel;
+using FriendSloppy.Features.VoiceIcons;
+using FriendSloppy.Features.Weapons;
 using FriendSloppy.Input;
 using FriendSloppy.Networking;
 using FriendSloppy.Player;
 using FriendSloppy.PlayerFeatures;
 using FriendSloppy.Samples.FPSTest;
+using FriendSloppy.Voice;
 using FriendSloppy.UI.Settings;
 using kcp2k;
 using Mirror;
@@ -98,7 +101,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private static int _playerLayer;
         private static LayerMask _probeMask; // everything except the player's own layer and Ignore Raycast
         private static Material _grabBeamMat;
-        private static Material _floorMat, _wallMat, _doorMat, _buttonMat, _playerMat, _ballMat, _rampMat;
+        private static Material _floorMat, _wallMat, _doorMat, _buttonMat, _playerMat, _ballMat, _rampMat, _batMat;
 
         [MenuItem("Tools/FriendSloppy/Build FPS Test")]
         private static void BuildFromMenu() => Debug.Log(Build());
@@ -168,6 +171,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             _buttonMat = MakeMaterial("Button", new Color(0.9f, 0.15f, 0.15f));
             _playerMat = MakeMaterial("Player", new Color(0.2f, 0.5f, 0.9f));
             _ballMat = MakeMaterial("Ball", new Color(0.2f, 0.85f, 0.4f));
+            _batMat = MakeMaterial("Bat", new Color(0.8f, 0.55f, 0.3f));
             _rampMat = MakeMaterial("Ramp", new Color(0.6f, 0.6f, 0.4f));
             MakeMaterial("Dummy", new Color(0.9f, 0.35f, 0.3f));
             for (int i = 0; i < Crates.Length; i++) MakeMaterial("Crate" + i, Crates[i].color);
@@ -313,6 +317,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             inventory.inventorySlotCount = InventorySlots;
             SetObject(inventory, "throwSettings", throwSettings);
 
+            // Voice chat: player-side link (peer id, FX) + the speaking icon above the head. The anchor is the ViewPoint (mouth height).
+            var voice = root.AddComponent<VoicePlayer>();
+            SetObject(voice, "voiceAnchor", viewPoint);
+            root.AddComponent<VoiceSpeakingIcon>();
+
             BuildInput(root);
 
             // Round floating hands under the ViewPoint (assets are built/updated by HandsAssetBuilder, idempotent).
@@ -439,7 +448,9 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildDoorWall("Wall A (hand door)", 0f, 0f);
             BuildPressButton(doorB);
             BuildHandBall();
+            BuildBat();
             BuildNetworkManager(playerPrefab);
+            BuildVoice(cam);
             BuildInteractHud();
             BuildMenus();
 
@@ -825,6 +836,58 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             // Item sounds: all slots left empty (silent) because the project has no FMOD events / SoundLibrary yet.
             // Later: create Resources/SoundLibrary, add entries, then pick them in the ItemSounds dropdowns.
             go.AddComponent<FriendSloppy.Features.ItemSounds.ItemSounds>();
+        }
+
+        /// <summary>
+        /// Pick-up bat (MeleeWeapon): root = grip point, Model child (scale 1: the base Item tweens it to 1) holds a handle + head along +Y.
+        /// Lies on the floor near the spawn. LMB swings it; numbers are the MeleeWeapon defaults.
+        /// </summary>
+        private static void BuildBat()
+        {
+            var go = new GameObject("Bat");
+            go.transform.SetPositionAndRotation(new Vector3(1.5f, 0.12f, -6f), Quaternion.Euler(0f, 0f, 90f)); // lying along x
+            go.AddComponent<NetworkIdentity>();
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = 1.5f;
+            var col = go.AddComponent<CapsuleCollider>();
+            col.direction = 1; // Y
+            col.height = 1f;
+            col.radius = 0.1f;
+            col.center = new Vector3(0f, 0.5f, 0f);
+
+            Transform model = NewChild(go.transform, "Model", Vector3.zero);
+            AddBatPart(model, "Handle", new Vector3(0f, 0.35f, 0f), new Vector3(0.07f, 0.35f, 0.07f)); // cylinder is 2 tall: 0.7 m
+            AddBatPart(model, "Head", new Vector3(0f, 0.82f, 0f), new Vector3(0.13f, 0.2f, 0.13f));    // thicker end, 0.4 m
+
+            var nrb = go.AddComponent<NetworkRigidbodyUnreliable>();
+            nrb.target = go.transform;
+            nrb.syncDirection = SyncDirection.ServerToClient; // see HandBall: the server simulates items
+            var bat = go.AddComponent<MeleeWeapon>();
+            SetString(bat, "interactableName", "Bat");
+            SetString(bat, "tooltipMessage", "[E] Pick Up");
+            go.AddComponent<FriendSloppy.Features.ItemSounds.ItemSounds>(); // silent until a SoundLibrary exists (usePress = swing whoosh)
+            Report.Add("Weapon: Bat (MeleeWeapon) at (1.5, -6): E pick up, LMB swing");
+        }
+
+        private static void AddBatPart(Transform model, string name, Vector3 position, Vector3 scale)
+        {
+            GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            part.name = name;
+            Object.DestroyImmediate(part.GetComponent<Collider>());
+            part.transform.SetParent(model, false);
+            part.transform.localPosition = position;
+            part.transform.localScale = scale;
+            part.GetComponent<MeshRenderer>().sharedMaterial = _batMat;
+        }
+
+        /// <summary>Voice chat for the test: manager (UniVoice over Mirror, FMOD playback) + your own mic icon in the corner + FMOD listener on the camera.</summary>
+        private static void BuildVoice(Camera cam)
+        {
+            cam.gameObject.AddComponent<FMODUnity.StudioListener>(); // 3D voice is heard from the camera
+            var manager = new GameObject("VoiceChatManager");
+            manager.AddComponent<VoiceChatManager>();
+            manager.AddComponent<VoiceHudIcon>();
+            Report.Add("Voice: VoiceChatManager + VoiceHudIcon + StudioListener; VoicePlayer + VoiceSpeakingIcon on FPSPlayer (hold the PTT key or just talk)");
         }
 
         private static void BuildNetworkManager(GameObject playerPrefab)

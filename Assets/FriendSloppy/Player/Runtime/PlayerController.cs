@@ -44,6 +44,8 @@ namespace FriendSloppy.Player
         [SyncVar] private PlayerState _state;
         // Written by the server only (never by the owning client).
         [SyncVar] public bool hasBody;
+        /// <summary>Setter for other assemblies (Mirror forbids writing a [SyncVar] field from another assembly). Plain local write, not synced from here.</summary>
+        public void SetHasBody(bool value) { hasBody = value; }
         [SyncVar] public Vector3 serverVelocity;
         // Look pitch of the owner (degrees), written by the server so remote copies see where the player looks.
         [SyncVar] private float _syncedPitch;

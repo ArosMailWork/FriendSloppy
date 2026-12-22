@@ -1,0 +1,20 @@
+{
+    "name": "FriendSloppy.Features.VoiceIcons",
+    "rootNamespace": "FriendSloppy.Features.VoiceIcons",
+    "references": [
+        "FriendSloppy.Voice",
+        "Adrenak.UniVoice.Runtime",
+        "Adrenak.UniMic.Runtime",
+        "UnityEngine.UI",
+        "Mirror"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

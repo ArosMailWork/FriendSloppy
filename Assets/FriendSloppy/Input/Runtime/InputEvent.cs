@@ -74,6 +74,9 @@ namespace FriendSloppy.Input
             IsDev = false;
             ProximityVoiceChatMode = VoiceChatInputMode.VoiceActivation;
             _isPushToTalkInputPressed = false;
+            // Domain reload is off: a button held when Play stopped must not look held in the next session.
+            _isInteractPressed = _isUseItemPressed = _isThrowItemPressed = _isGrabPressed = _isJumpPressed = false;
+            _isCrouchPressed = _isSprintPressed = _isEmoteWheelPressed = _isPingPressed = _isSkipUIPressed = false;
         }
 
         public static void UpdateInteract(bool isPressed)

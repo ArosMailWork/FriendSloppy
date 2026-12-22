@@ -154,11 +154,21 @@ namespace FriendSloppy.Features.Grab
             prop.CmdRequestGrab(prop.transform.InverseTransformPoint(hit.point));
         }
 
-        // Nearest hit that is not our own body (players can be grabbed too, so the aim mask may include the Player layer).
+        // The prop exactly under the crosshair wins; otherwise the fat aim sphere helps with near misses. Without the thin ray first,
+        // the sphere snags on something lying just below the line of sight (a dropped bat) and the grab does nothing.
         private bool AimAtProp(Transform view, out RaycastHit best)
         {
+            int count = Physics.RaycastNonAlloc(view.position, view.forward, _hits, grabRange, aimMask, QueryTriggerInteraction.Ignore);
+            if (NearestHit(count, out best) && best.collider.GetComponentInParent<Grabbable>() != null) return true;
+
+            count = Physics.SphereCastNonAlloc(view.position, grabRadius, view.forward, _hits, grabRange, aimMask, QueryTriggerInteraction.Ignore);
+            return NearestHit(count, out best);
+        }
+
+        // Nearest hit that is not our own body (players can be grabbed too, so the aim mask may include the Player layer).
+        private bool NearestHit(int count, out RaycastHit best)
+        {
             best = default;
-            int count = Physics.SphereCastNonAlloc(view.position, grabRadius, view.forward, _hits, grabRange, aimMask, QueryTriggerInteraction.Ignore);
             float bestDistance = float.MaxValue;
             for (int i = 0; i < count; i++)
             {

@@ -4,7 +4,7 @@ Standalone feature, folder `Assets/FriendSloppy/Features/Grab/Runtime/`, asmdef 
 References: `FriendSloppy.PlayerFeatures`, `FriendSloppy.Input`, `Mirror`, `Mirror.Components`, `Unity.TextMeshPro`, `UnityEngine.UI` (HUD). Nothing references it. It does NOT reference Hands: the beam starts at an offset from the holder's `ViewPoint`.
 
 ## What it does
-HOLD right mouse on a prop (spherecast from `ViewPoint`) = carry it, release = drop. While carrying: scroll = nearer/farther, HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength cannot be lifted (it drags/sags) and the HUD shows "Too heavy".
+HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the crosshair wins, else a 0.25 m spherecast, so a dropped item lying just below the line of sight does not swallow the grab) = carry it, release = drop. While carrying: scroll = nearer/farther, HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength cannot be lifted (it drags/sags) and the HUD shows "Too heavy".
 
 ## Files
 - `Grabbable.cs` (NetworkBehaviour on the prop; also `IHandledProp` so a carried or just-released prop never staggers its carrier, see [stagger.md](stagger.md)): holders SyncList, server simulation (spring forces), validation, throw, beams, ignore-collision with holders. Tunables below. C# events `Grabbed` / `Released` (all copies, held by anyone / by nobody).
@@ -18,7 +18,7 @@ HOLD right mouse on a prop (spherecast from `ViewPoint`) = carry it, release = d
 ## Network flow (server-authoritative)
 ```
 Holder client (PlayerGrabber)               Server (Grabbable)                              Everyone
-RMB down: spherecast, TryClaimHands
+RMB down: thin ray, then spherecast, TryClaimHands
  CmdRequestGrab(anchorLocal) ------------> checks: canBeGrabbed, maxHolders, not already holder,
                                            rate limit, one prop per player, player within maxGrabRange
                                            of the anchor, anchor on the prop, NaN reject

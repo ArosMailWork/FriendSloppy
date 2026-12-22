@@ -7,12 +7,19 @@ using UnityEngine;
 
 namespace FriendSloppy.Networking
 {
-    // TODO(W2b): the spawn state machine (SpawnRoutine, InitialSpawnSequenceRoutine, SpawnTimeoutRoutine) was stripped
-    // by a decompiler and is stubbed below. Wave W2b rewrites spawning, so these routines are left as-is on purpose.
+    /// <summary>
+    /// Server-side spawn state machine. Per scene change (epoch): connections register, become ready, then every ready
+    /// connection gets a player at a <see cref="PlayerSpawnPoint"/>. <see cref="OnAllPlayersSpawned"/> fires once per
+    /// epoch (also after the timeout, for the players that did load); connections spawned after that raise
+    /// <see cref="OnPlayerLateJoined"/>. Spawning is server-driven: the NetworkManager must have autoCreatePlayer = false.
+    /// </summary>
     public class PlayerSpawnManager : NetworkSingleton<PlayerSpawnManager>
     {
+        [Tooltip("Optional. Leave empty to use NetworkManager.playerPrefab (already registered as spawnable).")]
         [SerializeField] private GameObject playerPrefab;
         [SerializeField] private GameObject emptyPlayerPrefab;
+        [Tooltip("Seconds to wait for every client to finish loading before spawning the ones that are ready.")]
+        [SerializeField] private float spawnTimeout = 20f;
 
         private readonly HashSet<int> _registered = new HashSet<int>();
         private readonly HashSet<int> _ready = new HashSet<int>();
@@ -95,6 +102,7 @@ namespace FriendSloppy.Networking
             if (!NetworkServer.active || conn == null) return;
 
             int connId = conn.connectionId;
+            _registered.Add(connId); // a ready connection is a real one, even if RegisterConnection ran before this scene
             if (_ready.Add(connId))
             {
                 Debug.Log($"Connection {connId} is ready. Total ready: {_ready.Count}");
@@ -212,6 +220,7 @@ namespace FriendSloppy.Networking
             }
 
             List<Transform> startPositions = NetworkManager.startPositions;
+            startPositions?.RemoveAll(t => t == null);
             if (startPositions == null || startPositions.Count == 0)
             {
                 Debug.LogError($"TrySpawnForConnection: No spawn points available! Connection {connId} cannot spawn.");
@@ -228,8 +237,47 @@ namespace FriendSloppy.Networking
         {
             if (!NetworkServer.active) yield break;
 
-            // TODO(W2b): Decompiled state machine (<SpawnRoutine>d__30) was stripped; restore spawn sequence here if needed.
-            yield return null;
+            int connId = conn.connectionId;
+            int epoch = _sceneEpoch;
+            bool spawned = false;
+            bool lateJoin = false;
+
+            try
+            {
+                // One frame so the spawn never runs inside a message handler (ready/connect) and the scene can settle.
+                yield return null;
+
+                if (!NetworkServer.active || epoch != _sceneEpoch || conn.identity != null) yield break;
+                if (!NetworkServer.connections.ContainsKey(connId)) yield break;
+
+                GameObject prefab = playerPrefab != null ? playerPrefab : NetworkManager.singleton.playerPrefab;
+                if (prefab == null)
+                {
+                    Debug.LogError("PlayerSpawnManager: no player prefab (set it here or on the NetworkManager).");
+                    yield break;
+                }
+
+                starts.RemoveAll(t => t == null);
+                if (starts.Count == 0)
+                {
+                    Debug.LogError($"PlayerSpawnManager: spawn points disappeared before connection {connId} could spawn.");
+                    yield break;
+                }
+
+                Transform start = starts[GetSpawnIndexFor(connId, starts.Count)];
+                GameObject player = Instantiate(prefab, start.position, start.rotation);
+                player.name = $"{prefab.name} [connId={connId}]";
+                NetworkServer.AddPlayerForConnection(conn, player);
+
+                spawned = true;
+                lateJoin = _initializedEpoch == _sceneEpoch;
+            }
+            finally
+            {
+                _spawning.Remove(connId);
+            }
+
+            if (spawned && lateJoin) OnPlayerLateJoined?.Invoke();
         }
 
         [TargetRpc]
@@ -249,8 +297,35 @@ namespace FriendSloppy.Networking
         {
             if (!NetworkServer.active) yield break;
 
-            // TODO(W2b): Decompiled state machine (<InitialSpawnSequenceRoutine>d__33) was stripped; restore sequence here if needed.
+            int epoch = _sceneEpoch;
+
+            // One frame so connections registering in the same frame are part of the batch.
             yield return null;
+            if (!NetworkServer.active || epoch != _sceneEpoch) yield break;
+
+            // Copy: spawning must not depend on the connection dictionary staying unchanged.
+            List<NetworkConnectionToClient> connections = new List<NetworkConnectionToClient>(NetworkServer.connections.Values);
+            foreach (NetworkConnectionToClient conn in connections)
+            {
+                if (conn != null && conn.isReady) TrySpawnForConnection(conn);
+            }
+
+            while (_spawning.Count > 0)
+            {
+                yield return null;
+                if (!NetworkServer.active || epoch != _sceneEpoch) yield break;
+            }
+
+            // Normal case: everyone registered is ready and spawned, this raises OnAllPlayersSpawned.
+            TryInitializeIfComplete();
+
+            // Timeout case: some clients never became ready. Announce the batch that did spawn;
+            // the others spawn later and count as late joiners.
+            if (_initializedEpoch != _sceneEpoch)
+            {
+                _initializedEpoch = _sceneEpoch;
+                OnAllPlayersSpawned?.Invoke();
+            }
         }
 
     
@@ -266,8 +341,15 @@ namespace FriendSloppy.Networking
         {
             if (!NetworkServer.active) yield break;
 
-            // TODO(W2b): Decompiled state machine (<SpawnTimeoutRoutine>d__35) was stripped; restore timeout logic here if needed.
-            yield return null;
+            int epoch = _sceneEpoch;
+            yield return new WaitForSeconds(spawnTimeout);
+
+            _timeoutCoroutine = null;
+            if (!NetworkServer.active || epoch != _sceneEpoch || _spawningEnabled) yield break;
+
+            Debug.LogWarning($"PlayerSpawnManager: timeout, {_ready.Count} of {_registered.Count} connections ready. Spawning the ready ones.");
+            _spawningEnabled = true;
+            StartInitialSpawnSequence();
         }
 
         [Server]

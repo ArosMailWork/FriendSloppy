@@ -9,7 +9,10 @@ namespace FriendSloppy.Input
     {
         private const string BindingOverridesPlayerPrefsKey = "input.bindingOverrides";
 
-        //private InputActions _inputActions;
+        [SerializeField] private InputActionAsset defaultActions;
+
+        private InputActionAsset _registeredActions;
+        private InputActionAsset _fallbackActions;
         private InputActionRebindingExtensions.RebindingOperation _rebindOperation;
 
         public static InputReader Instance { get; private set; }
@@ -20,25 +23,33 @@ namespace FriendSloppy.Input
         private void OnEnable()
         {
             Instance = this;
-            //if (_inputActions != null) return;
-
-            //_inputActions = new InputActions();
-            LoadBindingOverrides();
-            //_inputActions.Player.SetCallbacks(this);
-            //_inputActions.Player.Enable();
         }
 
         private void OnDisable()
         {
             CancelCurrentRebind();
-            //_inputActions?.Player.Disable();
+            _registeredActions = null;
+            if (_fallbackActions != null) Destroy(_fallbackActions);
+            _fallbackActions = null;
             if (Instance == this) Instance = null;
         }
 
-        ~InputReader()
+        /// <summary>Called by PlayerInputReceiver: rebinding then works on the asset instance PlayerInput really uses.</summary>
+        public void RegisterActions(InputActionAsset actions)
         {
+            if (actions == null) return;
+
             CancelCurrentRebind();
-            //_inputActions?.Dispose();
+            _registeredActions = actions;
+            LoadBindingOverrides(actions);
+        }
+
+        public void UnregisterActions(InputActionAsset actions)
+        {
+            if (_registeredActions != actions) return;
+
+            CancelCurrentRebind();
+            _registeredActions = null;
         }
 
         public string GetBindingDisplayName(string actionName, int bindingIndex)
@@ -85,7 +96,11 @@ namespace FriendSloppy.Input
             if (action.bindings[bindingIndex].isComposite) return false;
 
             CancelCurrentRebind();
-            //_inputActions.Player.Disable();
+
+            // An action must be disabled while it is rebound; remember the map to re-enable it afterwards.
+            InputActionMap map = action.actionMap;
+            bool mapWasEnabled = map != null && map.enabled;
+            if (mapWasEnabled) map.Disable();
 
             _rebindOperation = action.PerformInteractiveRebinding(bindingIndex)
                 .WithCancelingThrough("<Keyboard>/escape")
@@ -93,12 +108,12 @@ namespace FriendSloppy.Input
                 {
                     SaveBindingOverrides();
                     string displayName = GetBindingDisplayName(actionName, bindingIndex);
-                    FinishRebindOperation();
+                    FinishRebindOperation(map, mapWasEnabled);
                     onComplete?.Invoke(displayName);
                 })
                 .OnCancel(_ =>
                 {
-                    FinishRebindOperation();
+                    FinishRebindOperation(map, mapWasEnabled);
                     onCancelled?.Invoke();
                 });
 
@@ -106,195 +121,62 @@ namespace FriendSloppy.Input
             return true;
         }
 
-        private void FinishRebindOperation()
+        private void FinishRebindOperation(InputActionMap map, bool reEnable)
         {
             _rebindOperation?.Dispose();
             _rebindOperation = null;
-            //_inputActions?.Player.Enable();
+            if (reEnable) map.Enable();
         }
 
         private void CancelCurrentRebind()
         {
             if (_rebindOperation == null) return;
 
-            _rebindOperation.Cancel();
-            _rebindOperation.Dispose();
+            // Cancel() fires OnCancel, which re-enables the map and disposes the operation.
+            _rebindOperation?.Cancel();
             _rebindOperation = null;
+        }
+
+        private InputActionAsset ActiveActions
+        {
+            get
+            {
+                if (_registeredActions != null) return _registeredActions;
+                if (_fallbackActions == null && defaultActions != null)
+                {
+                    _fallbackActions = Instantiate(defaultActions);
+                    LoadBindingOverrides(_fallbackActions);
+                }
+
+                return _fallbackActions;
+            }
         }
 
         private bool TryGetAction(string actionName, out InputAction action)
         {
             action = null;
-            //if (_inputActions == null || string.IsNullOrWhiteSpace(actionName)) return false;
-            if (string.IsNullOrWhiteSpace(actionName)) return false;
+            InputActionAsset asset = ActiveActions;
+            if (asset == null || string.IsNullOrWhiteSpace(actionName)) return false;
 
-            //action = _inputActions.asset.FindAction(actionName, false);
+            action = asset.FindAction(actionName, false);
             return action != null;
         }
 
-        private void LoadBindingOverrides()
+        private static void LoadBindingOverrides(InputActionAsset asset)
         {
             string overrides = PlayerPrefs.GetString(BindingOverridesPlayerPrefsKey, string.Empty);
             if (string.IsNullOrWhiteSpace(overrides)) return;
 
-            //_inputActions.asset.LoadBindingOverridesFromJson(overrides, true);
+            asset.LoadBindingOverridesFromJson(overrides, true);
         }
 
         private void SaveBindingOverrides()
         {
-            //PlayerPrefs.SetString(BindingOverridesPlayerPrefsKey, _inputActions.asset.SaveBindingOverridesAsJson());
+            InputActionAsset asset = ActiveActions;
+            if (asset == null) return;
+
+            PlayerPrefs.SetString(BindingOverridesPlayerPrefsKey, asset.SaveBindingOverridesAsJson());
             PlayerPrefs.Save();
-        }
-
-        public void OnMove(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default) return;
-
-            if (context.performed) InputEvents.OnMoveEvent?.Invoke(context.ReadValue<Vector2>());
-            else if (context.canceled) InputEvents.OnMoveEvent?.Invoke(Vector2.zero);
-        }
-
-        public void OnAim(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default && InputEvents.ActiveLayer != InputLayer.SpawnBox) return;
-
-            if (context.performed) InputEvents.OnAimEvent?.Invoke(context.ReadValue<Vector2>());
-            else if (context.canceled) InputEvents.OnAimEvent?.Invoke(Vector2.zero);
-        }
-
-        public void OnJump(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer == InputLayer.Default && (context.performed || context.canceled))
-                InputEvents.UpdateJump(context.ReadValueAsButton());
-
-            InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
-        }
-
-        public void OnCrouch(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default) return;
-            if (context.performed || context.canceled) InputEvents.UpdateCrouch(context.ReadValueAsButton());
-        }
-
-        public void OnSprint(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default) return;
-            if (context.performed || context.canceled) InputEvents.UpdateSprint(context.ReadValueAsButton());
-        }
-
-        public void OnInteract(InputAction.CallbackContext context)
-        {
-            if ((InputEvents.ActiveLayer == InputLayer.Default || InputEvents.ActiveLayer == InputLayer.SpawnBox) && (context.performed || context.canceled))
-                InputEvents.UpdateInteract(context.ReadValueAsButton());
-
-            InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
-        }
-
-        public void OnZoom(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer == InputLayer.Default && (context.performed || context.canceled))
-                InputEvents.UpdateZoom(context.ReadValueAsButton());
-
-            InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
-        }
-
-        public void OnItemSelect(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default || !context.performed) return;
-
-            switch (context.control.displayName)
-            {
-                case "1":
-                    InputEvents.OnItemSelectEvent?.Invoke(1);
-                    break;
-                case "2":
-                    InputEvents.OnItemSelectEvent?.Invoke(2);
-                    break;
-                case "3":
-                    InputEvents.OnItemSelectEvent?.Invoke(3);
-                    break;
-            }
-        }
-
-        public void OnScroll(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default || !context.performed) return;
-
-            float value = context.ReadValue<float>();
-            int direction = value > 0f ? 1 : value < 0f ? -1 : 0;
-            InputEvents.OnScrollEvent?.Invoke(direction);
-        }
-
-        public void OnUseItem(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer == InputLayer.Default && (context.performed || context.canceled))
-                InputEvents.UpdateUseItem(context.ReadValueAsButton());
-
-            InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
-        }
-
-        public void OnThrowItem(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default) return;
-            if (context.performed || context.canceled) InputEvents.UpdateThrowItem(context.ReadValueAsButton());
-        }
-
-        public void OnConsole(InputAction.CallbackContext context)
-        {
-            if (context.performed) InputEvents.TryInvokeConsole();
-        }
-
-        public void OnEscapeMenu(InputAction.CallbackContext context)
-        {
-            if (context.performed) InputEvents.OnEscapeMenuEvent?.Invoke();
-        }
-
-        public void OnEmoteWheel(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default) return;
-            if (context.performed || context.canceled) InputEvents.UpdateEmoteWheel(context.ReadValueAsButton());
-        }
-
-        public void OnF1(InputAction.CallbackContext context)
-        {
-            if (context.performed) InputEvents.TryInvokeF1();
-        }
-
-        public void OnF2(InputAction.CallbackContext context)
-        {
-            if (context.performed) InputEvents.TryInvokeF2();
-        }
-
-        public void OnF3(InputAction.CallbackContext context)
-        {
-            if (context.performed) InputEvents.TryInvokeF3();
-        }
-
-        public void OnF4(InputAction.CallbackContext context)
-        {
-            if (context.performed) InputEvents.TryInvokeF4();
-        }
-
-        public void OnPing(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default) return;
-            if (context.performed) InputEvents.UpdatePing(context.ReadValueAsButton());
-        }
-
-        public void OnSkipUI(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer == InputLayer.Cutscene && (context.performed || context.canceled))
-                InputEvents.UpdateSkipUI(context.ReadValueAsButton());
-
-            InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
-        }
-
-        public void OnPushToTalk(InputAction.CallbackContext context)
-        {
-            if (InputEvents.ActiveLayer != InputLayer.Default) return;
-            if (context.performed || context.canceled) InputEvents.UpdatePushToTalk(context.ReadValueAsButton());
-
-            InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
         }
     }
 }

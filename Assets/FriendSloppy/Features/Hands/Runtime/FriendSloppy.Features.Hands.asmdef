@@ -1,0 +1,17 @@
+{
+    "name": "FriendSloppy.Features.Hands",
+    "rootNamespace": "FriendSloppy.Features.Hands",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "Mirror"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

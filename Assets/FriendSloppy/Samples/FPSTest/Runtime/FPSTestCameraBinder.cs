@@ -30,8 +30,12 @@ namespace FriendSloppy.Samples.FPSTest
             host.SetViewCamera(viewCamera);
 
             // The camera sits inside the capsule: keep only its shadow so the player does not see its own body.
+            // Renderers under the ViewPoint (the floating hands) stay visible: they are the first-person view.
             foreach (Renderer r in host.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.transform.IsChildOf(host.Context.ViewPoint)) continue;
                 r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+            }
         }
 
         private void OnGUI()

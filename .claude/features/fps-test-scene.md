@@ -26,7 +26,7 @@ NetworkIdentity, Rigidbody (interpolate, freeze X/Z rotation, gravity off: the c
 `NetworkRigidbodyUnreliable` (ClientToServer: the owner simulates, copies without authority become kinematic), `PlayerFeatureHost`
 (ViewPoint child, Body), `PlayerController`, `FPSTestPlayerBody`, `PlayerInteract`, `PlayerGrabber`, `PlayerInventory` (3 slots, Hand/Pocket/ThrowPoint children),
 `PlayerInputReceiver` + `PlayerInput` (FriendSloppyInput, map Player, Invoke Unity Events, disabled) + `LocalPlayerInputActivator`
-with every action event of the map wired to `PlayerInputReceiver.OnXxx` (see [input.md](input.md)), capsule `BodyVisual`.
+`Hands` prefab (round hands, built by `HandsAssetBuilder.Build()` on every build, instance under ViewPoint; see [hands.md](hands.md); the camera binder keeps renderers under ViewPoint visible), with every action event of the map wired to `PlayerInputReceiver.OnXxx` (see [input.md](input.md)), capsule `BodyVisual`.
 Interact/grab masks = everything except the Player layer and Ignore Raycast. Pivot of the player = centre of the lower capsule sphere (controller convention).
 
 ## Why these choices

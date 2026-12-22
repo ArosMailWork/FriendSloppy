@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Text;
 using FriendSloppy.Features.Grab;
 using FriendSloppy.Features.HandItems;
+using FriendSloppy.Features.Hands.Editor;
 using FriendSloppy.Features.Interact;
 using FriendSloppy.Features.InteractLabel;
 using FriendSloppy.Input;
@@ -283,11 +284,16 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
             BuildInput(root);
 
+            // Round floating hands under the ViewPoint (assets are built/updated by HandsAssetBuilder, idempotent).
+            var handsPrefab = HandsAssetBuilder.Build();
+            var hands = (GameObject)PrefabUtility.InstantiatePrefab(handsPrefab, viewPoint);
+            hands.transform.localPosition = Vector3.zero;
+
             SetLayerRecursive(root, _playerLayer);
             string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
-            Report.Add("Player prefab: Generated/Prefabs/FPSPlayer.prefab (layer '" + PlayerLayerName + "', NetworkRigidbodyUnreliable ClientToServer, interact/grab/inventory)");
+            Report.Add("Player prefab: Generated/Prefabs/FPSPlayer.prefab (layer '" + PlayerLayerName + "', NetworkRigidbodyUnreliable ClientToServer, interact/grab/inventory/hands)");
             return prefab;
         }
 

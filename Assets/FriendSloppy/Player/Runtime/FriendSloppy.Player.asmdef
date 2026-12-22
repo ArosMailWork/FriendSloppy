@@ -1,0 +1,23 @@
+{
+    "name": "FriendSloppy.Player",
+    "rootNamespace": "FriendSloppy.Player",
+    "references": [
+        "FriendSloppy.Core",
+        "FriendSloppy.Input",
+        "FriendSloppy.Lobby",
+        "FriendSloppy.Interaction",
+        "Mirror",
+        "Mirror.Components",
+        "com.rlabrecque.steamworks.net",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

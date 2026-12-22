@@ -1,0 +1,21 @@
+{
+    "name": "FriendSloppy.App",
+    "rootNamespace": "FriendSloppy.App",
+    "references": [
+        "FriendSloppy.Core",
+        "FriendSloppy.Input",
+        "FriendSloppy.Interaction",
+        "FriendSloppy.Player",
+        "FriendSloppy.UI",
+        "Mirror"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

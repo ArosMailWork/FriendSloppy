@@ -1,0 +1,25 @@
+{
+    "name": "FriendSloppy.UI",
+    "rootNamespace": "FriendSloppy.UI",
+    "references": [
+        "FriendSloppy.Core",
+        "FriendSloppy.Input",
+        "FriendSloppy.Lobby",
+        "FriendSloppy.Interaction",
+        "Mirror",
+        "com.rlabrecque.steamworks.net",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "Unity.Localization",
+        "Unity.ResourceManagement"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

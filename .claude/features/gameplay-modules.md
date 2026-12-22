@@ -1,84 +1,55 @@
-# Gameplay modules: Interaction, Player, UI, App
+# Gameplay modules: Player, UI, App (+ the features they host)
 
-Extracted from `Assets/Script` in task W2a. Root `Assets/FriendSloppy/<Module>/Runtime/`, asmdef `FriendSloppy.<Module>`,
-namespace `FriendSloppy.<Module>`. Files moved with `git mv` (+ `.meta`), so GUIDs and scene/prefab references are unchanged.
-`Assets/Script` now only holds `Ults/Scene Switcher v2` (editor tool). `ScriptableGameEvents.cs` (empty stub, GUID unused) was deleted.
+Root `Assets/FriendSloppy/<Module>/Runtime/`, asmdef `FriendSloppy.<Module>`, namespace `FriendSloppy.<Module>`. The old `Interaction` module
+was split into plug-and-play features (task T2), moved with `git mv` (+ `.meta`, GUIDs unchanged):
+- [interact.md](interact.md) `Features/Interact` (`FriendSloppy.Features.Interact`): IInteractable, InteractableBase, PlayerInteract, InteractionCursorType, Door, PressButton, PlayerHandButtonAnimation.
+- [hand-items.md](hand-items.md) `Features/HandItems` (`FriendSloppy.Features.HandItems`): Item, ItemAction, PlayerInventory, SpawnableSO, ItemInteractLocalization, ItemThrowSettings.
+- `Features/CarryPlayer` (`FriendSloppy.Features.CarryPlayer`): `PlayerCarry : Item` (see hand-items.md).
+Removed: `IInteractionBlocker` (use `PlayerContext.SetBlocked`), `IItemThrowSettings` (HandItems has `ItemThrowSettings`). `IHandTint` moved to `PlayerFeatures`.
 
 ```mermaid
 graph LR
-  Core --> Interaction
-  Input --> Interaction
-  Networking --> Interaction
-  Audio --> Interaction
-  VFX --> Interaction
-  Interaction --> Player
-  Lobby --> Player
-  Interaction --> UI
-  Lobby --> UI
+  PlayerFeatures --> Player
+  PlayerFeatures --> Interact
+  Interact --> HandItems
+  PlayerFeatures --> HandItems
+  PlayerFeatures --> Grab
+  Player --> CarryPlayer
+  HandItems --> CarryPlayer
+  Interact --> CarryPlayer
+  Interact --> UI
+  HandItems --> UI
+  Interact --> App
+  HandItems --> App
   Player --> App
   UI --> App
-  Interaction --> App
 ```
+(Core/Input/Networking/Audio/VFX are lower modules used by the features as listed below.)
 
 | asmdef | References |
 |---|---|
-| `FriendSloppy.Interaction` | Core, Input, Networking, Audio, VFX, Mirror, Mirror.Components, Unity.Localization, Unity.ResourceManagement |
-| `FriendSloppy.Player` | Core, Input, Lobby, Interaction, PlayerFeatures, Mirror, Mirror.Components, com.rlabrecque.steamworks.net, Unity.TextMeshPro |
-| `FriendSloppy.UI` | Core, Input, Lobby, Interaction, Mirror, com.rlabrecque.steamworks.net, Unity.TextMeshPro, UnityEngine.UI, Unity.Localization, Unity.ResourceManagement |
-| `FriendSloppy.App` | Core, Input, Interaction, Player, PlayerFeatures, UI, Mirror |
+| `FriendSloppy.Features.Interact` | Input, VFX, PlayerFeatures, Mirror, Mirror.Components |
+| `FriendSloppy.Features.HandItems` | Core, Input, Networking, Audio, VFX, PlayerFeatures, Features.Interact, Mirror, Mirror.Components, Unity.Localization, Unity.ResourceManager |
+| `FriendSloppy.Features.CarryPlayer` | Core, Player, PlayerFeatures, Features.Interact, Features.HandItems, Mirror, Mirror.Components |
+| `FriendSloppy.Player` | Core, Input, Lobby, PlayerFeatures, Mirror, Mirror.Components, com.rlabrecque.steamworks.net, Unity.TextMeshPro |
+| `FriendSloppy.UI` | Core, Input, Lobby, Features.Interact, Features.HandItems, Mirror, com.rlabrecque.steamworks.net, Unity.TextMeshPro, UnityEngine.UI, Unity.Localization, Unity.ResourceManagement |
+| `FriendSloppy.App` | Core, Input, Features.Interact, Features.HandItems, Player, PlayerFeatures, UI, Mirror |
 
-Interaction never references Player/UI/App; Player never references UI/App; nothing references App.
-DOTween is a precompiled dll (auto-referenced). Smooth Sync has no asmdef, so `Item` finds the `SmoothSyncMirror`
-component by type name (`FindBehaviourByTypeName`) instead of referencing it.
-
-## Interaction (`FriendSloppy.Interaction`)
-
-Files: `IInteractable`, `InteractableBase`, `Item`, `ItemAction`, `PlayerInteract`, `PlayerInventory`, `SpawnableSO`,
-`ItemInteractLocalization` (used by `Item`), and the seam types below. Item and inventory live in one assembly because
-Mirror's `Item.Holder` SyncVar needs the concrete `PlayerInventory` type.
-
-| Type | Purpose |
-|---|---|
-| `IInteractionBlocker` | `bool IsInteractionBlocked`. `PlayerController` implements it; `PlayerInteract` finds it with `GetComponent`. |
-| `IHandTint` | `TryGetHandColor(out Color)`. `PlayerProfile` implements it; `Item.SetPickedUp` tints `handMesh` through it. |
-| `IItemThrowSettings` | Throw tuning read by `PlayerInventory` from `Resources/PlayerSettings` (the `PlayerSettings` asset implements it). |
-| `InteractionCursorType` | Cursor an interactable asks for (same value order as the old `CursorManager.CursorType`). App maps it to a real cursor. |
-| `Item.ShowModelOnPickUp` | `protected virtual bool`, true in `Item`, false in `PlayerCarry` (controls the pop-in scale tween in `OnEnable`). |
-
-Interaction API keeps the concrete `PlayerInteract` (not an `IInteractor`): the methods are called from `[Command]`s and a
-Mirror command can only send a `NetworkBehaviour`, not an interface.
-
-`PlayerInteract` events (all local-player only):
-
-| Event | When |
-|---|---|
-| `OnTargetInteractableChanged(IInteractable)` | target (or its data) changed; null = nothing targeted |
-| `OnHoldProgressChanged(float)` | every frame while a target exists (0 when not holding) |
-| `OnItemHoverStarted(Item)` / `OnItemHoverEnded(Item)` | hovering an item that has a `SpawnableSO` |
-| `OnWorldObjectInteracted(Transform)` | pressed a non-item interactable with empty hands (hand press animation) |
-
-`PlayerInteract.ViewCamera` must be set by the composition root (it is null-safe: no camera = no raycast).
-
-Server rules:
-- Every `[Command(requiresAuthority = false)]` in `InteractableBase` takes `NetworkConnectionToClient sender = null` and checks
-  `IsSenderValid(playerInteract, sender)` (the interactor's `connectionToClient` must equal the sender). `Item.CmdUseItem`
-  requires the sender to be the connection of the item's `Holder`.
-- `PlayerInventory.CmdSelectSlot` bounds-checks the slot. `CmdThrowItem` rejects NaN/Infinity and clamps velocity
-  (`IItemThrowSettings.MaxThrowInheritedVelocity`), force and torque (min/max from settings); direction is normalized.
-- `PlayerInventory.ServerThrowItemRandomly(Vector3 holderVelocity)` no longer needs `PlayerController`.
-- `Pockets.Callback` is unsubscribed in `OnStopClient`.
-- `Item` null-guards `NetworkSingleton<PlayerSpawnManager>.Instance`.
+Rules: Player never references a feature or UI/App; no feature references UI/App; nothing references App. UI and App are the composition layer
+and DO reference the Interact/HandItems features (HUD panels read `PlayerInventory`/`Item`/`SpawnableSO`; bindings read `PlayerInteract`).
+Deleting HandItems/Interact therefore also means deleting their HUD scripts (listed in each feature doc); Player, Grab keep compiling.
+DOTween is a precompiled dll (auto-referenced). Smooth Sync has no asmdef, so `Item` finds `SmoothSyncMirror` by type name.
 
 ## Player (`FriendSloppy.Player`)
 
-Files: `PlayerController`, `PlayerCarry`, `PlayerProfile`, `PlayerReferences`, `PlayerBuff`,
-`PlayerHandButtonAnimation`, `PlayerSettings`.
+Files: `PlayerController`, `PlayerProfile`, `PlayerReferences`, `PlayerBuff`, `PlayerSettings`
+(`PlayerCarry` moved to `Features/CarryPlayer`, `PlayerHandButtonAnimation` to `Features/Interact`).
 
 - `PlayerController` is now a plain first-person controller (look, move, sprint, jump, crouch, step climb) that publishes `ViewPoint` and
   action blocking through `FriendSloppy.PlayerFeatures`; `PlayerHead` was removed. See [player-features.md](player-features.md).
 - `PlayerProfile.ClientStarted` / `ClientStopped` (static `Action<NetworkIdentity>`): replace the old `LocalManager.RegisterPlayer` call. App listens.
-- `PlayerHandButtonAnimation` subscribes itself to the local `PlayerInteract.OnWorldObjectInteracted`.
-- `PlayerSettings` implements `IItemThrowSettings`; new field `maxThrowInheritedVelocity` (default 50).
+- `PlayerSettings` no longer implements an item interface; its "Item Settings" fields are legacy (HandItems reads `ItemThrowSettings`).
+- `PlayerController` exposes `StateChanged` (used by CarryPlayer); slow-down while holding and knockback item drops go through `PlayerContext` (`SpeedMultiplier`, `ServerKnockedBack`). `PlayerProfile` implements `IHandTint` (PlayerFeatures).
 - Replication: only the server writes SyncVars. `serverVelocity` is sent by the owner through `CmdSendVelocity`; the owner keeps its
   live state in `_localState` and reports changes with `CmdSetState`; the replicated `_state` is what the server and other clients read
   through `State`. `isGrounded` is a plain owner-only field. `hasBody` is server-written (nothing writes it yet).
@@ -98,17 +69,16 @@ Files: `InteractionUIPanel`, `HeldItemActionPanel`, `KeyButtonManager`, `UIColor
 ## App (`FriendSloppy.App`)
 
 `LocalManager` (still the DontDestroyOnLoad HUD/camera root, `MonoSingleton<LocalManager>`) plus `LocalPlayerBinder`.
-On `PlayerProfile.ClientStarted` it registers the player; if it is the local player, `LocalPlayerBinder.Bind` connects:
-- `PlayerInventory` -> `InteractionUIPanel` / `HeldItemActionPanel` (`SetPlayerInventory`)
-- `PlayerInteract.OnTargetInteractableChanged` -> prompt name, tooltip, `CursorManager` (via `InteractionCursorType` mapping)
-- `OnHoldProgressChanged` -> hold bar; `OnItemHoverStarted/Ended` -> `ItemPriceDisplayManager` / `ItemDescriptionDisplayManager`
-- `PlayerFeatureHost.SetViewCamera` (the controller makes the camera follow `ViewPoint`), `PlayerInteract.ViewCamera` and the description camera = `LocalManager.mainCamera` (refreshed when the camera is replaced)
+On `PlayerProfile.ClientStarted` it registers the player; if it is the local player, `LocalPlayerBinder.Bind` connects it. `LocalPlayerBinder` only does the camera and loops over `IHudBinding`s (one file per feature HUD part; each finds its feature with `context.Get<T>()` and does nothing when absent):
+- `HandItemsHudBinding`: `PlayerInventory` -> `InteractionUIPanel` / `HeldItemActionPanel` (`SetPlayerInventory`); price/description canvases for a hovered `Item` (from `PlayerInteract.OnTargetInteractableChanged`)
+- `InteractHudBinding`: target name, tooltip, hold bar, cursor
+- `PlayerFeatureHost.SetViewCamera(LocalManager.mainCamera)`: the controller follows it and `PlayerInteract` reads it from the context; the description camera is set too (refreshed when the camera is replaced)
 
 Scene-name rules are serialized on `LocalManager`: `destroyOnScenes` (default `NetworkSetupScene`, `MainMenuScene`) and
-`hideCursorOnScenes` (default `HomeScene`). Nothing in Interaction/Player/UI uses `MonoSingleton<LocalManager>` any more.
+`hideCursorOnScenes` (default `HomeScene`). Nothing in the features/Player/UI uses `MonoSingleton<LocalManager>` any more.
 
 ## Wiring in a scene
-1. Player prefab: `PlayerController`, `PlayerInventory`, `PlayerInteract`, `PlayerProfile`, `SteamIdComponent`, ... as before (same GUIDs, nothing to re-add).
+1. Player prefab: `PlayerController`, `PlayerInventory` (HandItems), `PlayerInteract` (Interact), `PlayerHandButtonAnimation`, `PlayerCarry` (CarryPlayer, optional), `PlayerProfile`, `SteamIdComponent`, ... as before (same GUIDs, nothing to re-add).
 2. HUD root: `LocalManager` with `InteractionUIPanel`, `HeldItemActionPanel` (children are auto-found) and a `CursorManager`.
 3. Optional: one `ItemPriceDisplayManager` and one `ItemDescriptionDisplayManager` in the scene (found with `FindFirstObjectByType` when the local player binds).
-4. Required Resources: `PlayerSettings`, `LobbySettings`, `ColorSettings`, `InputReader`, `Camera`, `ItemDescriptionSettings` (paths unchanged).
+4. Required Resources: `PlayerSettings`, `LobbySettings`, `ColorSettings`, `InputReader`, `Camera`, `ItemDescriptionSettings` (paths unchanged) and, new, `ItemThrowSettings` (or assign it on `PlayerInventory`).

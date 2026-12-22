@@ -1,16 +1,12 @@
 {
-    "name": "FriendSloppy.Interaction",
-    "rootNamespace": "FriendSloppy.Interaction",
+    "name": "FriendSloppy.Features.Interact",
+    "rootNamespace": "FriendSloppy.Features.Interact",
     "references": [
-        "FriendSloppy.Core",
         "FriendSloppy.Input",
-        "FriendSloppy.Networking",
-        "FriendSloppy.Audio",
         "FriendSloppy.VFX",
+        "FriendSloppy.PlayerFeatures",
         "Mirror",
-        "Mirror.Components",
-        "Unity.Localization",
-        "Unity.ResourceManager"
+        "Mirror.Components"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

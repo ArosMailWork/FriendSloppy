@@ -4,7 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
-using FriendSloppy.Interaction;
+using FriendSloppy.Features.HandItems;
 
 namespace FriendSloppy.UI
 {

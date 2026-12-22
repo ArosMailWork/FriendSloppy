@@ -12,7 +12,7 @@ namespace FriendSloppy.App
 {
     /// <summary>
     /// Composition root of the local client: owns the camera, the HUD panels and the player list, and wires the
-    /// local player's gameplay events to the UI (see <see cref="LocalPlayerBinder"/>). Nothing in Interaction,
+    /// local player's gameplay events to the UI (see <see cref="LocalPlayerBinder"/>). Nothing in the Features,
     /// Player or UI references this class.
     /// </summary>
     public class LocalManager : MonoSingleton<LocalManager>

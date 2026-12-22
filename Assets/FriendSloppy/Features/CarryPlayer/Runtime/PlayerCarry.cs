@@ -1,9 +1,14 @@
+// CarryPlayer feature (optional add-on): lets another player pick up this player while they are a ragdoll (PlayerCarry is an Item).
+// Needs HandItems + Interact + the Player module; Player does not know about it. Delete this folder (and the component on the player
+// prefab) to remove the ability; the ragdoll itself keeps working.
 using Mirror;
 using UnityEngine;
 using FriendSloppy.Core;
-using FriendSloppy.Interaction;
+using FriendSloppy.Features.HandItems;
+using FriendSloppy.Features.Interact;
+using FriendSloppy.Player;
 
-namespace FriendSloppy.Player
+namespace FriendSloppy.Features.CarryPlayer
 {
     public class PlayerCarry : Item
     {
@@ -22,12 +27,23 @@ namespace FriendSloppy.Player
             base.OnAwake();
             _pc = GetComponent<PlayerController>();
             _profile = GetComponent<PlayerProfile>();
+            _pc.StateChanged += OnPlayerStateChanged;
         }
 
         private void Start()
         {
             IsInteractable = !_pc.hasBody && !Holder;
         }
+
+        protected override void OnDestroy()
+        {
+            if (_pc != null) _pc.StateChanged -= OnPlayerStateChanged;
+            base.OnDestroy();
+        }
+
+        // Only a ragdolled player can be picked up (this used to be called by PlayerController directly).
+        private void OnPlayerStateChanged(PlayerController.PlayerState state) =>
+            LocalSetInteractable(state == PlayerController.PlayerState.Ragdoll);
 
         protected override void OnPickedUp(PlayerInventory playerInventory)
         {

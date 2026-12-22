@@ -1,0 +1,26 @@
+{
+    "name": "FriendSloppy.Features.HandItems",
+    "rootNamespace": "FriendSloppy.Features.HandItems",
+    "references": [
+        "FriendSloppy.Core",
+        "FriendSloppy.Input",
+        "FriendSloppy.Networking",
+        "FriendSloppy.Audio",
+        "FriendSloppy.VFX",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "Mirror",
+        "Mirror.Components",
+        "Unity.Localization",
+        "Unity.ResourceManager"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

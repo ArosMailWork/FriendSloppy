@@ -1,11 +1,10 @@
 using System;
 using UnityEngine;
-using FriendSloppy.Interaction;
 
 namespace FriendSloppy.Player
 {
     [CreateAssetMenu(menuName = "Game Settings/Player Settings", fileName = "PlayerSettings")]
-    public class PlayerSettings : ScriptableObject, IItemThrowSettings
+    public class PlayerSettings : ScriptableObject
     {
         public static event Action<PlayerSettings> SettingsChanged;
 
@@ -34,7 +33,7 @@ namespace FriendSloppy.Player
         public float landThreshold;
         public float ragdollDuration;
 
-        [Header("Item Settings")]
+        [Header("Item Settings (LEGACY: no longer read; the HandItems feature uses its own ItemThrowSettings asset)")]
         public float minItemThrowForce;
         public float maxItemThrowForce;
         public float minItemThrowTorque;
@@ -44,15 +43,6 @@ namespace FriendSloppy.Player
         public float constantMass;
         [Tooltip("Server-side cap (m/s) on the holder velocity a client may add to an item throw.")]
         public float maxThrowInheritedVelocity = 50f;
-
-        float IItemThrowSettings.MinItemThrowForce => minItemThrowForce;
-        float IItemThrowSettings.MaxItemThrowForce => maxItemThrowForce;
-        float IItemThrowSettings.MinItemThrowTorque => minItemThrowTorque;
-        float IItemThrowSettings.MaxItemThrowTorque => maxItemThrowTorque;
-        float IItemThrowSettings.ItemThrowDuration => itemThrowDuration;
-        float IItemThrowSettings.ThrowThreshold => throwThreshold;
-        float IItemThrowSettings.ConstantMass => constantMass;
-        float IItemThrowSettings.MaxThrowInheritedVelocity => maxThrowInheritedVelocity;
 
         public void NotifyChanged()
         {

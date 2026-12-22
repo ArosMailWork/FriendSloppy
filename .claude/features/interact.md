@@ -1,0 +1,46 @@
+# Interact (press E on world objects)
+
+Feature folder `Assets/FriendSloppy/Features/Interact/Runtime/`, asmdef `FriendSloppy.Features.Interact`, namespace `FriendSloppy.Features.Interact`.
+References: `FriendSloppy.PlayerFeatures`, `Input`, `VFX` (Outline), `Mirror`, `Mirror.Components`. Nothing lower references it.
+
+## What it does
+The local player sphere-casts from the camera (`context.ViewCamera`, follows `ViewCameraChanged`). The best `IInteractable` in range becomes the target
+(hover outline + UI prompt). E = interact, hold-type interactables fill a progress bar first. No interaction while `context.IsActionBlocked` (ragdoll, locked...).
+Works with items in the hand (HandItems claims the hands only for item logic, not for E on world objects).
+
+## Files
+| File | Purpose |
+|---|---|
+| `PlayerInteract` | `IPlayerFeature` + `NetworkBehaviour` on the player. Raycast, hover/hold/interact. Events: `OnTargetInteractableChanged`, `OnHoldProgressChanged`, `OnWorldObjectInteracted` (press animation hook, only when hands are free). Tunables: `raycastDistance/Radius/BlockThreshold/Layer`. |
+| `IInteractable`, `InteractableBase` | Contract + base class (NetworkBehaviour): name/tooltip/cursor/hold settings, outline on hover, server-validated commands (`IsSenderValid`), `ServerOnInteract` (authority) and `RpcOnInteract` (feedback on all clients), `PlaysPressAnimation`. |
+| `InteractionCursorType` | Cursor id asked by an interactable (App maps it to a real cursor). |
+| `Door` | Sample: `[SyncVar]` open flag, smooth hinge turn on every copy, `ServerToggle/ServerSetOpen`, `onToggled(bool)` UnityEvent (sounds), server range check `maxUseDistance`. |
+| `PressButton` | Sample: server `onPressed` UnityEvent + optional `linkedDoor` toggle, client `onPressedClient` UnityEvent + push-in animation, `cooldown`, server range check. |
+| `PlayerHandButtonAnimation` | Optional visual (moved from Player): hand bones press the object, listens to `OnWorldObjectInteracted`. Delete the component to lose only the animation. |
+
+## Network flow
+```
+Local player                       Server                                  All clients
+E on target: IInteractable.OnInteract -> CmdOnInteract(playerInteract)
+  (requiresAuthority=false)        IsSenderValid (interactor belongs to sender)
+                                   ServerOnInteract (Door: toggle SyncVar; PressButton: cooldown, range,
+                                     onPressed, linked door) -> ClientRpcOnInteract -> RpcOnInteract (button feedback)
+                                                                           SyncVar _isOpen -> every copy turns the hinge
+```
+Hover/hold commands follow the same pattern (`CmdOnHover`, `CmdOnHold`...). `PlayerInteract` stays a `NetworkBehaviour` because commands send it to the server.
+
+## Prefab setup
+- Player: add `PlayerInteract` (set `raycastLayer`) to the root or a child; add `PlayerHandButtonAnimation` (optional). Controller untouched.
+- Door: root object with `NetworkIdentity`, `Door`, a (non-trigger) collider on the object the player aims at; set `Hinge` (child whose pivot is the hinge edge; empty = the object itself), `Axis`, `Open Angle`. Register the prefab for spawning if spawned at runtime; scene objects need the NetworkIdentity only.
+- PressButton: `NetworkIdentity`, `PressButton`, collider; optional `Visual` (moving part), `Linked Door`, UnityEvents. Interactable name/tooltip are on the `InteractableBase` fields.
+- Add the player's interact layer to `raycastLayer` and make sure walls are in the mask (they block the ray).
+
+## Add your own interactable
+Derive from `InteractableBase`, override `ServerOnInteract` (check range, change state) and `RpcOnInteract` (local feedback). Do not reference HandItems.
+
+## Remove the feature
+Delete `Features/Interact/` and remove `PlayerInteract`/`PlayerHandButtonAnimation`/`Door`/`PressButton` components from prefabs. Also needed because they depend on it: `Features/HandItems` (items are interactables), `Features/CarryPlayer`, and in App/UI the `InteractHudBinding.cs` + its line in `LocalPlayerBinder` (+ asmdef reference). Player and Grab keep compiling.
+
+## Known risks
+- Server range checks use the player root position (feet) vs the object pivot: keep `maxUseDistance` generous.
+- Behaviour change vs the old code: interaction is now blocked in every non-Free player state (ragdoll, locked/carried), not only ragdoll-with-body; interaction is no longer blocked while an item is in the hand.

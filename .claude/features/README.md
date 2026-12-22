@@ -7,9 +7,11 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Core, Input, Networking, Lobby, SceneFlow modules | [core-modules.md](core-modules.md) | Low-level reusable asmdef modules under `Assets/FriendSloppy/`: singletons, SO events, input hub, seeded RNG, Steam lobby data, scene transitions. |
 | Audio | [audio.md](audio.md) | FMOD one-shot/loop, SoundLibrary, `NetworkAudio` (server -> client RPC by id), bus volume, server-only physics SFX. |
 | VFX | [vfx.md](vfx.md) | Outline, Pool/PoolManager, pooled particles via ParticleLibSO, `NetworkVfx` (server -> client RPC by id). |
-| Interaction, Player, UI, App modules | [gameplay-modules.md](gameplay-modules.md) | Items/inventory/interact (server-validated commands), player movement/profile, HUD panels + cursors, and the `App` composition root (`LocalManager` + `LocalPlayerBinder`) that wires them. |
+| Player, UI, App modules | [gameplay-modules.md](gameplay-modules.md) | Player movement/profile, HUD panels + cursors, and the `App` composition root (`LocalManager` + `LocalPlayerBinder` + per-feature HUD bindings). Interaction was split into the two features below. |
 | Game flow | [game-flow.md](game-flow.md) | Host/Join (KCP LAN or Steam lobby), `FriendSloppyNetworkManager`, server-driven player spawning, loading screen during Mirror scene change, `GameManager` state. |
 | Voice chat | [voice-chat.md](voice-chat.md) | UniVoice 4.12 (UniMic -> Opus -> Mirror) -> own FMOD `IAudioOutput` per peer (3D + DSP voice FX presets). |
 | Input | [input.md](input.md) | PlayerInput (Unity Events) -> PlayerInputReceiver -> `InputEvents` hub; InputReader = rebind/persistence; local-only activator; prefab wiring steps. |
 | Player features (glue) | [player-features.md](player-features.md) | `FriendSloppy.PlayerFeatures`: `IPlayerFeature` + `PlayerContext` (view point, camera, hands lock, action blockers) + `PlayerFeatureHost`; the FPS `PlayerController` knows nothing about features. |
 | Grab | [grab.md](grab.md) | Plug-and-play physics grab & carry (`Features/Grab`): `Grabbable` prop + `PlayerGrabber` feature, spring carry, throw, client authority while held, server-validated. |
+| Interact | [interact.md](interact.md) | Plug-and-play press-E interaction (`Features/Interact`): `PlayerInteract` feature, `InteractableBase`, sample `Door` + `PressButton`. |
+| Hand items | [hand-items.md](hand-items.md) | Pick up items, slots 1/2/3 + scroll, use (left mouse), throw (`Features/HandItems`): `PlayerInventory` feature + `Item`; hands lock + speed multiplier; CarryPlayer add-on. |

@@ -3,7 +3,7 @@ using System.Collections;
 using UnityEngine.Localization.Settings;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
-namespace FriendSloppy.Interaction
+namespace FriendSloppy.Features.HandItems
 {
     public static class ItemInteractLocalization
     {

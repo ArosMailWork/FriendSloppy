@@ -1,10 +1,12 @@
+// Interact feature: base class for anything the player can look at and press E on (door, button, item...). Derive from it and
+// override ServerOnInteract (authoritative action) / RpcOnInteract (feedback on every client). Commands are validated with IsSenderValid.
 using System;
 using System.Collections.Generic;
 using FriendSloppy.VFX;
 using Mirror;
 using UnityEngine;
 
-namespace FriendSloppy.Interaction
+namespace FriendSloppy.Features.Interact
 {
     public class InteractableBase : NetworkBehaviour, IInteractable
     {
@@ -17,6 +19,9 @@ namespace FriendSloppy.Interaction
         private Outline _outline;
 
         public event Action<IInteractable> OnInteractableChanged;
+
+        /// <summary>False = no hand press animation when pressed (e.g. pick-up items). Read by PlayerInteract.</summary>
+        public virtual bool PlaysPressAnimation => true;
 
         public virtual bool HoldInteract { get; set; }
         public virtual float HoldDuration { get; set; } = 0.25f;
@@ -225,6 +230,10 @@ namespace FriendSloppy.Interaction
             Debug.LogWarning("[Interaction] Rejected command: sender does not own the supplied interactor.");
             return false;
         }
+
+        /// <summary>Server-side reach check for samples: is the interactor's player within <paramref name="maxDistance"/> meters of <paramref name="point"/>?</summary>
+        protected static bool IsPlayerInRange(PlayerInteract playerInteract, Vector3 point, float maxDistance) =>
+            playerInteract != null && (playerInteract.transform.position - point).sqrMagnitude <= maxDistance * maxDistance;
 
         private bool SetField<T>(ref T field, T value)
         {

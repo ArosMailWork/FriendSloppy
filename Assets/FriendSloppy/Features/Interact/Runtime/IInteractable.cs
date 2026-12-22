@@ -1,7 +1,8 @@
+// Contract of anything PlayerInteract can target. Usually implemented through InteractableBase.
 using System;
 using Mirror;
 
-namespace FriendSloppy.Interaction
+namespace FriendSloppy.Features.Interact
 {
     public interface IInteractable
     {

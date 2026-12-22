@@ -1,3 +1,5 @@
+// HandItems feature: a pick-up-able world object (InteractableBase). E picks it into the holder's hand/pockets, left mouse = OnUseItem
+// (override in a derived item), Throw/drop/slot logic lives in PlayerInventory. Derive from it for real items; server validates all commands.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -9,10 +11,12 @@ using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
 using FriendSloppy.Core;
+using FriendSloppy.Features.Interact;
 using FriendSloppy.Input;
 using FriendSloppy.Networking;
+using FriendSloppy.PlayerFeatures;
 
-namespace FriendSloppy.Interaction
+namespace FriendSloppy.Features.HandItems
 {
     public class Item : InteractableBase
     {
@@ -52,6 +56,9 @@ namespace FriendSloppy.Interaction
         public virtual bool ShouldShowHoverDescription => true;
 
         public float Mass { get; private set; }
+
+        /// <summary>Pick-up items do not trigger the "press a button" hand animation.</summary>
+        public override bool PlaysPressAnimation => false;
 
         /// <summary>
         /// True if the model should pop in with a scale tween when the item is enabled.
@@ -326,6 +333,7 @@ namespace FriendSloppy.Interaction
             if (!Holder) return;
             if (!Holder.isLocalPlayer) return;
             if (isInPocket) return;
+            if (!Holder.CanUseItem(isPressed)) return;
 
             OnUseItem(isPressed);
             CmdUseItem(isPressed);
@@ -333,9 +341,11 @@ namespace FriendSloppy.Interaction
 
         public override void OnInteract(PlayerInteract playerInteract)
         {
+            // Hands busy (e.g. grabbing a prop), blocked, or no HandItems on the interactor: do nothing.
+            if (!playerInteract.TryGetComponent(out PlayerInventory inventory) || !inventory.CanPickUp) return;
+
             base.OnInteract(playerInteract);
             if (Holder) return;
-            if (!playerInteract.TryGetComponent<PlayerInventory>(out _)) return;
 
             OnLocalPickUp();
         }

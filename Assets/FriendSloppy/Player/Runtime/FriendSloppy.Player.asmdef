@@ -5,7 +5,6 @@
         "FriendSloppy.Core",
         "FriendSloppy.Input",
         "FriendSloppy.Lobby",
-        "FriendSloppy.Interaction",
         "FriendSloppy.PlayerFeatures",
         "Mirror",
         "Mirror.Components",

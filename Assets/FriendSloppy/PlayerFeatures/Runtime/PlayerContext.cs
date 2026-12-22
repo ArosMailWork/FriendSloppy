@@ -10,6 +10,7 @@ namespace FriendSloppy.PlayerFeatures
     public sealed class PlayerContext
     {
         private readonly HashSet<object> _blockers = new HashSet<object>();
+        private readonly Dictionary<object, float> _speedMultipliers = new Dictionary<object, float>();
         private Camera _viewCamera;
 
         public GameObject Root { get; }
@@ -31,6 +32,12 @@ namespace FriendSloppy.PlayerFeatures
 
         public bool IsActionBlocked => _blockers.Count > 0;
         public event Action<bool> BlockedChanged;
+
+        /// <summary>Product of all speed multipliers set by features (1 = normal). Read by the controller.</summary>
+        public float SpeedMultiplier { get; private set; } = 1f;
+
+        /// <summary>Server only: raised when the player was knocked back; argument = player velocity (e.g. to drop held items).</summary>
+        public event Action<Vector3> ServerKnockedBack;
 
         internal PlayerContext(GameObject root, NetworkIdentity identity, Transform viewPoint, Rigidbody body)
         {
@@ -72,6 +79,22 @@ namespace FriendSloppy.PlayerFeatures
 
             if (before != IsActionBlocked) BlockedChanged?.Invoke(IsActionBlocked);
         }
+
+        /// <summary>Slow down (&lt;1) or speed up (&gt;1) movement; 1 removes this source's effect. Local player only matters.</summary>
+        public void SetSpeedMultiplier(object source, float multiplier)
+        {
+            if (source == null) return;
+
+            if (Mathf.Approximately(multiplier, 1f)) _speedMultipliers.Remove(source);
+            else _speedMultipliers[source] = multiplier;
+
+            float total = 1f;
+            foreach (float value in _speedMultipliers.Values) total *= value;
+            SpeedMultiplier = total;
+        }
+
+        /// <summary>Called by the controller on the server after a knockback.</summary>
+        public void RaiseServerKnockedBack(Vector3 velocity) => ServerKnockedBack?.Invoke(velocity);
 
         /// <summary>Finds another feature/component on the player (root + children, inactive too). Null if absent.</summary>
         public T Get<T>() where T : class => Root.GetComponentInChildren<T>(true);

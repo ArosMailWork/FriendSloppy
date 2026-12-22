@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using FriendSloppy.Interaction;
+using FriendSloppy.Features.HandItems;
 
 namespace FriendSloppy.UI
 {

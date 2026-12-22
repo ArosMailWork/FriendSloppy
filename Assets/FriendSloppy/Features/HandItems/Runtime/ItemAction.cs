@@ -3,7 +3,7 @@ using UnityEngine;
 
 // Token: 0x020000DC RID: 220
 
-namespace FriendSloppy.Interaction
+namespace FriendSloppy.Features.HandItems
 {
     [Serializable]
     public class ItemAction

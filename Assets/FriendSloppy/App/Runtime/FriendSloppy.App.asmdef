@@ -4,7 +4,8 @@
     "references": [
         "FriendSloppy.Core",
         "FriendSloppy.Input",
-        "FriendSloppy.Interaction",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
         "FriendSloppy.Player",
         "FriendSloppy.PlayerFeatures",
         "FriendSloppy.UI",

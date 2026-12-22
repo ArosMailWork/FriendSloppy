@@ -1,9 +1,10 @@
+// Interact feature (optional visual): moves the player's hand bones to a pressed world object via PlayerInteract.OnWorldObjectInteracted.
+// Delete this component to lose only the animation.
 using DG.Tweening;
 using Mirror;
 using UnityEngine;
-using FriendSloppy.Interaction;
 
-namespace FriendSloppy.Player
+namespace FriendSloppy.Features.Interact
 {
     public class PlayerHandButtonAnimation : NetworkBehaviour
     {

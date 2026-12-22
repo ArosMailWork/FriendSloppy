@@ -1,0 +1,58 @@
+# Hand items (pick up, slots, use, throw)
+
+Feature folder `Assets/FriendSloppy/Features/HandItems/Runtime/`, asmdef `FriendSloppy.Features.HandItems`, namespace `FriendSloppy.Features.HandItems`.
+References: Core, Input, Networking, Audio, VFX, `PlayerFeatures`, `FriendSloppy.Features.Interact`, Mirror, Mirror.Components, Unity.Localization, Unity.ResourceManager.
+Removing `Interact` breaks it (items are interactables). Player and Grab do not reference it.
+
+## Controls
+| Input | Action |
+|---|---|
+| E on an `Item` | pick it into the hand (the old held item goes to the first free pocket, else it drops) |
+| 1 / 2 / 3 (`OnItemSelectEvent`) | swap the hand with that pocket slot (empty hand: take it, empty slot: stash) |
+| Scroll (`OnScrollEvent`) | swap with the next / previous filled pocket slot |
+| Left mouse (`OnUseItemEvent`) | `Item.OnUseItem(bool)` of the held item (press and release) |
+| Throw key (`OnThrowItemEvent`) | hold to charge (`OnThrowChargeChanged`), release to throw; Zoom cancels |
+
+## Hands lock and blocking
+- While an item is in the hand `PlayerInventory` owns the hands (`context.TryClaimHands(this)`), released when the hand is empty. Because of that Grab (left mouse) does nothing while an item is held.
+- Pick up / slot change / throw press are ignored when `context.IsActionBlocked` or when another feature owns the hands (`PlayerInventory.CanPickUp`, local check; the server cannot see the client-side hands lock).
+- While holding it sets `context.SetSpeedMultiplier(this, 1 - item.slowPercent)` (the controller multiplies its speed by `context.SpeedMultiplier`).
+- On knockback the controller raises `context.ServerKnockedBack`; the inventory (server) throws the held item randomly.
+
+## Files
+| File | Purpose |
+|---|---|
+| `PlayerInventory` | `IPlayerFeature` + NetworkBehaviour: `holdingItem` SyncVar, `Pockets` SyncList, slot/scroll/throw input, server commands `CmdSelectSlot` (bounds check), `CmdThrowItem` (NaN/Infinity reject, velocity/force/torque clamps), events for the HUD (`OnLocalInventoryUpdated`, `OnThrowChargeChanged`, `OnClientItemPickup/Thrown`). |
+| `Item` | `InteractableBase` subclass for pick-up objects: server pick-up/drop/throw/hand enter-exit, hand rig + tint (`IHandTint` from PlayerFeatures, implemented by `PlayerProfile`), `OnUseItem` hook, `CmdUseItem` (only the holder's connection). Derive for real items. |
+| `ItemAction` | Data row shown by the held-item HUD (name, key, hold). |
+| `SpawnableSO` | Spawnable id/name/description/prefab asset. |
+| `ItemInteractLocalization` | Localised interact name/tooltip lookup used by `Item`. |
+| `ItemThrowSettings` | Throw tuning asset (replaces `IItemThrowSettings`/PlayerSettings). |
+
+## Settings
+`PlayerInventory.throwSettings` (an `ItemThrowSettings` asset) -> else `Resources/ItemThrowSettings` -> else built-in defaults + a warning. Defaults are guesses: copy the old numbers from the `PlayerSettings` asset (its "Item Settings" fields are kept as legacy data, no longer read).
+
+## Network flow
+```
+E on item -> Item.OnInteract (needs inventory.CanPickUp) -> CmdOnInteract -> Item.ServerOnInteract -> ServerPickup
+   Holder SyncVar, inventory.ServerAddItem (holdingItem SyncVar) -> RpcPickup (parent to hand, kinematic, colliders off)
+   client hook OnHoldingItemChanged -> TryClaimHands + speed multiplier + HUD events
+1/2/3 or scroll -> CmdSelectSlot(slot) -> server swaps hand/pocket, ServerHandEnter/Exit
+left mouse -> Item.TryUseItem -> OnUseItem locally + CmdUseItem -> RpcUseItem (other clients)
+Throw release -> CmdThrowItem(vel, dir, force, torque) -> clamps -> Item.ServerThrow ; CmdOnItemThrown -> RpcOnItemThrown (SFX)
+```
+
+## Prefab setup
+- Player: add `PlayerInventory` (root or child). Set `handTransform`, `pocketTransform`, `throwPosition`, optional `playerHands`, `inventorySlotCount` (3), `throwSfxLoopComponent`, `localOnInventoryUpdate` GameEvent as before. Needs a Rigidbody on the root (inherited throw velocity). Assign an `ItemThrowSettings` asset (or put it in `Resources/`).
+- Item: `NetworkIdentity`, `Rigidbody`, colliders, `Model` child (+ `HandRig` child optional), `Item` (or subclass), `SpawnableSO`, NetworkTransform/NetworkRigidbody as before. Register in NetworkManager spawnable prefabs.
+- HUD: unchanged panels; `HandItemsHudBinding` (App) connects them when the player has a `PlayerInventory`.
+
+## CarryPlayer add-on (`Features/CarryPlayer`, asmdef `FriendSloppy.Features.CarryPlayer`)
+`PlayerCarry : Item` (pick up a ragdolled player). It references Player, Interact and HandItems; Player knows nothing about it and signals through `PlayerController.StateChanged`. Delete the folder + the component to remove carrying.
+
+## Remove the feature
+Delete `Features/HandItems/` (and `Features/CarryPlayer/`, which depends on it), remove `PlayerInventory`/`Item` components from prefabs, delete `App/Runtime/HandItemsHudBinding.cs` + its line in `LocalPlayerBinder` and the asmdef references in App/UI. UI scripts `InteractionUIPanel`, `HeldItemActionPanel`, `ItemInfo/*` use `PlayerInventory/Item/SpawnableSO` directly: delete them too or they will not compile. Interact, Grab and Player keep working.
+
+## Known risks
+- Items have no server knowledge of the client-side hands lock: a modified client could still pick up while grabbing (harmless, Grab drops itself on `HandsChanged`).
+- If the server gives an item while another feature owns the hands the claim fails silently (the item is in hand, the lock is not ours).

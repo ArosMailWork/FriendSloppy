@@ -6,7 +6,6 @@ using Mirror;
 using UnityEngine;
 using FriendSloppy.Core;
 using FriendSloppy.Input;
-using FriendSloppy.Interaction;
 using FriendSloppy.PlayerFeatures;
 
 namespace FriendSloppy.Player
@@ -17,7 +16,7 @@ namespace FriendSloppy.Player
     /// Ragdoll/roll states live here as well (State). Needs a PlayerFeatureHost on the same object (ViewPoint is set there).
     /// </summary>
     [RequireComponent(typeof(PlayerFeatureHost))]
-    public class PlayerController : NetworkBehaviour, IInteractionBlocker
+    public class PlayerController : NetworkBehaviour
     {
         public enum PlayerState
         {
@@ -63,8 +62,6 @@ namespace FriendSloppy.Player
 
         private PlayerSettings _ps;
         private Rigidbody _rb;
-        private PlayerCarry _pc;
-        private PlayerInventory _pi;
 
         private readonly RaycastHit[] _groundCheckHits = new RaycastHit[16];
         private readonly RaycastHit[] _jumpCheckHits = new RaycastHit[16];
@@ -109,9 +106,6 @@ namespace FriendSloppy.Player
             }
         }
 
-        /// <summary>Blocks <see cref="PlayerInteract"/> while the player is a ragdoll without a body.</summary>
-        public bool IsInteractionBlocked => State == PlayerState.Ragdoll && hasBody;
-
         [Command]
         private void CmdSetState(PlayerState newState)
         {
@@ -140,6 +134,8 @@ namespace FriendSloppy.Player
             }
         }
 
+        /// <summary>Raised whenever the state changes (any code path that calls SetPlayerState), e.g. for optional features.</summary>
+        public event Action<PlayerState> StateChanged;
         public event Action<bool> OnClientJumped;
         public event Action<float> OnClientLanded;
         public event Action<bool> OnClientCrouched;
@@ -153,8 +149,6 @@ namespace FriendSloppy.Player
         {
             _ps = Resources.Load<PlayerSettings>("PlayerSettings");
             _rb = GetComponent<Rigidbody>();
-            _pc = GetComponent<PlayerCarry>();
-            _pi = GetComponent<PlayerInventory>();
             _host = GetComponent<PlayerFeatureHost>();
 
             _rb.freezeRotation = true;
@@ -455,10 +449,7 @@ namespace FriendSloppy.Player
                 targetSpeed = _ps.sprintMaxSpeed;
             }
 
-            if (_pi && _pi.holdingItem)
-            {
-                targetSpeed *= 1f - _pi.holdingItem.slowPercent;
-            }
+            if (_host) targetSpeed *= _host.Context.SpeedMultiplier;
 
             Vector3 desiredVel = slopeDir * targetSpeed;
             Vector3 currentFlatVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
@@ -644,7 +635,7 @@ namespace FriendSloppy.Player
                     .SetEase(Ease.OutCubic);
             }
 
-            if (_pc) _pc.LocalSetInteractable(newState == PlayerState.Ragdoll);
+            StateChanged?.Invoke(newState);
             if (_host) _host.Context.SetBlocked(this, newState != PlayerState.Free);
 
             if (sfxPhysicsObject)
@@ -730,7 +721,7 @@ namespace FriendSloppy.Player
                 return;
             }
 
-            if (_pi) _pi.ServerThrowItemRandomly(serverVelocity);
+            if (_host) _host.Context.RaiseServerKnockedBack(serverVelocity);
             TargetKnockback(netIdentity.connectionToClient, force, torque);
         }
 

@@ -1,3 +1,7 @@
+// HandItems feature, player side (IPlayerFeature + NetworkBehaviour). One item in the hand (holdingItem) plus pocket slots.
+// Local input: slot keys 1/2/3 or scroll = swap with a pocket, Throw key = (charged) throw. Left mouse use lives in Item.
+// While an item is held it owns the hands lock (context.TryClaimHands) and slows the player (context.SetSpeedMultiplier).
+// The server validates slot index and throw numbers. Extend: derive Item for new item behaviour; tune throws in ItemThrowSettings.
 using System;
 using System.Collections;
 using FriendSloppy.Audio;
@@ -5,10 +9,11 @@ using Mirror;
 using UnityEngine;
 using FriendSloppy.Core;
 using FriendSloppy.Input;
+using FriendSloppy.PlayerFeatures;
 
-namespace FriendSloppy.Interaction
+namespace FriendSloppy.Features.HandItems
 {
-    public class PlayerInventory : NetworkBehaviour
+    public class PlayerInventory : NetworkBehaviour, IPlayerFeature
     {
         public event Action<Item> OnClientItemPickup;
         public event Action<float, Item> OnClientItemThrown;
@@ -24,32 +29,103 @@ namespace FriendSloppy.Interaction
         [Tooltip("Optional. Player hand rig to hide when holding an item that has its own itemHandRig.")]
         [SerializeField] private GameObject playerHands;
 
+        [Tooltip("Throw tuning. Empty = Resources/ItemThrowSettings, else built-in defaults.")]
+        [SerializeField] private ItemThrowSettings throwSettings;
+
         [SyncVar(hook = nameof(OnHoldingItemChanged))]
         public Item holdingItem;
 
         public readonly SyncList<Item> Pockets = new SyncList<Item>();
 
         [Header("Settings")]
+        [Tooltip("Number of pocket slots (keys 1..N).")]
         public uint inventorySlotCount;
 
         public GameEvent localOnInventoryUpdate;
 
         [SerializeField] private SFXLoopComponent throwSfxLoopComponent;
 
-        private IItemThrowSettings _ps;
+        private PlayerContext _context;
+        private ItemThrowSettings _ps;
         private Rigidbody _rigidbody;
         private Coroutine _throwRoutine;
         private float _currentThrowPercentage;
         private bool _isThrowCancelled;
         private bool _localAlreadyThrown;
+        private int _lastSlot = -1;
+
+        /// <summary>The player's context (null until the feature host initialised it).</summary>
+        public PlayerContext Context => _context;
+
+        /// <summary>Local checks before taking a new item: feature on, not blocked, hands free (or already ours).</summary>
+        public bool CanPickUp => enabled && _context != null && !_context.IsActionBlocked && HandsFreeForUs;
+
+        /// <summary>Local check before sending "use item": presses are ignored while blocked, releases always pass.</summary>
+        public bool CanUseItem(bool isPressed) => enabled && _context != null && (!isPressed || !_context.IsActionBlocked);
+
+        private bool HandsFreeForUs => !_context.HandsBusy || _context.HandsOwner == (object)this;
 
         private void Awake()
         {
-            // Resources/PlayerSettings is the player settings asset; it implements IItemThrowSettings.
-            _ps = Resources.Load<ScriptableObject>("PlayerSettings") as IItemThrowSettings;
-            if (_ps == null) Debug.LogError("[PlayerInventory] Resources/PlayerSettings is missing or does not implement IItemThrowSettings.");
+            _ps = throwSettings != null ? throwSettings : Resources.Load<ItemThrowSettings>("ItemThrowSettings");
+            if (_ps == null)
+            {
+                Debug.LogWarning("[PlayerInventory] No ItemThrowSettings assigned or in Resources: using built-in defaults.");
+                _ps = ScriptableObject.CreateInstance<ItemThrowSettings>();
+            }
+
             _rigidbody = GetComponent<Rigidbody>();
         }
+
+        // ---- IPlayerFeature ----
+
+        public void Init(PlayerContext context)
+        {
+            _context = context;
+            if (context.IsServer) context.ServerKnockedBack += OnServerKnockedBack;
+            if (!context.IsLocal) return;
+
+            InputEvents.OnThrowItemEvent += OnThrowItemEvent;
+            InputEvents.OnItemSelectEvent += OnItemSelectEvent;
+            InputEvents.OnScrollEvent += OnScrollEvent;
+            InputEvents.OnZoomEvent += OnZoomEvent;
+            RefreshLocalState(holdingItem);
+        }
+
+        public void Shutdown()
+        {
+            if (_context == null) return;
+
+            _context.ServerKnockedBack -= OnServerKnockedBack;
+            if (_context.IsLocal)
+            {
+                InputEvents.OnThrowItemEvent -= OnThrowItemEvent;
+                InputEvents.OnItemSelectEvent -= OnItemSelectEvent;
+                InputEvents.OnScrollEvent -= OnScrollEvent;
+                InputEvents.OnZoomEvent -= OnZoomEvent;
+                RefreshLocalState(null);
+            }
+
+            _context = null;
+        }
+
+        /// <summary>Hands lock + slow-down follow what is in the hand (local player only).</summary>
+        private void RefreshLocalState(Item held)
+        {
+            if (_context == null || !_context.IsLocal) return;
+
+            if (held)
+            {
+                _context.TryClaimHands(this);
+                _context.SetSpeedMultiplier(this, 1f - held.slowPercent);
+                return;
+            }
+
+            _context.ReleaseHands(this);
+            _context.SetSpeedMultiplier(this, 1f);
+        }
+
+        private void OnServerKnockedBack(Vector3 velocity) => ServerThrowItemRandomly(velocity);
 
         public override void OnStartServer()
         {
@@ -61,31 +137,12 @@ namespace FriendSloppy.Interaction
         {
             base.OnStartClient();
             Pockets.Callback += OnPocketsChanged;
-
-            if (!isLocalPlayer)
-            {
-                enabled = false;
-            }
         }
 
         public override void OnStopClient()
         {
             base.OnStopClient();
             Pockets.Callback -= OnPocketsChanged;
-        }
-
-        private void OnEnable()
-        {
-            InputEvents.OnThrowItemEvent += OnThrowItemEvent;
-            InputEvents.OnItemSelectEvent += OnItemSelectEvent;
-            InputEvents.OnZoomEvent += OnZoomEvent;
-        }
-
-        private void OnDisable()
-        {
-            InputEvents.OnThrowItemEvent -= OnThrowItemEvent;
-            InputEvents.OnItemSelectEvent -= OnItemSelectEvent;
-            InputEvents.OnZoomEvent -= OnZoomEvent;
         }
 
         public void SetPlayerHandsVisible(bool visible)
@@ -141,8 +198,8 @@ namespace FriendSloppy.Interaction
             ServerThrowItem(
                 holderVelocity,
                 (UnityEngine.Random.insideUnitSphere + Vector3.up).normalized,
-                _ps.MaxItemThrowForce,
-                _ps.MaxItemThrowTorque
+                _ps.maxForce,
+                _ps.maxTorque
             );
 
         [Server]
@@ -159,6 +216,7 @@ namespace FriendSloppy.Interaction
 
         private void OnHoldingItemChanged(Item oldItem, Item newItem)
         {
+            RefreshLocalState(newItem);
             if (newItem) OnClientItemPickup?.Invoke(newItem);
             OnInventoryUpdate(oldItem, newItem);
         }
@@ -179,10 +237,36 @@ namespace FriendSloppy.Interaction
             if (newItem && InputEvents.IsThrowItemPressed) _throwRoutine = StartCoroutine(ThrowRoutine());
         }
 
+        // ---- slot selection (keys / scroll) ----
+
+        private bool CanChangeSlot => enabled && _context != null && !_context.IsActionBlocked && HandsFreeForUs;
+
         private void OnItemSelectEvent(int index)
         {
+            if (!CanChangeSlot) return;
             if (index <= 0 || index > Pockets.Count) return;
+
+            _lastSlot = index - 1;
             CmdSelectSlot(index - 1);
+        }
+
+        // Scroll: swap the hand with the next (down) / previous (up) filled pocket slot.
+        private void OnScrollEvent(int direction)
+        {
+            if (!CanChangeSlot || direction == 0 || Pockets.Count == 0) return;
+
+            int step = direction > 0 ? 1 : -1;
+            int count = Pockets.Count;
+            int slot = _lastSlot;
+            for (int i = 0; i < count; i++)
+            {
+                slot = ((slot + step) % count + count) % count;
+                if (Pockets[slot] == null) continue;
+
+                _lastSlot = slot;
+                CmdSelectSlot(slot);
+                return;
+            }
         }
 
         [Command]
@@ -233,6 +317,8 @@ namespace FriendSloppy.Interaction
             item.transform.SetParent(pocketTransform);
         }
 
+        // ---- throwing ----
+
         private void OnZoomEvent(bool isPressed)
         {
             if (!isPressed) return;
@@ -243,7 +329,8 @@ namespace FriendSloppy.Interaction
 
         private void OnThrowItemEvent(bool isPressed)
         {
-            if (!holdingItem || _localAlreadyThrown) return;
+            if (!enabled || !holdingItem || _localAlreadyThrown) return;
+            if (isPressed && _context != null && _context.IsActionBlocked) return;
 
             if (isPressed)
             {
@@ -259,8 +346,8 @@ namespace FriendSloppy.Interaction
             }
 
             _localAlreadyThrown = true;
-            float force = Mathf.Lerp(_ps.MinItemThrowForce, _ps.MaxItemThrowForce, _currentThrowPercentage);
-            float torque = Mathf.Lerp(_ps.MinItemThrowTorque, _ps.MaxItemThrowTorque, _currentThrowPercentage);
+            float force = Mathf.Lerp(_ps.minForce, _ps.maxForce, _currentThrowPercentage);
+            float torque = Mathf.Lerp(_ps.minTorque, _ps.maxTorque, _currentThrowPercentage);
 
             StopThrowRoutine();
             holdingItem.OnLocalDrop();
@@ -275,7 +362,7 @@ namespace FriendSloppy.Interaction
 
             _throwRoutine = null;
             _currentThrowPercentage = 0f;
-            throwSfxLoopComponent.LoopSFX(false);
+            if (throwSfxLoopComponent) throwSfxLoopComponent.LoopSFX(false);
             OnThrowChargeChanged?.Invoke(0f);
         }
 
@@ -284,7 +371,7 @@ namespace FriendSloppy.Interaction
         {
             if (!IsFinite(force)) return;
 
-            RpcOnItemThrown(Mathf.Clamp(force, _ps.MinItemThrowForce, _ps.MaxItemThrowForce), item);
+            RpcOnItemThrown(Mathf.Clamp(force, _ps.minForce, _ps.maxForce), item);
         }
 
         [ClientRpc]
@@ -298,15 +385,15 @@ namespace FriendSloppy.Interaction
 
         private IEnumerator ThrowRoutine()
         {
-            throwSfxLoopComponent.LoopSFX(true);
+            if (throwSfxLoopComponent) throwSfxLoopComponent.LoopSFX(true);
             _currentThrowPercentage = 0f;
             OnThrowChargeChanged?.Invoke(0f);
 
             float percentage = 0f;
             while (percentage < 1f)
             {
-                percentage = Mathf.Clamp01(percentage + Time.deltaTime / _ps.ItemThrowDuration);
-                _currentThrowPercentage = Mathf.InverseLerp(_ps.ThrowThreshold / _ps.ItemThrowDuration, 1f, percentage);
+                percentage = Mathf.Clamp01(percentage + Time.deltaTime / _ps.chargeDuration);
+                _currentThrowPercentage = Mathf.InverseLerp(_ps.chargeThreshold / _ps.chargeDuration, 1f, percentage);
 
                 if (_currentThrowPercentage > 0f) OnThrowChargeChanged?.Invoke(_currentThrowPercentage);
 
@@ -321,9 +408,9 @@ namespace FriendSloppy.Interaction
             if (!IsFinite(velocity) || !IsFinite(direction) || !IsFinite(force) || !IsFinite(torque)) return;
             if (direction.sqrMagnitude < 0.0001f) return;
 
-            velocity = Vector3.ClampMagnitude(velocity, _ps.MaxThrowInheritedVelocity);
-            force = Mathf.Clamp(force, _ps.MinItemThrowForce, _ps.MaxItemThrowForce);
-            torque = Mathf.Clamp(torque, _ps.MinItemThrowTorque, _ps.MaxItemThrowTorque);
+            velocity = Vector3.ClampMagnitude(velocity, _ps.maxInheritedVelocity);
+            force = Mathf.Clamp(force, _ps.minForce, _ps.maxForce);
+            torque = Mathf.Clamp(torque, _ps.minTorque, _ps.maxTorque);
             ServerThrowItem(velocity, direction.normalized, force, torque);
         }
 
@@ -337,7 +424,7 @@ namespace FriendSloppy.Interaction
             if (!holdingItem) return;
 
             Item currentItem = holdingItem;
-            float totalMass = currentItem.Mass + _ps.ConstantMass;
+            float totalMass = currentItem.Mass + _ps.constantMass;
             Vector3 throwVelocity = velocity + direction * force / totalMass;
             Vector3 angularVelocity = UnityEngine.Random.insideUnitSphere * torque / totalMass;
             currentItem.ServerThrow(throwPosition.position, throwPosition.rotation, throwVelocity, angularVelocity);

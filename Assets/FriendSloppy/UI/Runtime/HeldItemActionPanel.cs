@@ -5,7 +5,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using FriendSloppy.Interaction;
+using FriendSloppy.Features.HandItems;
 
 namespace FriendSloppy.UI
 {

@@ -1,33 +1,33 @@
+// Interact feature, player side (IPlayerFeature). Local player: sphere-casts from the view camera, hovers/holds/interacts with the
+// IInteractable in front. Knows nothing about UI, items or the controller: UI listens to the events; blocked = context.IsActionBlocked.
+// To extend: implement IInteractable (or derive InteractableBase) on a world object. It stays a NetworkBehaviour because
+// InteractableBase commands pass it to the server.
 using System;
 using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
 using FriendSloppy.Input;
+using FriendSloppy.PlayerFeatures;
 
-namespace FriendSloppy.Interaction
+namespace FriendSloppy.Features.Interact
 {
-    /// <summary>
-    /// Local-player raycast that finds an <see cref="IInteractable"/> in front of the camera and drives
-    /// hover / hold / interact on it. It knows nothing about UI or cursors: presentation code subscribes to the events.
-    /// </summary>
-    public class PlayerInteract : NetworkBehaviour
+    public class PlayerInteract : NetworkBehaviour, IPlayerFeature
     {
+        [Tooltip("How far (meters) from the camera something can be interacted with.")]
         public float raycastDistance = 3f;
+        [Tooltip("Radius of the aiming sphere: bigger = easier to hit small things.")]
         public float raycastRadius = 0.1f;
+        [Tooltip("Extra distance behind the first solid hit in which interactables still count.")]
         public float raycastBlockThreshold = 0.5f;
+        [Tooltip("Layers the aim ray hits (interactables AND things that block it, e.g. walls).")]
         public LayerMask raycastLayer = -1;
         public IInteractable TargetInteractable;
 
         private readonly RaycastHit[] _hits = new RaycastHit[16];
+        private PlayerContext _context;
+        private Camera _camera;
         private float _holdInteractTimer;
         private bool _hasHold;
-        private PlayerInventory _pi;
-        private IInteractionBlocker _blocker;
-        private bool _isLocked;
-        private Item _currentlyHoveredItem;
-
-        /// <summary>Camera the interaction ray starts from. Set by the composition root (App) for the local player.</summary>
-        public Camera ViewCamera { get; set; }
 
         /// <summary>Raised when the targeted interactable (or its data) changes; null means nothing is targeted.</summary>
         public event Action<IInteractable> OnTargetInteractableChanged;
@@ -35,49 +35,58 @@ namespace FriendSloppy.Interaction
         /// <summary>Raised every frame while a target is set: hold progress 0..1 (0 when not holding).</summary>
         public event Action<float> OnHoldProgressChanged;
 
-        /// <summary>Raised when an <see cref="Item"/> with a SpawnableSO becomes the hover target (price / description UI).</summary>
-        public event Action<Item> OnItemHoverStarted;
-
-        /// <summary>Raised when the previously hovered item is no longer the target.</summary>
-        public event Action<Item> OnItemHoverEnded;
-
-        /// <summary>Raised when the player presses a non-item interactable (button, lever...). Used for the hand press animation.</summary>
+        /// <summary>Raised when the player presses an interactable that asks for the hand press animation (button, lever...) with free hands.</summary>
         public event Action<Transform> OnWorldObjectInteracted;
 
-        private bool IsLocked
+        // ---- IPlayerFeature ----
+
+        public void Init(PlayerContext context)
         {
-            get
+            _context = context;
+            if (!context.IsLocal)
             {
-                bool locked = _pi.holdingItem || (_blocker != null && _blocker.IsInteractionBlocked);
-                if (_isLocked == locked) return _isLocked;
-
-                _isLocked = locked;
-                if (!_isLocked) return _isLocked;
-
-                SetTargetInteractable(null);
-                return _isLocked;
+                enabled = false;
+                return;
             }
+
+            _camera = context.ViewCamera;
+            context.ViewCameraChanged += OnViewCameraChanged;
+            InputEvents.OnInteractEvent += OnInteractEvent;
         }
 
-        private void Awake()
+        public void Shutdown()
         {
-            _blocker = GetComponent<IInteractionBlocker>();
-            _pi = GetComponent<PlayerInventory>();
+            if (_context == null) return;
+
+            if (_context.IsLocal)
+            {
+                _context.ViewCameraChanged -= OnViewCameraChanged;
+                InputEvents.OnInteractEvent -= OnInteractEvent;
+                // No commands here: the client is stopping. Just forget the target.
+                if (TargetInteractable != null) TargetInteractable.OnInteractableChanged -= OnTargetInteractableDataChangedHandler;
+                TargetInteractable = null;
+            }
+
+            _context = null;
         }
 
-        private void OnEnable() => InputEvents.OnInteractEvent += OnInteractEvent;
-
-        private void OnDisable() => InputEvents.OnInteractEvent -= OnInteractEvent;
-
-        public override void OnStartClient()
+        private void OnDisable()
         {
-            base.OnStartClient();
-            if (!isLocalPlayer) enabled = false;
+            // Feature switched off: drop the current target so no hover outline / prompt stays behind.
+            if (_context != null && _context.IsLocal) SetTargetInteractable(null);
         }
+
+        private void OnViewCameraChanged(Camera camera) => _camera = camera;
 
         private void Update()
         {
-            if (IsLocked) return;
+            if (_context == null || !_context.IsLocal) return;
+
+            if (_context.IsActionBlocked)
+            {
+                SetTargetInteractable(null);
+                return;
+            }
 
             RaycastInteractable();
             HoldInteract();
@@ -86,9 +95,9 @@ namespace FriendSloppy.Interaction
 
         private void RaycastInteractable()
         {
-            if (ViewCamera == null) return;
+            if (_camera == null) return;
 
-            Transform cam = ViewCamera.transform;
+            Transform cam = _camera.transform;
             int hitCount = Physics.SphereCastNonAlloc(
                 new Ray(cam.position, cam.forward),
                 raycastRadius,
@@ -133,13 +142,6 @@ namespace FriendSloppy.Interaction
         {
             if (TargetInteractable == interactable) return;
 
-            if (_currentlyHoveredItem != null)
-            {
-                Item previousItem = _currentlyHoveredItem;
-                _currentlyHoveredItem = null;
-                OnItemHoverEnded?.Invoke(previousItem);
-            }
-
             if (TargetInteractable != null)
             {
                 TargetInteractable.OnHoverExit(this);
@@ -152,12 +154,6 @@ namespace FriendSloppy.Interaction
             {
                 TargetInteractable.OnInteractableChanged += OnTargetInteractableDataChangedHandler;
                 TargetInteractable.OnHover(this);
-            }
-
-            if (interactable is Item item && item.spawnableSo != null)
-            {
-                _currentlyHoveredItem = item;
-                OnItemHoverStarted?.Invoke(item);
             }
 
             ResetInteract();
@@ -206,16 +202,19 @@ namespace FriendSloppy.Interaction
 
         private void OnInteractEvent(bool performed)
         {
+            if (!enabled || _context == null) return;
+
             if (!performed)
             {
                 ResetInteract();
                 return;
             }
 
-            if (TargetInteractable == null) return;
+            if (_context.IsActionBlocked || TargetInteractable == null) return;
             if (!TargetInteractable.IsInteractable || !TargetInteractable.MeetRequirements || TargetInteractable.HoldInteract) return;
 
-            if (!_pi.holdingItem && TargetInteractable is not Item && TargetInteractable is MonoBehaviour targetBehaviour)
+            if (!_context.HandsBusy && TargetInteractable is MonoBehaviour targetBehaviour
+                && (TargetInteractable is not InteractableBase interactableBase || interactableBase.PlaysPressAnimation))
             {
                 OnWorldObjectInteracted?.Invoke(targetBehaviour.transform);
             }

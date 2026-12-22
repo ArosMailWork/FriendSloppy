@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using FriendSloppy.Core;
 
-namespace FriendSloppy.Interaction
+namespace FriendSloppy.Features.HandItems
 {
     [CreateAssetMenu(fileName = "SpawnableSO", menuName = "Spawnable/SpawnableSO")]
     public class SpawnableSO : ScriptableObject

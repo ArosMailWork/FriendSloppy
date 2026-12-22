@@ -1,7 +1,7 @@
 # Player features (glue module) + first-person controller
 
 Module `Assets/FriendSloppy/PlayerFeatures/Runtime/`, asmdef `FriendSloppy.PlayerFeatures` (references only `Mirror`).
-Player and App reference it; Interaction does not reference Player.
+Player, App and every `Features/*` module reference it; it references nothing but Mirror.
 
 ```mermaid
 graph LR
@@ -16,15 +16,17 @@ graph LR
   calls `Init` once per copy and `Shutdown` once. `Register(feature)` adds a runtime feature (Init immediately if started).
   Static `LocalPlayerReady(host)` fires after the local player's features were initialised. `SetViewCamera(camera)` is called by
   `LocalPlayerBinder`.
-- `PlayerController` (Player module) is a plain first-person controller. It only uses the host for the ViewPoint, the local camera
-  and `SetBlocked(this, ...)` (ragdoll/locked = blocked).
+- `PlayerController` (Player module) is a plain first-person controller. It only uses the host for the ViewPoint, the local camera,
+  `SetBlocked(this, ...)` (ragdoll/locked = blocked), `SpeedMultiplier` and `RaiseServerKnockedBack`. It exposes `StateChanged` for optional add-ons.
 - Remove a feature = delete its component/folder; controller untouched. Disable the component = feature off (the feature itself must
   honour `enabled`).
 
 ## PlayerContext API
 `Root`, `Identity`, `IsLocal`, `IsServer`, `ViewPoint` (all copies, pitch+yaw applied), `Body` (may be null), `ViewCamera` (local only, else null),
 `event ViewCameraChanged(Camera)`, `HandsOwner`, `HandsBusy`, `TryClaimHands(owner)`, `ReleaseHands(owner)`, `event HandsChanged(object)`,
-`IsActionBlocked`, `SetBlocked(source, bool)`, `event BlockedChanged(bool)`, `Get<T>()` (root + children, inactive too, null if absent).
+`IsActionBlocked`, `SetBlocked(source, bool)`, `event BlockedChanged(bool)`, `SpeedMultiplier` + `SetSpeedMultiplier(source, mult)` (product of all sources, read by the controller; 1 removes), `event ServerKnockedBack(Vector3)` + `RaiseServerKnockedBack` (server, raised by the controller), `Get<T>()` (root + children, inactive too, null if absent).
+
+Also in this module: `IHandTint` (player supplies a hand colour; `PlayerProfile` implements it, HandItems reads it).
 
 ## Init timing
 `OnStartClient` -> Init (so `IsLocal` is known). `OnStartServer` -> Init only when no client is active (dedicated server); on a host the
@@ -71,3 +73,6 @@ public class WaveFeature : MonoBehaviour, IPlayerFeature
 2. Remove the old `PlayerHead` component from the head child (script deleted) and clear `PlayerController.head` leftovers.
 3. Add feature components (anything implementing `IPlayerFeature`) to the root or children.
 4. Camera: `LocalPlayerBinder` passes `LocalManager.mainCamera` to the host on bind and when the camera is replaced.
+
+## Features using the glue
+See [interact.md](interact.md), [hand-items.md](hand-items.md), [grab.md](grab.md). Hands lock: HandItems claims it while an item is held; Grab needs it free.

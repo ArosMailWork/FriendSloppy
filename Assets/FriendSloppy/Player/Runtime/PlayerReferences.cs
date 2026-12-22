@@ -16,7 +16,6 @@ namespace FriendSloppy.Player
         public PlayerBuff buff;
         //public PlayerOrgans organs;
         //public MirrorIgnorancePlayer mirrorIgnorance;
-        public PlayerCarry carry;
         //public PlayerMouth mouth;
 
         public PlayerReferences(NetworkIdentity netIdentity)
@@ -29,7 +28,6 @@ namespace FriendSloppy.Player
             buff = netIdentity.GetComponent<PlayerBuff>();
             //organs = netIdentity.GetComponent<PlayerOrgans>();
             //mirrorIgnorance = netIdentity.GetComponent<MirrorIgnorancePlayer>();
-            //carry = netIdentity.GetComponent<PlayerCarry>();
             //mouth = netIdentity.GetComponent<PlayerMouth>();
         }
     }

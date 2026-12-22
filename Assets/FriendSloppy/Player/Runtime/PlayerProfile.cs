@@ -4,7 +4,7 @@ using Steamworks;
 using TMPro;
 using UnityEngine;
 using FriendSloppy.Core;
-using FriendSloppy.Interaction;
+using FriendSloppy.PlayerFeatures;
 using FriendSloppy.Lobby;
 
 namespace FriendSloppy.Player

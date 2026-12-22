@@ -1,0 +1,22 @@
+{
+    "name": "FriendSloppy.Features.CarryPlayer",
+    "rootNamespace": "FriendSloppy.Features.CarryPlayer",
+    "references": [
+        "FriendSloppy.Core",
+        "FriendSloppy.Player",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "Mirror",
+        "Mirror.Components"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

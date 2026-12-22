@@ -34,8 +34,10 @@ Gesture -[trigger `StopGesture`]-> Locomotion.
 `LateUpdate` (after the Animator wrote the pose) adds an offset (position, rotation only) to `Hand_L`/`Hand_R`. Never accumulates: pose = base + offset,
 where base = what the Animator wrote this frame; if the transform still equals what HandMotion wrote last frame (Animator off / property not rewritten)
 the old offset is removed first (`Apply`). Fixed bug: the old scale offset multiplied the current scale every frame and grew to 100x or shrank to 0. Works on every copy:
-velocity comes from the root position delta (remote copies are kinematic), look from the HandsRoot world yaw/pitch. Weight fades to 0
-(`gestureFade`) while `PlayerHands.IsGesturePlaying`, so gesture clips play unmodified, then fades back. Gesture clips are played unmodified (rotation included). All values below are serialized, grouped per layer:
+velocity comes from the root position delta (remote copies are kinematic), look from the HandsRoot world yaw/pitch. While `PlayerHands.IsGesturePlaying` the gesture
+OVERLAYS locomotion: all layers keep running on top of the clip pose; only breath + walk bob are scaled by `gestureMotionWeight` (default 0.5, so the gesture stays
+readable), blended in/out smoothly at `gestureFade` (1/s). Sway, tilt and air stay at full weight. No extra accumulation guard is needed: during a gesture the
+Animator rewrites the pose each frame (base differs from what we wrote, used as is); otherwise the old offset is removed first. All values below are serialized, grouped per layer:
 1. **Breath** (`period`, `height`, `tilt`): slow sin on y + pitch, hands out of phase, fades while walking.
 2. **Walk** (`strideLength`, `fullSpeed`, `sprintSpeed`, `sprintMultiplier`, `amplitude` xyz, `roll`, `easeIn`): phase advances by smoothed
    distance travelled / `strideLength` (steps sync with the ground, keeps running while the amplitude eases out). Figure-8: x = sin p,

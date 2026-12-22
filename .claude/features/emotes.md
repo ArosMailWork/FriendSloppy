@@ -19,6 +19,10 @@ the wheel closes by itself if that starts while open.
 - `Editor/EmotesAssetBuilder.cs`: menu `FriendSloppy/Emotes/Build Assets`, `Build()` (idempotent) -> `Runtime/Generated/` clips `Emote_Wave/Point/Clap/ThumbsUp.anim`,
   `Emote_*.asset`, `EmoteLibrary.asset` (order: Wave, Point, Clap, Thumbs up). Clips animate `Hand_L`/`Hand_R` `m_LocalPosition` + `m_LocalRotation` (never scale: accents are position overshoot / rotation tilt), start and end at the Hands rest pose.
 
+## Mixing with locomotion
+A gesture does not freeze the hands: `HandMotion` keeps adding walk bob/breath (scaled by `gestureMotionWeight`, default 0.5), sway, tilt and air on top of the clip,
+so emotes mix with walking/running. Tune the weight on the `HandMotion` component. Clips stay position/rotation only (no scale).
+
 ## Look block (glue)
 `PlayerContext.SetLookBlocked(source, bool)` / `IsLookBlocked`; `PlayerController.OnAim` ignores mouse delta while blocked. The wheel sets it on open and clears it on
 close/Shutdown/disable. The wheel reads the same `OnAimEvent` delta into its own vector. See [player-features.md](player-features.md).

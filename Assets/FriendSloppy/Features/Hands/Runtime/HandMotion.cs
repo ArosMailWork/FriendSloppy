@@ -1,6 +1,6 @@
 // Procedural hand motion (idle breathing, stride bob, look sway, move tilt, jump/land) added on top of the Animator pose in LateUpdate.
 // Position + rotation only: hands NEVER change scale. Offsets are never accumulated (see Apply).
-// Fades to 0 while a gesture plays (Animator owns the hands then). Works on every copy: only uses root position + camera rotation.
+// Gestures overlay locomotion: while one plays only breath + walk bob are scaled by gestureMotionWeight (sway/tilt/air stay full). Works on every copy: only uses root position + camera rotation.
 // Extend: add a new layer = one more offset added into Evaluate(); tunables live in the settings classes below.
 using System;
 using UnityEngine;
@@ -54,7 +54,8 @@ namespace FriendSloppy.Features.Hands
     public class HandMotion : MonoBehaviour
     {
         [Header("Master")]
-        [SerializeField] private float gestureFade = 8f; // how fast the motion fades out/in around gestures (1/s)
+        [SerializeField] private float gestureFade = 8f; // how fast the breath/walk scale blends in/out around gestures (1/s)
+        [SerializeField, Range(0f, 1f)] private float gestureMotionWeight = 0.5f; // breath + walk bob strength while a gesture plays (1 = unchanged, 0 = off)
         [Header("Layers")]
         [SerializeField] private BreathSettings breath = new BreathSettings();
         [SerializeField] private WalkSettings walk = new WalkSettings();
@@ -70,7 +71,7 @@ namespace FriendSloppy.Features.Hands
         private readonly Quaternion[] _writtenRot = { Quaternion.identity, Quaternion.identity }, _offsetRot = { Quaternion.identity, Quaternion.identity };
 
         private Vector3 _lastRootPos, _smoothVel, _lastLocalVel, _tilt;
-        private float _speed, _phase, _walkAmp, _weight, _lastYaw, _lastPitch;
+        private float _speed, _phase, _walkAmp, _gesture, _lastYaw, _lastPitch;
         private Vector2 _swayOffset, _swayVel;
         private float _airY, _airVel, _peakFall;
         private bool _airborne, _ready;
@@ -85,7 +86,7 @@ namespace FriendSloppy.Features.Hands
             _lastRootPos = root.position;
             _lastYaw = transform.eulerAngles.y;
             _lastPitch = transform.eulerAngles.x;
-            _weight = 1f;
+            _gesture = 0f;
             _ready = true;
         }
 
@@ -97,14 +98,14 @@ namespace FriendSloppy.Features.Hands
             if (!_ready || dt <= 0f || !_hands.enabled) return;
 
             UpdateKinematics(dt);
-            _weight = Mathf.MoveTowards(_weight, _hands.IsGesturePlaying ? 0f : 1f, gestureFade * dt);
-            float w = Mathf.SmoothStep(0f, 1f, _weight);
+            _gesture = Mathf.MoveTowards(_gesture, _hands.IsGesturePlaying ? 1f : 0f, gestureFade * dt);
+            float mul = Mathf.Lerp(1f, gestureMotionWeight, Mathf.SmoothStep(0f, 1f, _gesture)); // scale for breath + walk bob
 
             for (int i = 0; i < 2; i++)
             {
                 float side = i == 0 ? 1f : -1f; // left = +1, right = -1: opposite phase
-                Evaluate(side, i, out Vector3 pos, out Vector3 rot);
-                Apply(i, pos * w, rot * w);
+                Evaluate(side, i, mul, out Vector3 pos, out Vector3 rot);
+                Apply(i, pos, rot);
             }
         }
 
@@ -159,18 +160,18 @@ namespace FriendSloppy.Features.Hands
         }
 
         /// <summary>Sum of all layers for one hand: local position offset and euler rotation offset (degrees).</summary>
-        private void Evaluate(float side, int index, out Vector3 pos, out Vector3 rot)
+        private void Evaluate(float side, int index, float mul, out Vector3 pos, out Vector3 rot)
         {
             // 1) idle breathing, hands out of phase; fades while walking
             float b = Time.time * Mathf.PI * 2f / Mathf.Max(0.1f, breath.period) + (index == 0 ? 0f : 1.9f);
-            float calm = 1f - _walkAmp;
+            float calm = (1f - _walkAmp) * mul;
             pos = new Vector3(0f, Mathf.Sin(b) * breath.height * calm, 0f);
             rot = new Vector3(Mathf.Sin(b + 0.8f) * breath.tilt * calm, 0f, 0f);
 
             // 2) stride bob: figure-8 (x = sin p, y = sin 2p), arms swing opposite, bigger when sprinting
             float p = _phase + (index == 0 ? 0f : Mathf.PI);
             float sprint = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(walk.fullSpeed, walk.sprintSpeed, _speed));
-            float amp = _walkAmp * Mathf.Lerp(1f, walk.sprintMultiplier, sprint);
+            float amp = _walkAmp * mul * Mathf.Lerp(1f, walk.sprintMultiplier, sprint);
             pos += new Vector3(Mathf.Sin(p) * walk.amplitude.x, Mathf.Sin(2f * p) * walk.amplitude.y, Mathf.Cos(p) * walk.amplitude.z) * amp;
             rot.z += Mathf.Sin(p) * walk.roll * amp;
 

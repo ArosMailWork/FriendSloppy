@@ -43,10 +43,14 @@ Prop: `NetworkIdentity`, `Rigidbody` (set mass), colliders, `NetworkTransformUnr
 Player: `PlayerGrabber` on the player root or a child; needs `PlayerContext.ViewPoint` and the player `PlayerFeatureHost`. The Input action `Grab` must be wired to `PlayerInputReceiver.OnGrab` (the test builder wires every action automatically).
 HUD: put `GrabHud` on a screen canvas (builder: `BuildGrabHud`, bar + text under the crosshair).
 
+## Grabbing a staggered player
+The player prefab has a `Grabbable` too (`manageBodyMode` off: the body's authority belongs to `PlayerStagger`). It is grabbable ONLY while staggered: `Grabbable.CanBeGrabbed` = `canBeGrabbed` AND the optional `IGrabGate` (PlayerFeatures) on the same object (`PlayerStagger.CanBeGrabbed` = staggered, same on every copy). The server refuses requests while the gate is closed, releases every holder when it closes, and tells the gate when the first holder arrives / last leaves (`ServerHeldChanged`: the player cannot get up while held). A player cannot grab itself. `PlayerGrabber` aims with a non-alloc spherecast and skips its own colliders, so its `aimMask` may include the Player layer (the test builder does). Player mass 70 kg vs `playerStrength` 45: one holder drags, two lift (`strengthMultiplier` on the player's Grabbable tunes it). Details: [stagger.md](stagger.md).
+
 ## Remove the feature
 Delete `Assets/FriendSloppy/Features/Grab/`, remove `Grabbable`/`PlayerGrabber`/`GrabHud` components (they show as Missing). The `Grab` input action and `OnGrabEvent` may stay (unused).
 
 ## Known risks
+- Grabbing a REAL staggered player (two machines) was not tested live, see [stagger.md](stagger.md) for the ParrelSync steps.
 - Host-only was tested live; multi-player lifting (2-3 holders) must be tried with ParrelSync.
 - Holder lag: the target is sent at `sendRate` over an unreliable channel; the server keeps the last one (silence > 1.5 s drops the holder).
 - A late server grant after the client gave up is released by the safety net in `PlayerGrabber.Update`.

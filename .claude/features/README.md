@@ -12,6 +12,7 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Voice chat | [voice-chat.md](voice-chat.md) | UniVoice 4.12 (UniMic -> Opus -> Mirror) -> own FMOD `IAudioOutput` per peer (3D + DSP voice FX presets). |
 | Input | [input.md](input.md) | PlayerInput (Unity Events) -> PlayerInputReceiver -> `InputEvents` hub; InputReader = rebind/persistence; local-only activator; prefab wiring steps. |
 | Player features (glue) | [player-features.md](player-features.md) | `FriendSloppy.PlayerFeatures`: `IPlayerFeature` + `PlayerContext` (view point, camera, hands lock, action blockers) + `PlayerFeatureHost`; the FPS `PlayerController` knows nothing about features. |
+| Stagger | [stagger.md](stagger.md) | Player knocked into a tumbling ragdoll (`PlayerStagger`, `IStaggerable`), server simulates the body, heavy-hit trigger (`StaggerImpactDetector`), staggered players can be grabbed (`IGrabGate`), test dummies. |
 | Grab | [grab.md](grab.md) | Plug-and-play physics grab & carry (`Features/Grab`): `Grabbable` prop + `PlayerGrabber` feature, spring carry, throw, client authority while held, server-validated. |
 | Interact | [interact.md](interact.md) | Plug-and-play press-E interaction (`Features/Interact`): `PlayerInteract` feature, `InteractableBase`, sample `Door` + `PressButton`. |
 | Hand items | [hand-items.md](hand-items.md) | Pick up items, slots 1/2/3 + scroll, use (left mouse), throw (`Features/HandItems`): `PlayerInventory` feature + `Item`; hands lock + speed multiplier; CarryPlayer add-on. |

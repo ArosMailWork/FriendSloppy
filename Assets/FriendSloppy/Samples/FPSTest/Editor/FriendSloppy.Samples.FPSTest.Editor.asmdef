@@ -3,6 +3,7 @@
     "rootNamespace": "FriendSloppy.Samples.FPSTest.Editor",
     "references": [
         "FriendSloppy.Samples.FPSTest",
+        "FriendSloppy.Samples.FPSTest.Stagger",
         "FriendSloppy.Player",
         "FriendSloppy.PlayerFeatures",
         "FriendSloppy.Input",

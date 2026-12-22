@@ -64,6 +64,7 @@ namespace FriendSloppy.Player
 
         private PlayerSettings _ps;
         private Rigidbody _rb;
+        private PlayerStagger _stagger;
 
         private readonly RaycastHit[] _groundCheckHits = new RaycastHit[16];
         private readonly RaycastHit[] _jumpCheckHits = new RaycastHit[16];
@@ -152,6 +153,7 @@ namespace FriendSloppy.Player
             _ps = Resources.Load<PlayerSettings>("PlayerSettings");
             _rb = GetComponent<Rigidbody>();
             _host = GetComponent<PlayerFeatureHost>();
+            _stagger = GetComponent<PlayerStagger>();
 
             _rb.freezeRotation = true;
         }
@@ -421,9 +423,12 @@ namespace FriendSloppy.Player
             _canJump = canJump;
         }
 
+        /// <summary>Knocked into a tumbling ragdoll by <see cref="PlayerStagger"/>: no input movement, jump or crouch until it ends.</summary>
+        private bool IsStaggered => _stagger != null && _stagger.IsStaggered;
+
         private void MovePlayer()
         {
-            if (IsLocked)
+            if (IsLocked || IsStaggered)
             {
                 return;
             }
@@ -488,7 +493,7 @@ namespace FriendSloppy.Player
 
         private void Jump()
         {
-            if (IsLocked)
+            if (IsLocked || IsStaggered)
             {
                 return;
             }
@@ -526,7 +531,7 @@ namespace FriendSloppy.Player
 
         private void Crouch(bool isPressed)
         {
-            if (IsLocked)
+            if (IsLocked || IsStaggered)
             {
                 return;
             }
@@ -663,7 +668,8 @@ namespace FriendSloppy.Player
 
             yield return new WaitForSeconds(_ps.ragdollDuration);
 
-            if (!hasBody)
+            // A stagger gets the player up itself (it waits for grabbers), so the plain timer must not.
+            if (!hasBody || IsStaggered)
             {
                 yield break;
             }

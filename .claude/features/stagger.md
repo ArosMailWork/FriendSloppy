@@ -1,0 +1,52 @@
+# Stagger (tumbling ragdoll) + grabbing staggered players
+
+Code: `Assets/FriendSloppy/Player/Runtime/PlayerStagger.cs`, `StaggerImpactDetector.cs` (module Player), `PlayerFeatures/Runtime/IStaggerable.cs`, `IGrabGate.cs` (glue), small hooks in `Features/Grab` (`Grabbable`, `PlayerGrabber`). Sample: `Samples/FPSTest/Runtime/Stagger/StaggerDummy.cs`.
+
+## What it does
+A hard hit knocks the player into the existing Ragdoll state: the body tumbles and rolls for `defaultDuration` seconds, then the player gets up. No input movement, jump or crouch while down; the camera rides the body. Other players can grab the staggered body (RMB, see [grab.md](grab.md)) and drag, lift or throw it; while it is held the player cannot get up, after the last release it gets up after `recoverDelayAfterRelease`.
+
+## Triggers
+- `IStaggerable.ServerStagger(Vector3 impulse, float duration)` (server only, impulse = velocity change, duration 0 = default). Any weapon calls this on `GetComponentInParent<IStaggerable>()`. Calling it again while down adds the impulse and extends the timer.
+- `StaggerImpactDetector` (server, `OnCollisionEnter`): momentum = other mass x relative speed >= `momentumThreshold` (35) staggers. Ignores static/kinematic things, a standing player/dummy (walking into each other), anything while already down, and has a `cooldown` (1 s). Knock speed = momentum x `knockPerMomentum` clamped 3..9 m/s, direction away from the hitter plus `upBias`. A player's own held prop never collides (Grab ignores those collisions).
+
+## Authority flow
+```
+server: ServerStagger -> _staggered = true (SyncVar), Apply(true)
+  every copy (SyncVar hook, idempotent): NetworkTransform/NetworkRigidbody syncDirection = ServerToClient, ResetState() (buffers cleared)
+    server  : rigidbody dynamic, constraints none, damping + friction material, velocity = owner's last reported one, impulse + spin; gravity added by PlayerStagger for a remote owner (host: the controller does it)
+    owner   : rigidbody kinematic (Mirror does it), PlayerController.State = Ragdoll (blocks features, grabber drops)
+    others  : kinematic, follow the server snapshots
+server: timer ends AND nobody holds it AND recoverDelayAfterRelease passed -> _staggered = false
+  every copy: direction back to ClientToServer, ResetState()
+    owner : rigidbody dynamic again, State = Free (controller tweens upright), TargetEndStagger gives the server's final position/velocity (continuity)
+    server: rigidbody kinematic again (follows the owner)
+```
+Direction is changed BEFORE the kinematic/authority changes. The SyncVar hook and the end RPC may arrive in either order (Apply is idempotent). On the host (owner = server) the same code runs once.
+`PlayerController.DelayedDisableRagdoll` does not get a staggered player up (PlayerStagger does).
+
+## Grab a staggered player
+`PlayerStagger` implements `IGrabGate`: the player's `Grabbable` (builder-added, `manageBodyMode` off) is grabbable only while `_staggered`. Server checks it on every grab request, closes all holds when it turns false, and calls `ServerHeldChanged` so the timer waits. Players cannot grab themselves. Mass 70 kg vs 45 kg strength: one holder drags, two lift. Throwing works like any prop (speed scaled by strength/mass).
+
+## Tunables (defaults)
+`PlayerStagger`: `defaultDuration` 3.5 s, `recoverDelayAfterRelease` 1.2 s, `tumbleSpin` 5 rad/s, `linearDamping` 0.4, `angularDamping` 0.6, `staggerFriction` 0.7 (the normal capsule is frictionless). `StaggerImpactDetector`: `momentumThreshold` 35, `knockPerMomentum` 0.08, `minKnockSpeed` 3, `maxKnockSpeed` 9, `upBias` 0.35, `cooldown` 1 s, `duration` 0. Player `Grabbable.strengthMultiplier` 1. `StaggerDummy`: `defaultDuration` 3, `recoverDelayAfterRelease` 1, `rightingSpeed` 360 deg/s.
+
+## Prefab setup
+Player: `PlayerStagger` (needs `PlayerController`, Rigidbody and the body `NetworkTransform`/`NetworkRigidbody` on the same object), optional `StaggerImpactDetector`, `Grabbable` with `manageBodyMode` off, `PlayerGrabber.aimMask` including the Player layer. The test builder does all of it. Remove: delete `PlayerStagger`/detector/the player's `Grabbable` components and the files; the controller null-checks `PlayerStagger`.
+
+## Verified live (host, Unity 6000.3, FPS test scene)
+- `ServerStagger((5,3,0), 2)` on the host player: Ragdoll, `syncDirection` ServerToClient, spin up to 4.9 rad/s, tumbled ~2.5 m, back to Free after 2.0 s, rotation upright 0.5 s later. Holding W while down: no input movement; after getting up 4.2 m/s walking.
+- 5 kg box at 10 m/s at a dummy: staggered (tumbled, stood up after ~3 s). 1 kg ball at 16 m/s (momentum 16): nothing.
+- RMB on a standing dummy: refused. On a staggered dummy: held, stayed staggered for 5 s of holding (duration 2 s), released -> up after ~1.2 s.
+- EditMode tests: 77/77.
+
+## NOT tested: two machines (do with ParrelSync)
+1. Open `FPSTest` in the main editor (Host) and the ParrelSync clone (Client, address `localhost`), press Play in both.
+2. In the host editor Game view run (or a temporary button): `Mirror.NetworkServer.connections` -> the client player's `PlayerStagger.ServerStagger(new Vector3(4,3,0), 0)`. Expect on the client: camera tumbles with the body, WASD does nothing, `syncDirection` ServerToClient, then gets up and walks with no snap.
+3. Stagger the client player again and, as the host player, aim at the lying body and hold RMB: beam, body follows the hold point; hold 2 players (client cannot, it is down; use a third editor or the dummy) to lift. The client must stay down while held and get up ~1.2 s after release.
+4. Check the host does NOT see the client body jitter at the stagger start/end (buffers reset) and the client's own view keeps the camera on the body.
+
+## Known risks
+- Remote-owner handoff uses `serverVelocity` (reported by the owner at its send rate), so the start velocity can lag slightly.
+- Impact trigger depends on the server seeing `OnCollisionEnter` with the kinematic server copy of a remote player: relative speed then ignores the player's own velocity.
+- A tumbling body hitting resting heavy props can re-stagger after the cooldown ends (only when not already down).
+- Dummies live in their own asmdef because the Mirror weaver rejects cross-assembly writes to SyncVars in the FPSTest assembly.

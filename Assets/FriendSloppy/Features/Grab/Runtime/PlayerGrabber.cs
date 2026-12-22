@@ -56,6 +56,7 @@ namespace FriendSloppy.Features.Grab
         private float _nextSend;
         private bool _charging;
         private float _chargeStart;
+        private readonly RaycastHit[] _hits = new RaycastHit[16];
 
         // ---- IPlayerFeature ----
 
@@ -138,7 +139,7 @@ namespace FriendSloppy.Features.Grab
             if (InputEvents.ActiveLayer != InputLayer.Default) return;
 
             Transform view = _context.ViewPoint;
-            if (!Physics.SphereCast(view.position, grabRadius, view.forward, out RaycastHit hit, grabRange, aimMask, QueryTriggerInteraction.Ignore)) return;
+            if (!AimAtProp(view, out RaycastHit hit)) return;
 
             Grabbable prop = hit.collider.GetComponentInParent<Grabbable>();
             if (prop == null || !prop.CanBeGrabbed) return;
@@ -151,6 +152,22 @@ namespace FriendSloppy.Features.Grab
             _stateStartTime = Time.time;
             _pendingHitDistance = hit.distance;
             prop.CmdRequestGrab(prop.transform.InverseTransformPoint(hit.point));
+        }
+
+        // Nearest hit that is not our own body (players can be grabbed too, so the aim mask may include the Player layer).
+        private bool AimAtProp(Transform view, out RaycastHit best)
+        {
+            best = default;
+            int count = Physics.SphereCastNonAlloc(view.position, grabRadius, view.forward, _hits, grabRange, aimMask, QueryTriggerInteraction.Ignore);
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit h = _hits[i];
+                if (h.distance <= 0f || h.distance >= bestDistance || h.collider.transform.IsChildOf(_context.Root.transform)) continue;
+                best = h;
+                bestDistance = h.distance;
+            }
+            return bestDistance < float.MaxValue;
         }
 
         private void Update()

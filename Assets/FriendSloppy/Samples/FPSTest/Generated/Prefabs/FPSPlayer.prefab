@@ -168,6 +168,9 @@ GameObject:
   - component: {fileID: 3893372208397801959}
   - component: {fileID: 2772034276552599297}
   - component: {fileID: 2389898089938110597}
+  - component: {fileID: 7826368868277308809}
+  - component: {fileID: 615368904834305198}
+  - component: {fileID: 4082212987488848269}
   - component: {fileID: 7766752929880922420}
   - component: {fileID: 3955490081160281724}
   - component: {fileID: 3687345077536318695}
@@ -353,6 +356,81 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 40b42ed21f8d25041892bb31caecd0e4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FriendSloppy.Samples.FPSTest::FriendSloppy.Samples.FPSTest.FPSTestPlayerBody
+--- !u!114 &7826368868277308809
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7144573353514171412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf8b7ca3d8a2f9441946a24ff3449a23, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Player::FriendSloppy.Player.PlayerStagger
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  defaultDuration: 3.5
+  recoverDelayAfterRelease: 1.2
+  tumbleSpin: 5
+  linearDamping: 0.4
+  angularDamping: 0.6
+  staggerFriction: 0.7
+--- !u!114 &615368904834305198
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7144573353514171412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e4d8c70502b7eb844b838bd60ec503d8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Player::FriendSloppy.Player.StaggerImpactDetector
+  momentumThreshold: 35
+  knockPerMomentum: 0.08
+  minKnockSpeed: 3
+  maxKnockSpeed: 9
+  upBias: 0.35
+  cooldown: 1
+  duration: 0
+--- !u!114 &4082212987488848269
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7144573353514171412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b26be41eea0d5ae42abc09c366325b31, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.Grab::FriendSloppy.Features.Grab.Grabbable
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  canBeGrabbed: 1
+  manageBodyMode: 0
+  maxGrabRange: 6
+  maxHolders: 4
+  holdDistanceOverride: 0
+  playerStrength: 45
+  strengthMultiplier: 1
+  spring: 80
+  dampingRatio: 1
+  maxAngularSpeed: 8
+  angularDamping: 4
+  breakDistance: 3.5
+  breakGraceTime: 0.75
+  throwMinSpeed: 3
+  throwMaxSpeed: 16
+  minThrowScale: 0.1
+  beamMaterial: {fileID: 2100000, guid: 9b70714d62ca50345bffe3a8ac935d39, type: 2}
+  beamWidth: 0.025
+  beamOriginOffset: {x: 0.25, y: -0.25, z: 0.35}
+  beamSag: 0.06
 --- !u!114 &7766752929880922420
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -390,7 +468,7 @@ MonoBehaviour:
   grabRadius: 0.25
   aimMask:
     serializedVersion: 2
-    m_Bits: 4294967035
+    m_Bits: 4294967291
   minDistance: 1
   maxDistance: 3.5
   scrollStep: 0.35

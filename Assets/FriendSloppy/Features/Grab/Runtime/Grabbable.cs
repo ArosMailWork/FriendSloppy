@@ -4,6 +4,7 @@
 // To extend: subscribe to Grabbed / Released, tune the serialized fields, or change the force rule in ServerApplyHoldForces.
 using System;
 using System.Collections.Generic;
+using FriendSloppy.PlayerFeatures;
 using Mirror;
 using UnityEngine;
 
@@ -22,6 +23,8 @@ namespace FriendSloppy.Features.Grab
         [Header("Rules")]
         [Tooltip("Master switch: false = nobody can pick this prop up.")]
         [SerializeField] private bool canBeGrabbed = true;
+        [Tooltip("true = this script makes the body server-simulated (clients kinematic): right for props. Turn off when something else owns the body's authority, e.g. a staggered player.")]
+        [SerializeField] private bool manageBodyMode = true;
         [Tooltip("Server check: a player must be within this many meters of the prop to grab it, and every hold target must be within this many meters of the player.")]
         [SerializeField] private float maxGrabRange = 6f;
         [Tooltip("How many players may hold this prop at once.")]
@@ -80,7 +83,8 @@ namespace FriendSloppy.Features.Grab
         public bool IsHeld => holders.Count > 0;
         public int HolderCount => holders.Count;
         public float HoldDistanceOverride => holdDistanceOverride;
-        public bool CanBeGrabbed => canBeGrabbed;
+        /// <summary>Master switch AND the optional <see cref="IGrabGate"/> next to it (e.g. "only while staggered"). Same answer on every copy.</summary>
+        public bool CanBeGrabbed => canBeGrabbed && (_gate == null || _gate.CanBeGrabbed);
         /// <summary>Total kg the current holders can lift (computed identically on every copy).</summary>
         public float LiftCapacity => holders.Count * playerStrength * strengthMultiplier;
         public bool IsTooHeavy => holders.Count > 0 && Body.mass > LiftCapacity;
@@ -115,10 +119,12 @@ namespace FriendSloppy.Features.Grab
         private readonly List<uint> _staleViews = new List<uint>();
         private Collider[] _colliders;
         private bool _appliedHeld;
+        private IGrabGate _gate;
 
         private void Awake()
         {
             Body = GetComponent<Rigidbody>();
+            _gate = GetComponent<IGrabGate>();
             _colliders = GetComponentsInChildren<Collider>();
         }
 
@@ -140,6 +146,7 @@ namespace FriendSloppy.Features.Grab
         // Only the server simulates; clients show what NetworkTransform delivers.
         private void ApplyBodyMode()
         {
+            if (!manageBodyMode) return;
             Body.isKinematic = !isServer;
             Body.interpolation = isServer ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
         }
@@ -149,6 +156,13 @@ namespace FriendSloppy.Features.Grab
         private void Update()
         {
             if (!isServer || holders.Count == 0) return;
+
+            // Server: the gate closed (e.g. the staggered player got up): everybody lets go.
+            if (!CanBeGrabbed)
+            {
+                while (holders.Count > 0) ServerRemoveHolder(holders[holders.Count - 1].playerNetId);
+                return;
+            }
 
             // Server: drop holders whose player is gone (death/despawn/disconnect) or went silent.
             _toRemove.Clear();
@@ -214,7 +228,11 @@ namespace FriendSloppy.Features.Grab
                 break;
             }
             _serverHolds.Remove(playerNetId);
-            if (holders.Count == 0) ServerHeld.Remove(this);
+            if (holders.Count == 0)
+            {
+                ServerHeld.Remove(this);
+                _gate?.ServerHeldChanged(false);
+            }
         }
 
         // ---- commands (holder client -> server) ----
@@ -223,8 +241,9 @@ namespace FriendSloppy.Features.Grab
         [Command(requiresAuthority = false)]
         public void CmdRequestGrab(Vector3 anchorLocal, NetworkConnectionToClient sender = null)
         {
-            if (!canBeGrabbed || sender == null || sender.identity == null || !IsFinite(anchorLocal)) return;
+            if (!CanBeGrabbed || sender == null || sender.identity == null || !IsFinite(anchorLocal)) return;
             NetworkIdentity player = sender.identity;
+            if (player == netIdentity) return; // nobody grabs themselves
             uint id = player.netId;
 
             if (holders.Count >= maxHolders || IsHeldBy(id)) return;
@@ -243,6 +262,7 @@ namespace FriendSloppy.Features.Grab
                 playerBody = player.GetComponent<Rigidbody>(),
             };
             ServerHeld.Add(this);
+            if (holders.Count == 1) _gate?.ServerHeldChanged(true);
             Body.WakeUp();
         }
 

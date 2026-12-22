@@ -169,6 +169,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             _playerMat = MakeMaterial("Player", new Color(0.2f, 0.5f, 0.9f));
             _ballMat = MakeMaterial("Ball", new Color(0.2f, 0.85f, 0.4f));
             _rampMat = MakeMaterial("Ramp", new Color(0.6f, 0.6f, 0.4f));
+            MakeMaterial("Dummy", new Color(0.9f, 0.35f, 0.3f));
             for (int i = 0; i < Crates.Length; i++) MakeMaterial("Crate" + i, Crates[i].color);
             for (int i = 0; i < CarryProps.Length; i++) MakeMaterial("Carry" + CarryProps[i].name.Replace(" ", ""), CarryProps[i].color);
             _grabBeamMat = SaveMaterial(GeneratedDir + "/Materials/GrabBeam.mat", Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"), new Color(0.55f, 0.9f, 1f));
@@ -293,11 +294,18 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             root.AddComponent<PlayerController>();
             root.AddComponent<FPSTestPlayerBody>();
 
+            // Stagger (tumbling ragdoll, server simulated) + the heavy-hit trigger + "grabbable only while staggered" (the Grabbable asks PlayerStagger).
+            root.AddComponent<PlayerStagger>();
+            root.AddComponent<StaggerImpactDetector>();
+            var playerGrab = root.AddComponent<Grabbable>();
+            SetObject(playerGrab, "beamMaterial", _grabBeamMat);
+            SetProp(playerGrab, "manageBodyMode", p => p.boolValue = false); // PlayerStagger owns the body's authority
+
             // Features.
             var interact = root.AddComponent<PlayerInteract>();
             interact.raycastLayer = _probeMask;
             var grabber = root.AddComponent<PlayerGrabber>();
-            SetMask(grabber, "aimMask", _probeMask);
+            SetMask(grabber, "aimMask", ~(1 << LayerMask.NameToLayer("Ignore Raycast"))); // includes the Player layer: staggered players can be grabbed
             var inventory = root.AddComponent<PlayerInventory>();
             inventory.handTransform = hand;
             inventory.pocketTransform = pocket;
@@ -321,7 +329,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
-            Report.Add("Player prefab: Generated/Prefabs/FPSPlayer.prefab (layer '" + PlayerLayerName + "', NetworkRigidbodyUnreliable ClientToServer, interact/grab/inventory/hands/emotes)");
+            Report.Add("Player prefab: Generated/Prefabs/FPSPlayer.prefab (layer '" + PlayerLayerName + "', NetworkRigidbodyUnreliable ClientToServer, interact/grab/inventory/hands/emotes/stagger)");
             return prefab;
         }
 
@@ -426,6 +434,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildSpawnPoints();
             BuildCrates();
             BuildCarryProps();
+            BuildStaggerDummies();
             Door doorB = BuildDoorWall("Wall B (button door)", 10f, -6f);
             BuildDoorWall("Wall A (hand door)", 0f, 0f);
             BuildPressButton(doorB);
@@ -670,6 +679,40 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             nt.syncDirection = SyncDirection.ServerToClient; // the server simulates grabbed props
             SetObject(go.AddComponent<Grabbable>(), "beamMaterial", _grabBeamMat);
             return go;
+        }
+
+        /// <summary>Two capsule NPCs that tumble when hit hard (stagger) and can be grabbed while down. Solo test for stagger + grab.</summary>
+        private static void BuildStaggerDummies()
+        {
+            Transform parent = new GameObject("StaggerDummies").transform;
+            for (int i = 0; i < 2; i++)
+            {
+                GameObject go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                go.name = "Stagger Dummy " + (i + 1);
+                go.transform.SetParent(parent, false);
+                go.transform.SetPositionAndRotation(new Vector3(-2f + i * 4f, 0.91f, -9f), Quaternion.identity);
+                go.transform.localScale = new Vector3(0.8f, 0.9f, 0.8f);
+                go.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(GeneratedDir + "/Materials/Dummy.mat");
+
+                GameObject nose = GameObject.CreatePrimitive(PrimitiveType.Cube); // shows which way it faces while tumbling
+                nose.name = "Nose";
+                Object.DestroyImmediate(nose.GetComponent<Collider>());
+                nose.transform.SetParent(go.transform, false);
+                nose.transform.localPosition = new Vector3(0f, 0.55f, 0.5f);
+                nose.transform.localScale = new Vector3(0.3f, 0.2f, 0.3f);
+
+                go.AddComponent<NetworkIdentity>();
+                var rb = go.AddComponent<Rigidbody>();
+                rb.mass = 60f;
+                rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+                var nt = go.AddComponent<NetworkTransformUnreliable>();
+                nt.target = go.transform;
+                nt.syncDirection = SyncDirection.ServerToClient; // the server simulates the dummy
+                go.AddComponent<StaggerDummy>();
+                go.AddComponent<StaggerImpactDetector>();
+                SetObject(go.AddComponent<Grabbable>(), "beamMaterial", _grabBeamMat);
+            }
+            Report.Add("Stagger dummies: 2 capsule NPCs at z=-9 (stagger on heavy hits, grabbable only while down)");
         }
 
         /// <summary>Co-op carry test props (1 / 5 / 20 / 120 kg) in a row near the spawn points.</summary>

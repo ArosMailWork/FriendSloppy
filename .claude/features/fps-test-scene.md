@@ -27,7 +27,8 @@ NetworkIdentity, Rigidbody (interpolate, freeze X/Z rotation, gravity off: the c
 (ViewPoint child, Body), `PlayerController`, `FPSTestPlayerBody`, `PlayerInteract`, `PlayerGrabber`, `PlayerInventory` (3 slots, Hand/Pocket/ThrowPoint children),
 `PlayerInputReceiver` + `PlayerInput` (FriendSloppyInput, map Player, Invoke Unity Events, disabled) + `LocalPlayerInputActivator`
 `PlayerEmotes` on the root (library from `EmotesAssetBuilder.Build()`, hold G for the wheel), `Hands` prefab (round hands, built by `HandsAssetBuilder.Build()` on every build, instance under ViewPoint; see [hands.md](hands.md); the camera binder keeps renderers under ViewPoint visible), with every action event of the map wired to `PlayerInputReceiver.OnXxx` (see [input.md](input.md)), capsule `BodyVisual`.
-Interact/grab masks = everything except the Player layer and Ignore Raycast. Pivot of the player = centre of the lower capsule sphere (controller convention).
+`PlayerStagger` + `StaggerImpactDetector` + a `Grabbable` (grabbable only while staggered, see [stagger.md](stagger.md)) are on the root; the `PlayerGrabber.aimMask` includes the Player layer so staggered players can be aimed at.
+Interact masks = everything except the Player layer and Ignore Raycast. Pivot of the player = centre of the lower capsule sphere (controller convention).
 
 ## Why these choices
 - **Plain Mirror `NetworkManager`** instead of `FriendSloppyNetworkManager`: that one spawns through `PlayerSpawnManager` only after a Mirror scene change; a single-scene test never changes scene. Plain manager + `autoCreatePlayer` + `PlayerSpawnPoint` start positions spawns players.
@@ -37,6 +38,8 @@ Interact/grab masks = everything except the Player layer and Ignore Raycast. Piv
 - **`Generated/Resources/PlayerSettings.asset`**: `PlayerController` loads `Resources/PlayerSettings` and no such asset is in the repo.
 - **Outline**: real shaders/materials live in `VFX/Runtime/Resources` (see [interact.md](interact.md)); the former stand-ins are gone.
 - **Art**: materials use the toon shader `Roystan/ToonURP` (URP Lit fallback); TMP texts use Rolade fonts; see [art-assets.md](art-assets.md). Rebuild the scene after pulling.
+
+**Stagger dummies** (`StaggerDummies`, 2 red capsule NPCs with a nose cube, z = -9, x = -2 / 2): `StaggerDummy` (own asmdef `Runtime/Stagger/FriendSloppy.Samples.FPSTest.Stagger`, because a Mirror NetworkBehaviour makes the weaver process its assembly and it rejects `FPSTestPlayerBody` writing the `hasBody` SyncVar), `StaggerImpactDetector`, `Grabbable`, server-simulated like props. Throw the 5 kg box hard at one -> it tumbles, then stands up; a small ball does nothing; grab it with RMB only while it is down.
 
 Props use `NetworkTransformUnreliable` ServerToClient (the server simulates grabbed props); `Materials/GrabBeam.mat` (URP Unlit) is the beam material.
 Builder note: `SetMask` writes `m_Bits` with `uintValue` (intValue clamped the mask to 0, so the grab aim ray hit nothing).

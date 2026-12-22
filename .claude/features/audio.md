@@ -39,3 +39,6 @@ Chosen fix: **server-authoritative**. World props are simulated by the server (S
 - `FmodSoundEntry.StopOnDestroy` is now honored (false = release only; do not disable for loops).
 - `SFXLoopComponent.CmdLoopSFX` is still `requiresAuthority = false` with no caller (pre-existing; any client can toggle a loop).
 - The SkyMail Odin drawers/inspector tools (`SpellTechFmodUtils`, drawers) were not ported; `FmodEventTrigger` dropped (empty).
+
+## Settings seam
+`DynamicAudioManager.BusesReady`, event `BusesDiscovered` (raised after discovery reset all buses to 1) and `BusNames`; the Settings module registers one volume slider per bus and re-applies saved volumes there ([settings.md](settings.md)).

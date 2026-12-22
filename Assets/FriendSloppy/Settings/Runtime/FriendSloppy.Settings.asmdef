@@ -1,0 +1,28 @@
+{
+    "name": "FriendSloppy.Settings",
+    "rootNamespace": "FriendSloppy.Settings",
+    "references": [
+        "FriendSloppy.Input",
+        "FriendSloppy.Audio",
+        "FriendSloppy.Voice",
+        "FriendSloppy.PlayerFeatures",
+        "Mirror",
+        "FMODUnity",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.Localization",
+        "Unity.ResourceManager",
+        "Adrenak.UniVoice.Runtime",
+        "Adrenak.UniMic.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

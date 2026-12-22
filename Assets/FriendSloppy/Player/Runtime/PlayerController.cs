@@ -56,6 +56,8 @@ namespace FriendSloppy.Player
         private PlayerFeatureHost _host;
         private float _yaw, _pitch;
         private bool _lookLocked;
+        private Camera _fovCamera;
+        private float _appliedFov;
         private float _lastPitchSendTime;
         private float _lastSentPitch;
         private int _cursorLockApplied = -1;
@@ -215,6 +217,12 @@ namespace FriendSloppy.Player
 
             Camera cam = _host.Context.ViewCamera;
             if (cam) cam.transform.SetPositionAndRotation(ViewPoint.position, ViewPoint.rotation);
+            if (cam && LookSettings.Fov > 0f && (cam != _fovCamera || !Mathf.Approximately(LookSettings.Fov, _appliedFov)))
+            {
+                cam.fieldOfView = LookSettings.Fov;
+                _fovCamera = cam;
+                _appliedFov = LookSettings.Fov;
+            }
         }
 
         public override void OnStartClient()
@@ -244,8 +252,10 @@ namespace FriendSloppy.Player
         {
             if (IsLocked || _lookLocked || (_host && _host.Context.IsLookBlocked)) return;
 
-            _yaw = Mathf.Repeat(_yaw + delta.x * lookSensitivity, 360f);
-            _pitch = Mathf.Clamp(_pitch - delta.y * lookSensitivity, -pitchLimit, pitchLimit);
+            float sensitivity = lookSensitivity * LookSettings.Sensitivity;
+            float ySign = LookSettings.InvertY ? -1f : 1f;
+            _yaw = Mathf.Repeat(_yaw + delta.x * sensitivity, 360f);
+            _pitch = Mathf.Clamp(_pitch - delta.y * sensitivity * ySign, -pitchLimit, pitchLimit);
         }
 
         /// <summary>Turns the body to the look yaw (not while ragdoll/locked or while the wake-up tween is uprighting it).</summary>

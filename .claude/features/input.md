@@ -27,3 +27,6 @@ Asset: `FriendSloppyInput.inputactions` (schemes Keyboard&Mouse, Gamepad; "Gener
 
 ## Rebind API (`InputReader.Instance`)
 `GetBindingDisplayName(action, idx)`, `GetBindingEffectivePath`, `ApplyBindingOverride(action, idx, path)`, `ResetBindingOverride`, `StartInteractiveRebind(action, idx, onComplete(displayName), onCancelled)`. Save/load is automatic. Interactive rebind disables the action's map and re-enables it afterwards (Esc cancels). Composites cannot be rebound directly.
+
+## Settings seams
+`InputReader.ResetAllBindingOverrides()` (clears all overrides + saves) and `EnumerateBindings(mapName)` -> `BindingInfo` (action, index, part name, groups, composite flags) are used by the Settings module ([settings.md](settings.md)).

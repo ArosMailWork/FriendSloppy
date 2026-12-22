@@ -1,0 +1,45 @@
+# Settings (no UI yet)
+
+Code: `Assets/FriendSloppy/Settings/Runtime/` (asmdef `FriendSloppy.Settings`, namespace `FriendSloppy.Settings`), tests `Settings/Tests/Editor`. Plan: `docs/plans/2026-12-22-settings-ui-plan.md` (waves 1+2 done; the menu UI is a later task and builds itself from the registry).
+
+## API
+- `SettingDef` (`Id, Category, Label, Tooltip, Type, Order, Default/Min/Max/Step, Options | OptionsProvider, Format, Apply, NeedsConfirm, ActionName/BindingIndex`), `SettingType {Slider, Toggle, Choice, KeyBind}`, `SettingCategories` (+ `Order` = tab order).
+- `SettingsService` (static): `All`, `InCategory(cat)`, `Register(def)` (loads saved value or Default, clamps, calls `Apply`, raises `Registered`), `Unregister(id)`, `Get(id)`, `Set(id, value, save=true)` (clamp, Apply, `Changed`), `Reset(id)`, `ResetCategory(cat)` (Controls also calls `InputReader.ResetAllBindingOverrides()`), `ResetAll()`, `Save()`, events `Changed(def)`, `Registered`.
+- Toggle = 0/1, Choice = option index (float), Slider honours `Step` (0 = continuous). KeyBind defs store nothing here (InputReader owns bindings); `Reset(id)` resets that binding.
+- `HudSettings.ShowCrosshair` + `ShowCrosshairChanged` (for the future crosshair HUD). `PlayerFeatures.LookSettings` (Sensitivity multiplier, InvertY, Fov, `Changed`) read by `PlayerController`.
+
+## Groups (`Settings/Runtime/Groups/`, one file each, self-install with `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`)
+| File | Settings (id) |
+|---|---|
+| `ControlsSettingsGroup` | `controls.sensitivity` (x0.1-3), `controls.invertY`, `controls.fov` (50-110, default 70 - overrides the camera FOV), `controls.key.<Action>.<bindingIndex>` KeyBind rows (Keyboard&Mouse bindings of map `Player`; composite parts like Move Up/Down/Left/Right included; hidden: Aim, Scroll, Console, EscapeMenu, F1-F4, SkipUI = `HiddenActions`) |
+| `ScreenSettingsGroup` | `screen.resolution`, `screen.mode` (both `NeedsConfirm`; not applied in the Editor), `screen.vsync`, `screen.fpsCap` |
+| `GraphicsSettingsGroup` | `graphics.renderScale`, `graphics.aa` (Off/FXAA/SMAA on all Game cameras, re-applied on scene load), `graphics.msaa`, `graphics.shadowDistance`. Works on a runtime COPY of the active URP asset assigned to `QualitySettings.renderPipeline`; original restored on quit. |
+| `PostProcessingSettingsGroup` | `post.bloom/motionBlur/vignette/filmGrain/depthOfField/chromaticAberration` toggles, `post.brightness` (postExposure offset). Persistent global Volume (priority 1000): effect off = override forced to 0 (override active), on = override inactive (scene values apply). |
+| `AudioSettingsGroup` | `audio.bus.<name>` per FMOD bus discovered at runtime (Master first), `audio.muteUnfocused`. Re-applied after `DynamicAudioManager.BusesDiscovered`. |
+| `VoiceSettingsGroup` | `voice.pushToTalk`, `voice.inputGain`, `voice.volume`. Writes `VoiceChatManager.Current.Settings` + `ApplyInputSettings()`, sets `InputEvents.SetProximityVoiceChatMode`, feeds `OnPushToTalkEvent` into `PushToTalkHeld`. |
+| `GameplaySettingsGroup` | `gameplay.crosshair`, `gameplay.language` (only when Localization is initialised and has locales) |
+
+`SettingsRunner` (internal) = hidden persistent MonoBehaviour giving groups a `Tick` (polling "is X ready?") and `FocusChanged`.
+
+## Add a setting (5 lines)
+```csharp
+SettingsService.Register(new SettingDef {
+  Id = "gameplay.bobbing", Category = SettingCategories.Gameplay, Label = "Head bobbing", Order = 5,
+  Type = SettingType.Toggle, Default = 1f, Apply = v => MyStatic.Bobbing = v >= 0.5f });
+```
+Call it from any `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]` method. New tab = add the name to `SettingCategories` (+ `Order`).
+
+## Remove a group
+Delete its file in `Groups/` (and the asmdef reference only if nothing else needs it). Nothing else refers to groups.
+
+## Storage
+PlayerPrefs: `settings.<id>` (float), `settings.version` = 1 (bump + migrate in `SettingsService.Register` when formats change), `input.bindingOverrides` (InputReader JSON).
+
+## Seams added to other modules
+`InputReader.ResetAllBindingOverrides()`, `InputReader.EnumerateBindings(map)` + `BindingInfo`; `DynamicAudioManager.BusesReady/BusesDiscovered/BusNames`; `VoiceChatManager.Current` (null-safe, never creates); `PlayerController` multiplies look by `LookSettings`, inverts Y, sets camera FOV.
+
+## Risks / to verify in Unity
+- URP property setters (`renderScale`, `msaaSampleCount`, `shadowDistance`) on the runtime copy; AA changes apply to cameras existing at the time (a camera spawned later gets it on next scene load / next change).
+- Resolution/fullscreen: untested in builds; the Editor ignores them.
+- Brightness 0 = "no override" (scene exposure kept).
+- FOV default 70 replaces the camera's own FOV at startup.

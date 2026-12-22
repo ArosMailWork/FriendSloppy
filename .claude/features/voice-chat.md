@@ -78,3 +78,6 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 - DSPs are inserted at the channel HEAD (after the 3D panner): pitch/echo act on the spatialised signal.
 - `ConcentusEncodeFilter` encodes at `encodeFrequency` (default 24 kHz); the FMOD stream is created at the frame's frequency and re-created if it changes.
 - Not compiled/run in Unity when written (no editor available): check compile, UniVoice asmdef GUID warnings (FishNet/NGO refs), FMOD callback and latency on first run.
+
+## Settings seam
+`VoiceChatManager.Current` = existing instance or null (never creates). The Settings module writes `Settings` (mode/gain/volume), calls `ApplyInputSettings()` and feeds `InputEvents.OnPushToTalkEvent` into `PushToTalkHeld` ([settings.md](settings.md)).

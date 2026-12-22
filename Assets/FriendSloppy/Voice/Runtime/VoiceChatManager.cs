@@ -38,6 +38,9 @@ namespace FriendSloppy.Voice
             }
         }
 
+        /// <summary>The existing manager or null; unlike <see cref="Instance"/> it never creates one.</summary>
+        public static VoiceChatManager Current => instance;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { instance = null; quitting = false; }
 

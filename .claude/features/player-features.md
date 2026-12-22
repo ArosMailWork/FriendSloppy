@@ -76,3 +76,6 @@ public class WaveFeature : MonoBehaviour, IPlayerFeature
 
 ## Features using the glue
 See [emotes.md](emotes.md), [interact.md](interact.md), [hand-items.md](hand-items.md), [grab.md](grab.md). Hands lock: HandItems claims it while an item is held; Grab needs it free.
+
+## LookSettings
+`FriendSloppy.PlayerFeatures.LookSettings` (static: `Sensitivity` multiplier, `InvertY`, `Fov` (0 = leave camera), event `Changed`). `PlayerController` multiplies `lookSensitivity`, flips pitch and sets the view camera FOV from it; written by the Settings module ([settings.md](settings.md)).

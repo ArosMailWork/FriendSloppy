@@ -1,0 +1,43 @@
+// Descriptor of one setting. Groups (Settings/Runtime/Groups) create these and hand them to SettingsService.Register;
+// the settings UI builds itself from the registry. Add a category name here only if a new tab is really needed.
+using System;
+
+namespace FriendSloppy.Settings
+{
+    public enum SettingType { Slider, Toggle, Choice, KeyBind }
+
+    public static class SettingCategories
+    {
+        public const string Controls = "Controls", Screen = "Screen", Graphics = "Graphics",
+            PostProcessing = "Post Processing", Audio = "Audio", Voice = "Voice", Gameplay = "Gameplay";
+
+        /// <summary>Tab order in the UI.</summary>
+        public static readonly string[] Order = { Controls, Screen, Graphics, PostProcessing, Audio, Voice, Gameplay };
+    }
+
+    public class SettingDef
+    {
+        public string Id, Category, Label, Tooltip;
+        public SettingType Type;
+        public int Order;
+        /// <summary>Slider (Step 0 = continuous); Toggle 0/1; Choice = option index.</summary>
+        public float Default, Min, Max, Step;
+        /// <summary>Choice only; the provider wins if set.</summary>
+        public string[] Options;
+        public Func<string[]> OptionsProvider;
+        /// <summary>Optional text for a slider value (e.g. "75%").</summary>
+        public Func<float, string> Format;
+        /// <summary>Pushes the value into the game.</summary>
+        public Action<float> Apply;
+        /// <summary>UI shows a keep/revert countdown after changing it (e.g. resolution).</summary>
+        public bool NeedsConfirm;
+        /// <summary>KeyBind only: the UI uses InputReader directly with these.</summary>
+        public string ActionName;
+        public int BindingIndex;
+
+        /// <summary>Ready-made <see cref="Format"/>: 0.75 -> "75%".</summary>
+        public static string Percent(float v) => UnityEngine.Mathf.RoundToInt(v * 100f) + "%";
+
+        public string[] GetOptions() => OptionsProvider != null ? OptionsProvider() : Options;
+    }
+}

@@ -21,3 +21,4 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Emotes | [emotes.md](emotes.md) | Radial emote wheel (hold G) playing networked gesture clips on the round hands (`Features/Emotes`): `PlayerEmotes`, `EmoteWheelUI`, `EmoteSO`/`EmoteLibrarySO`, builder `FriendSloppy/Emotes/Build Assets`. |
 | FPS test scene | [fps-test-scene.md](fps-test-scene.md) | Editor builder `Tools/FriendSloppy/Build FPS Test`: FPSPlayer prefab + FPSTest scene (host/client, crates, doors, button, hand ball) under `Samples/FPSTest`. |
 | Art assets | [art-assets.md](art-assets.md) | Toon shader, Rolade fonts, UI animations copied from team project SkyMail into `Assets/FriendSloppy/Art`; how the FPS test builder uses them. |
+| Settings | [settings.md](settings.md) | `FriendSloppy.Settings` (no UI yet): `SettingDef`/`SettingsService` registry on PlayerPrefs + self-registering groups (controls, screen, graphics, post-processing, audio buses, voice, gameplay). |

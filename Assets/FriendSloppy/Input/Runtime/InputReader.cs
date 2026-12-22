@@ -4,6 +4,20 @@ using UnityEngine.InputSystem;
 
 namespace FriendSloppy.Input
 {
+    /// <summary>One binding of an action, as listed by <see cref="InputReader.EnumerateBindings"/>.</summary>
+    public readonly struct BindingInfo
+    {
+        public readonly string ActionName, PartName, Groups;
+        public readonly int Index;
+        public readonly bool IsComposite, IsPartOfComposite;
+
+        public BindingInfo(string actionName, int index, string partName, string groups, bool isComposite, bool isPartOfComposite)
+        {
+            ActionName = actionName; Index = index; PartName = partName; Groups = groups ?? string.Empty;
+            IsComposite = isComposite; IsPartOfComposite = isPartOfComposite;
+        }
+    }
+
     [CreateAssetMenu(fileName = "New InputReader", menuName = "InputReader")]
     public class InputReader : ScriptableObject
     {
@@ -86,6 +100,33 @@ namespace FriendSloppy.Input
             action.RemoveBindingOverride(bindingIndex);
             SaveBindingOverrides();
             return true;
+        }
+
+        /// <summary>Removes every binding override (all actions) and saves.</summary>
+        public void ResetAllBindingOverrides()
+        {
+            InputActionAsset asset = ActiveActions;
+            if (asset == null) return;
+
+            asset.RemoveAllBindingOverrides();
+            SaveBindingOverrides();
+        }
+
+        /// <summary>Bindings of one action map in file order (composite parents included), for building rebind menus.</summary>
+        public System.Collections.Generic.IEnumerable<BindingInfo> EnumerateBindings(string mapName)
+        {
+            InputActionAsset asset = ActiveActions;
+            InputActionMap map = asset != null ? asset.FindActionMap(mapName, false) : null;
+            if (map == null) yield break;
+
+            foreach (InputAction action in map.actions)
+            {
+                for (int i = 0; i < action.bindings.Count; i++)
+                {
+                    InputBinding b = action.bindings[i];
+                    yield return new BindingInfo(action.name, i, b.name, b.groups, b.isComposite, b.isPartOfComposite);
+                }
+            }
         }
 
         public bool StartInteractiveRebind(string actionName, int bindingIndex, Action<string> onComplete, Action onCancelled = null)

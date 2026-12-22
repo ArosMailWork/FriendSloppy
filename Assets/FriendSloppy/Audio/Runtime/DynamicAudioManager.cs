@@ -32,6 +32,15 @@ namespace FriendSloppy.Audio
             public bool Muted;
         }
 
+        /// <summary>True once bus discovery finished (every bus was reset to volume 1).</summary>
+        public bool BusesReady { get; private set; }
+
+        /// <summary>Raised after discovery; apply saved volumes here (discovery resets them to 1).</summary>
+        public event Action BusesDiscovered;
+
+        /// <summary>Friendly names of all discovered buses ("Master" = root).</summary>
+        public IEnumerable<string> BusNames => _buses.Keys;
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -75,6 +84,9 @@ namespace FriendSloppy.Audio
                     bus.setVolume(1f);
                 }
             }
+
+            BusesReady = true;
+            BusesDiscovered?.Invoke();
         }
 
         public bool SetBusVolume(string busName, float volume)

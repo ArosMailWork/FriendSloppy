@@ -18,6 +18,7 @@ Code: `Assets/FriendSloppy/UI/Settings/` (asmdef `FriendSloppy.UI.Settings`). Da
 - Leave: confirm, then `StopHost` / `StopClient` / `StopServer` depending on state. Quit: confirm, stops Play mode in the Editor.
 - Settings: tabs = `SettingCategories.Order` that have settings; rows by `Order`; widget by `SettingType` (Slider + value text via `Format`, Toggle, Choice with `<` `>` arrows, KeyBind = key button -> "Press a key..." -> `InputReader.StartInteractiveRebind`, per-row Reset, orange "Also used by X" when another Controls row has the same effective path). Rebuilds when `SettingsService.Registered` fires (audio buses arrive late) and on every open (Choice providers re-read). Values apply live; `SettingsService.Save()` on close.
 - `NeedsConfirm` settings (resolution, window mode): 10 s "Keep these settings?" dialog; No / timeout restores the previous value.
+- Tab buttons are kept between rebuilds (recreated only when the category list changes); switching tab re-tints them and rebuilds the rows, scrolled to the top. `UiKit.Tint` applies the new colors with no fade (then restores the 0.08 s hover/pressed fade), so buttons never flash white.
 - Footer: Reset tab (confirm -> `SettingsService.ResetCategory`), Back.
 - Panels fade with a code `CanvasGroup` fade; the copied clips in `Art/UI/Animation` (toggle/button animator) are NOT used (they animate legacy Toggle/Button states, not panels).
 

@@ -28,6 +28,8 @@ namespace FriendSloppy.UI.Settings
         private string _tab;
         private bool _dirty, _rebinding;
         private Action _onClosed;
+        private readonly List<string> _tabIds = new List<string>();     // categories the tab buttons were built for
+        private readonly List<Button> _tabButtons = new List<Button>(); // same order as _tabIds
         private readonly List<Action> _keyRefreshers = new List<Action>(); // re-evaluate conflicts after any rebind
 
         public bool IsOpen => _overlay != null && _overlay.Shown;
@@ -136,7 +138,27 @@ namespace FriendSloppy.UI.Settings
             List<string> tabs = SettingCategories.Order.Where(c => SettingsService.InCategory(c).Any()).ToList();
             if (_tab == null || !tabs.Contains(_tab)) _tab = tabs.FirstOrDefault();
 
+            if (!tabs.SequenceEqual(_tabIds)) BuildTabs(tabs); // keep the buttons otherwise: recreating them flickers
+            for (int i = 0; i < _tabButtons.Count; i++)
+                UiKit.Tint(_tabButtons[i], _tabIds[i] == _tab ? UiKit.Accent : UiKit.ButtonColor);
+
+            Clear(_content);
+            if (_tab != null)
+            {
+                foreach (SettingDef def in SettingsService.InCategory(_tab)) BuildRow(def);
+            }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+            _scroll.StopMovement();
+            _content.anchoredPosition = Vector2.zero; // top (pivot is top), independent of the layout state
+        }
+
+        private void BuildTabs(List<string> tabs)
+        {
             Clear(_tabs);
+            _tabButtons.Clear();
+            _tabIds.Clear();
+            _tabIds.AddRange(tabs);
             foreach (string tab in tabs)
             {
                 string captured = tab;
@@ -144,17 +166,8 @@ namespace FriendSloppy.UI.Settings
                 label.alignment = TextAlignmentOptions.MidlineLeft;
                 label.margin = new Vector4(20f, 0f, 0f, 0f);
                 UiKit.Size(b, -1f, 60f);
-                if (tab == _tab) UiKit.Tint(b, UiKit.Accent);
+                _tabButtons.Add(b);
             }
-
-            Clear(_content);
-            if (_tab != null)
-            {
-                foreach (SettingDef def in SettingsService.InCategory(_tab)) BuildRow(def);
-                _scroll.verticalNormalizedPosition = 1f;
-            }
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
         }
 
         private static void Clear(Transform parent)

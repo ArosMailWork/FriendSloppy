@@ -54,6 +54,7 @@ namespace FriendSloppy.Features.HandItems
         protected Rigidbody Rb;
 
         private readonly List<Collider> _allColliders = new List<Collider>();
+        private Vector3 _modelScale = Vector3.one;
         private NetworkRigidbodyUnreliable _nrb;
         // Smooth Sync ships without an asmdef (lives in Assembly-CSharp), so it is looked up by type name.
         private Behaviour _ssm;
@@ -101,6 +102,8 @@ namespace FriendSloppy.Features.HandItems
             {
                 modelTransform = transform.Find("Model");
             }
+
+            if (modelTransform) _modelScale = modelTransform.localScale; // authored scale: the pickup tween ends here, not at 1
 
             if (modelTransform && !handRig)
             {
@@ -155,7 +158,7 @@ namespace FriendSloppy.Features.HandItems
             modelTransform.DOKill(false);
             if (ShowModelOnPickUp)
             {
-                modelTransform.DOScale(Vector3.one, 1f)
+                modelTransform.DOScale(_modelScale, 1f)
                     .From(0f, true, false)
                     .SetEase(Ease.OutElastic, 0f, 0f)
                     .SetUpdate(true);

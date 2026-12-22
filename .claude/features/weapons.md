@@ -42,6 +42,6 @@ Duplicate the Bat object/prefab in the FPS test (or build a prefab: `NetworkIden
 Delete `Features/Weapons/`, the `Bat` object (`BuildBat` + `_batMat` in `FPSTestSceneBuilder`, the asmdef reference in `FriendSloppy.Samples.FPSTest.Editor`). `IStaggerable` can stay.
 
 ## Known notes
-- Untested in Unity (written without running): verify the pose/arc by eye and tune `hold*` / `swing*`.
+- Tested live in Unity (host, 2026-12-22): Bat picked up, visible in hand as an upright club (handle ~0.64 m ahead, head near the top of the view; default pose kept). Swing at a Stagger Dummy 1 m away: dummy tumbles at ~9 m/s, flies ~8 m, up again after ~2.3 s. Swing at the 5 kg box (view pitched down 25 deg): box gets ~2.4 m/s (12 N*s / 5 kg) and slides ~0.3 m; heavy 120 kg block gets a `Hit` but barely moves. Cooldown OK (press 0.3 s after a swing is ignored, press 0.9 s after works). Swing at nothing: no `Hit`, no errors. Notes: the eye is 1.6 m high, so low props (box top 0.6 m) need a downward look to be inside the hit sphere; dummies fly far because the tumble has no air drag (tune `playerImpulse`).
 - Hit direction is the server's copy of the holder's ViewPoint (pitch synced by `PlayerController`, may lag a little).
 - A player that does not implement `IStaggerable` is ignored (its owner simulates it); props held by Grab are server bodies and can be knocked.

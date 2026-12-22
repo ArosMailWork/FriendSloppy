@@ -59,16 +59,10 @@ namespace FriendSloppy.Features.Grab
         [SerializeField] private float minThrowScale = 0.1f;
 
         [Header("Beam (all clients)")]
-        [Tooltip("Material of the grab beam. Empty = Sprites/Default.")]
-        [SerializeField] private Material beamMaterial;
-        [SerializeField] private float beamWidth = 0.025f;
-        [Tooltip("Where the beam starts, relative to the holder's view point (right, up, forward) in meters: roughly the right hand.")]
-        [SerializeField] private Vector3 beamOriginOffset = new Vector3(0.25f, -0.25f, 0.35f);
-        [Tooltip("How much the beam droops in the middle, as a fraction of its length (0 = straight).")]
-        [SerializeField] private float beamSag = 0.06f;
+        [Tooltip("Look and feel of the energy beam each holder gets (see GrabBeam).")]
+        [SerializeField] private GrabBeam.Style beam = new GrabBeam.Style();
 
         private const float Gravity = 9.81f;
-        private const int BeamPoints = 10;
         private const float MinCommandInterval = 0.02f;   // server rate limit for CmdUpdateHold per player
         private const float MinRequestInterval = 0.1f;    // server rate limit for grab requests per player
         private const float StaleTargetSeconds = 1.5f;    // no update from the holder for this long -> let go
@@ -87,6 +81,8 @@ namespace FriendSloppy.Features.Grab
         public bool CanBeGrabbed => canBeGrabbed && (_gate == null || _gate.CanBeGrabbed);
         /// <summary>Total kg the current holders can lift (computed identically on every copy).</summary>
         public float LiftCapacity => holders.Count * playerStrength * strengthMultiplier;
+        /// <summary>Server release distance, also used by the beam to show stretching.</summary>
+        public float BreakDistance => breakDistance;
         public bool IsTooHeavy => holders.Count > 0 && Body.mass > LiftCapacity;
 
         public bool IsHeldBy(uint playerNetId)
@@ -111,7 +107,7 @@ namespace FriendSloppy.Features.Grab
         // Per copy: beam + ignored collisions of every holder, reconciled against the SyncList each LateUpdate.
         private class HolderView
         {
-            public LineRenderer beam;
+            public GrabBeam beam;
             public Collider[] playerColliders;
             public Transform viewPoint;
         }
@@ -347,7 +343,8 @@ namespace FriendSloppy.Features.Grab
                     SetIgnore(view.playerColliders, true); // held prop must not push the player (any copy simulating one of them)
                     _views[h.playerNetId] = view;
                 }
-                if (isClient) UpdateBeam(view, h);
+                if (isClient && view.beam == null && view.viewPoint != null)
+                    view.beam = GrabBeam.Create(this, view.viewPoint, h.anchorLocal, beam);
             }
         }
 
@@ -355,36 +352,6 @@ namespace FriendSloppy.Features.Grab
         {
             var host = player.GetComponent<FriendSloppy.PlayerFeatures.PlayerFeatureHost>();
             return host != null && host.Context.ViewPoint != null ? host.Context.ViewPoint : player.transform;
-        }
-
-        private void UpdateBeam(HolderView view, Holder h)
-        {
-            if (view.viewPoint == null) return;
-            if (view.beam == null) view.beam = CreateBeam();
-
-            Vector3 start = view.viewPoint.TransformPoint(beamOriginOffset);
-            Vector3 end = transform.TransformPoint(h.anchorLocal);
-            Vector3 control = (start + end) * 0.5f + Vector3.down * ((end - start).magnitude * beamSag);
-            for (int p = 0; p < BeamPoints; p++)
-            {
-                float t = p / (BeamPoints - 1f);
-                view.beam.SetPosition(p, Vector3.Lerp(Vector3.Lerp(start, control, t), Vector3.Lerp(control, end, t), t)); // quadratic curve
-            }
-        }
-
-        private LineRenderer CreateBeam()
-        {
-            var go = new GameObject("GrabBeam");
-            go.transform.SetParent(transform, false);
-            var line = go.AddComponent<LineRenderer>();
-            line.useWorldSpace = true;
-            line.positionCount = BeamPoints;
-            line.startWidth = line.endWidth = beamWidth;
-            line.numCapVertices = 2;
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            line.sharedMaterial = beamMaterial != null ? beamMaterial : new Material(Shader.Find("Sprites/Default"));
-            return line;
         }
 
         private void RemoveView(uint playerNetId)

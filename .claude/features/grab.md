@@ -9,6 +9,7 @@ HOLD right mouse on a prop (spherecast from `ViewPoint`) = carry it, release = d
 ## Files
 - `Grabbable.cs` (NetworkBehaviour on the prop): holders SyncList, server simulation (spring forces), validation, throw, beams, ignore-collision with holders. Tunables below. C# events `Grabbed` / `Released` (all copies, held by anyone / by nobody).
 - `PlayerGrabber.cs` (MonoBehaviour, `IPlayerFeature`): local input, aiming, state machine Idle/Pending/Holding, sends the hold target, charge + throw. `PlayerGrabber.Local` = local instance (HUD reads it).
+- `GrabBeam.cs` (on a child object of the prop, one per holder, made/destroyed by `Grabbable` on every copy): energy beam, see below. Look = `Resources/GrabBeam.mat` + `Resources/GrabBeam.shader` (`FriendSloppy/GrabBeam`).
 - `GrabHud.cs` (on the HUD canvas): charge bar + "Too heavy" text, polls `PlayerGrabber.Local`.
 
 ## Controls
@@ -35,11 +36,16 @@ Simulation per holder (n holders): spring `k = (mass/n) * spring`, damping again
 `IsTooHeavy` / `LiftCapacity` = `mass > holders * playerStrength * strengthMultiplier`, computed on every copy from the SyncList.
 
 ## Tunables (defaults)
-`Grabbable` (per prop): `canBeGrabbed` true, `maxGrabRange` 6 m, `maxHolders` 4, `holdDistanceOverride` 0, `playerStrength` 45 kg, `strengthMultiplier` 1, `spring` 80, `dampingRatio` 1, `maxAngularSpeed` 8, `angularDamping` 4, `breakDistance` 3.5 m, `breakGraceTime` 0.75 s, `throwMinSpeed` 3, `throwMaxSpeed` 16, `minThrowScale` 0.1, beam: `beamMaterial`, `beamWidth` 0.025, `beamOriginOffset` (0.25,-0.25,0.35), `beamSag` 0.06.
+`Grabbable` (per prop): `canBeGrabbed` true, `maxGrabRange` 6 m, `maxHolders` 4, `holdDistanceOverride` 0, `playerStrength` 45 kg, `strengthMultiplier` 1, `spring` 80, `dampingRatio` 1, `maxAngularSpeed` 8, `angularDamping` 4, `breakDistance` 3.5 m, `breakGraceTime` 0.75 s, `throwMinSpeed` 3, `throwMaxSpeed` 16, `minThrowScale` 0.1, `beam` (`GrabBeam.Style`): see Beam.
 `PlayerGrabber`: `grabRange` 4, `grabRadius` 0.25, `aimMask`, hold distance 1..3.5 m, `scrollStep` 0.35, `sendRate` 20 Hz, `chargeTime` 1.2 s, `regrabCooldown` 0.25, `requestTimeout` 2.
 
+## Beam (`GrabBeam`)
+Cubic Bezier hand -> anchor, 28 points, LineRenderer (Stretch uv). The two inner control points chase the straight line (1/3, 2/3) with `Vector3.SmoothDamp` (critically damped, frame-rate independent), pushed along the holder's view forward and sagged by load (`mass / LiftCapacity`), so turning the camera or a lagging prop bends the beam like a soft hose. Runs on every copy for every holder (staggered players included). Strain 0..1 (smoothed 0.2 s): 1 when `IsTooHeavy`, else grows when the anchor is pulled off the holder's aim ray (60%..100% of `breakDistance`; clients do not know the real target). Strain = noise jitter on the middle points, faster pulses, color toward `_WarnColor`.
+`GrabBeam.Style` (per prop, field `beam` on Grabbable): `width` 0.03, `endWidthScale` 0.55, `originOffset` (0.25,-0.25,0.35), `sag` 0.08, `pull` 0.12, `handLag` 0.07 s, `objectLag` 0.16 s, `strainJitter` 0.05 m, `strainPulseBoost` 3. Constants in the script: 28 segments, jitter frequency.
+Shader `FriendSloppy/GrabBeam` (URP unlit, additive, no ZWrite): `_Color`/`_WarnColor` (HDR), `_Intensity`, `_PulseSpeed` (base speed, read by the script), `_PulseCount`, `_PulseSharpness`, `_Strain` and `_Phase` (script-driven via MaterialPropertyBlock). Edit `Resources/GrabBeam.mat` to restyle every beam. The old `beamMaterial` field is gone (the test builder no longer makes `GrabBeam.mat`).
+
 ## Prefab setup
-Prop: `NetworkIdentity`, `Rigidbody` (set mass), colliders, `NetworkTransformUnreliable` (syncDirection ServerToClient), `Grabbable` (assign a beam material). Register scene/prefab as usual. Prop and level layers must be in `PlayerGrabber.aimMask`.
+Prop: `NetworkIdentity`, `Rigidbody` (set mass), colliders, `NetworkTransformUnreliable` (syncDirection ServerToClient), `Grabbable`. Register scene/prefab as usual. Prop and level layers must be in `PlayerGrabber.aimMask`.
 Player: `PlayerGrabber` on the player root or a child; needs `PlayerContext.ViewPoint` and the player `PlayerFeatureHost`. The Input action `Grab` must be wired to `PlayerInputReceiver.OnGrab` (the test builder wires every action automatically).
 HUD: put `GrabHud` on a screen canvas (builder: `BuildGrabHud`, bar + text under the crosshair).
 

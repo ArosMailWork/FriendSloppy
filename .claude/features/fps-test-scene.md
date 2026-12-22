@@ -41,7 +41,7 @@ Interact masks = everything except the Player layer and Ignore Raycast. Pivot of
 
 **Stagger dummies** (`StaggerDummies`, 2 red capsule NPCs with a nose cube, z = -9, x = -2 / 2): `StaggerDummy` (own asmdef `Runtime/Stagger/FriendSloppy.Samples.FPSTest.Stagger`, because a Mirror NetworkBehaviour makes the weaver process its assembly and it rejects `FPSTestPlayerBody` writing the `hasBody` SyncVar), `StaggerImpactDetector`, `Grabbable`, server-simulated like props. Throw the 5 kg box hard at one -> it tumbles, then stands up; a small ball does nothing; grab it with RMB only while it is down.
 
-Props use `NetworkTransformUnreliable` ServerToClient (the server simulates grabbed props); `Materials/GrabBeam.mat` (URP Unlit) is the beam material.
+Props use `NetworkTransformUnreliable` ServerToClient (the server simulates grabbed props); the grab beam uses `Features/Grab/Runtime/Resources/GrabBeam.mat` (see grab.md).
 Builder note: `SetMask` writes `m_Bits` with `uintValue` (intValue clamped the mask to 0, so the grab aim ray hit nothing).
 
 ## Known gaps

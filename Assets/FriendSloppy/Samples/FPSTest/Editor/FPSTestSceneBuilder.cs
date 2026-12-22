@@ -100,7 +100,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private static readonly List<string> Report = new List<string>();
         private static int _playerLayer;
         private static LayerMask _probeMask; // everything except the player's own layer and Ignore Raycast
-        private static Material _grabBeamMat;
         private static Material _floorMat, _wallMat, _doorMat, _buttonMat, _playerMat, _ballMat, _rampMat, _batMat;
 
         [MenuItem("Tools/FriendSloppy/Build FPS Test")]
@@ -176,7 +175,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             MakeMaterial("Dummy", new Color(0.9f, 0.35f, 0.3f));
             for (int i = 0; i < Crates.Length; i++) MakeMaterial("Crate" + i, Crates[i].color);
             for (int i = 0; i < CarryProps.Length; i++) MakeMaterial("Carry" + CarryProps[i].name.Replace(" ", ""), CarryProps[i].color);
-            _grabBeamMat = SaveMaterial(GeneratedDir + "/Materials/GrabBeam.mat", Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"), new Color(0.55f, 0.9f, 1f));
             Report.Add("Materials: floor, wall, door, button, player, ball, ramp, crates (Generated/Materials)");
         }
 
@@ -302,7 +300,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             root.AddComponent<PlayerStagger>();
             root.AddComponent<StaggerImpactDetector>();
             var playerGrab = root.AddComponent<Grabbable>();
-            SetObject(playerGrab, "beamMaterial", _grabBeamMat);
             SetProp(playerGrab, "manageBodyMode", p => p.boolValue = false); // PlayerStagger owns the body's authority
 
             // Features.
@@ -688,7 +685,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var nt = go.AddComponent<NetworkTransformUnreliable>(); // Grabbable flips its syncDirection at runtime
             nt.target = go.transform;
             nt.syncDirection = SyncDirection.ServerToClient; // the server simulates grabbed props
-            SetObject(go.AddComponent<Grabbable>(), "beamMaterial", _grabBeamMat);
             return go;
         }
 
@@ -721,7 +717,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 nt.syncDirection = SyncDirection.ServerToClient; // the server simulates the dummy
                 go.AddComponent<StaggerDummy>();
                 go.AddComponent<StaggerImpactDetector>();
-                SetObject(go.AddComponent<Grabbable>(), "beamMaterial", _grabBeamMat);
             }
             Report.Add("Stagger dummies: 2 capsule NPCs at z=-9 (stagger on heavy hits, grabbable only while down)");
         }
@@ -747,7 +742,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 var nt = go.AddComponent<NetworkTransformUnreliable>();
                 nt.target = go.transform;
                 nt.syncDirection = SyncDirection.ServerToClient;
-                SetObject(go.AddComponent<Grabbable>(), "beamMaterial", _grabBeamMat);
             }
             Report.Add("Props: " + CarryProps.Length + " co-op carry props (1/5/20/120 kg) at z=" + CarryPropsZ);
         }

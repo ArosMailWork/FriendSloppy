@@ -6,6 +6,7 @@
         "FriendSloppy.Input",
         "FriendSloppy.Lobby",
         "FriendSloppy.Interaction",
+        "FriendSloppy.PlayerFeatures",
         "Mirror",
         "Mirror.Components",
         "com.rlabrecque.steamworks.net",

@@ -2,6 +2,7 @@ using Mirror;
 using UnityEngine;
 using FriendSloppy.Core;
 using FriendSloppy.Interaction;
+using FriendSloppy.PlayerFeatures;
 using FriendSloppy.UI;
 
 namespace FriendSloppy.App
@@ -12,6 +13,7 @@ namespace FriendSloppy.App
     /// </summary>
     public sealed class LocalPlayerBinder
     {
+        private PlayerFeatureHost _host;
         private PlayerInteract _interact;
         private InteractionUIPanel _interactionPanel;
         private ItemPriceDisplayManager _priceDisplay;
@@ -34,6 +36,7 @@ namespace FriendSloppy.App
                 if (manager.heldItemActionPanel != null) manager.heldItemActionPanel.SetPlayerInventory(inventory);
             }
 
+            player.TryGetComponent(out _host);
             SetCamera(manager.mainCamera);
             SetCursor(CursorManager.CursorType.Default);
 
@@ -57,6 +60,7 @@ namespace FriendSloppy.App
             }
 
             _interact = null;
+            _host = null;
             _interactionPanel = null;
             _priceDisplay = null;
             _descriptionDisplay = null;
@@ -65,6 +69,7 @@ namespace FriendSloppy.App
         /// <summary>Gives the bound player and world-space UI the (new) main camera.</summary>
         public void SetCamera(Camera camera)
         {
+            if (_host != null) _host.SetViewCamera(camera);
             if (_interact != null) _interact.ViewCamera = camera;
             if (_descriptionDisplay != null) _descriptionDisplay.SetCamera(camera);
         }

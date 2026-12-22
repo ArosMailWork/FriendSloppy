@@ -6,6 +6,7 @@
         "FriendSloppy.Input",
         "FriendSloppy.Interaction",
         "FriendSloppy.Player",
+        "FriendSloppy.PlayerFeatures",
         "FriendSloppy.UI",
         "Mirror"
     ],

@@ -1,0 +1,16 @@
+{
+    "name": "FriendSloppy.PlayerFeatures",
+    "rootNamespace": "FriendSloppy.PlayerFeatures",
+    "references": [
+        "Mirror"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

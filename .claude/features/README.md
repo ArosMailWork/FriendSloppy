@@ -11,3 +11,4 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Game flow | [game-flow.md](game-flow.md) | Host/Join (KCP LAN or Steam lobby), `FriendSloppyNetworkManager`, server-driven player spawning, loading screen during Mirror scene change, `GameManager` state. |
 | Voice chat | [voice-chat.md](voice-chat.md) | UniVoice 4.12 (UniMic -> Opus -> Mirror) -> own FMOD `IAudioOutput` per peer (3D + DSP voice FX presets). |
 | Input | [input.md](input.md) | PlayerInput (Unity Events) -> PlayerInputReceiver -> `InputEvents` hub; InputReader = rebind/persistence; local-only activator; prefab wiring steps. |
+| Player features (glue) | [player-features.md](player-features.md) | `FriendSloppy.PlayerFeatures`: `IPlayerFeature` + `PlayerContext` (view point, camera, hands lock, action blockers) + `PlayerFeatureHost`; the FPS `PlayerController` knows nothing about features. |

@@ -25,7 +25,7 @@ namespace FriendSloppy.Player
             transform = netIdentity.transform;
             profile = netIdentity.GetComponent<PlayerProfile>();
             controller = netIdentity.GetComponent<PlayerController>();
-            headTransform = controller.head.transform;
+            headTransform = controller.ViewPoint;
             buff = netIdentity.GetComponent<PlayerBuff>();
             //organs = netIdentity.GetComponent<PlayerOrgans>();
             //mirrorIgnorance = netIdentity.GetComponent<MirrorIgnorancePlayer>();

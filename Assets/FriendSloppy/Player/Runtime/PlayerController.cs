@@ -7,9 +7,16 @@ using UnityEngine;
 using FriendSloppy.Core;
 using FriendSloppy.Input;
 using FriendSloppy.Interaction;
+using FriendSloppy.PlayerFeatures;
 
 namespace FriendSloppy.Player
 {
+    /// <summary>
+    /// First-person controller (rigidbody move, mouse look, sprint, jump, crouch, step climb). Knows nothing about features:
+    /// it only publishes the view point to <see cref="PlayerFeatureHost"/> and reports ragdoll/lock as an action blocker.
+    /// Ragdoll/roll states live here as well (State). Needs a PlayerFeatureHost on the same object (ViewPoint is set there).
+    /// </summary>
+    [RequireComponent(typeof(PlayerFeatureHost))]
     public class PlayerController : NetworkBehaviour, IInteractionBlocker
     {
         public enum PlayerState
@@ -19,7 +26,19 @@ namespace FriendSloppy.Player
             Locked
         }
 
-        public PlayerHead head;
+        [Header("Look")]
+        [Tooltip("Degrees of rotation per unit of mouse delta.")]
+        [SerializeField] private float lookSensitivity = 0.1f;
+        [Tooltip("Max look up/down angle in degrees.")]
+        [SerializeField] private float pitchLimit = 89f;
+        [Tooltip("How fast remote copies follow the synced pitch (higher = snappier).")]
+        [SerializeField] private float remotePitchLerp = 20f;
+        [Tooltip("Seconds between pitch reports to the server.")]
+        [SerializeField] private float pitchSendInterval = 0.1f;
+        [Tooltip("Lock and hide the OS cursor while the input layer is Default (menus unlock it).")]
+        [SerializeField] private bool lockCursorWhilePlaying = true;
+
+        [Header("Other")]
         [SerializeField] private Behaviour sfxPhysicsObject;
 
         // Replicated copies. Only the server writes SyncVars: the owner reports changes through commands.
@@ -27,11 +46,20 @@ namespace FriendSloppy.Player
         // Written by the server only (never by the owning client).
         [SyncVar] public bool hasBody;
         [SyncVar] public Vector3 serverVelocity;
+        // Look pitch of the owner (degrees), written by the server so remote copies see where the player looks.
+        [SyncVar] private float _syncedPitch;
 
         // Owner-only data (never read by other machines).
         private PlayerState _localState;
         private bool isGrounded;
         private Vector3 _lastSentVelocity;
+
+        private PlayerFeatureHost _host;
+        private float _yaw, _pitch;
+        private bool _lookLocked;
+        private float _lastPitchSendTime;
+        private float _lastSentPitch;
+        private int _cursorLockApplied = -1;
 
         private PlayerSettings _ps;
         private Rigidbody _rb;
@@ -116,57 +144,158 @@ namespace FriendSloppy.Player
         public event Action<float> OnClientLanded;
         public event Action<bool> OnClientCrouched;
 
+        /// <summary>Eye/camera pivot (set on the PlayerFeatureHost). Pitch lives on it; yaw lives on the body.</summary>
+        public Transform ViewPoint => _host.Context.ViewPoint;
+
+        private Quaternion LookRotation => Quaternion.Euler(_pitch, _yaw, 0f);
+
         private void Awake()
         {
             _ps = Resources.Load<PlayerSettings>("PlayerSettings");
             _rb = GetComponent<Rigidbody>();
             _pc = GetComponent<PlayerCarry>();
             _pi = GetComponent<PlayerInventory>();
-
-            if (!head)
-            {
-                head = GetComponentInChildren<PlayerHead>();
-            }
+            _host = GetComponent<PlayerFeatureHost>();
 
             _rb.freezeRotation = true;
         }
 
         private void OnEnable()
         {
+            if (isLocalPlayer) SubscribeInput();
+        }
+
+        private void OnDisable() => UnsubscribeInput();
+
+        private void SubscribeInput()
+        {
+            UnsubscribeInput();
             InputEvents.OnMoveEvent += OnMove;
+            InputEvents.OnAimEvent += OnAim;
             InputEvents.OnJumpEvent += OnJump;
             InputEvents.OnCrouchEvent += OnCrouch;
         }
 
-        private void OnDisable()
+        private void UnsubscribeInput()
         {
             InputEvents.OnMoveEvent -= OnMove;
+            InputEvents.OnAimEvent -= OnAim;
             InputEvents.OnJumpEvent -= OnJump;
             InputEvents.OnCrouchEvent -= OnCrouch;
         }
 
         private void FixedUpdate()
         {
+            if (!isLocalPlayer) return;
+
             CheckGround();
             MovePlayer();
+            ApplyYaw();
             StepClimb();
             ApplyGravity();
             HandleVelocityChange();
             SendVelocity();
         }
 
-        public override void OnStartClient()
+        private void Update()
         {
-            base.OnStartClient();
-            head.transform.DOLocalMoveY(_ps.headHeight, _ps.headMoveDuration, false).SetEase(Ease.InOutSine);
-
             if (!isLocalPlayer)
             {
-                enabled = false;
+                // Remote copies and the server copy: yaw comes with the body, pitch from the SyncVar.
+                float t = 1f - Mathf.Exp(-remotePitchLerp * Time.deltaTime);
+                ViewPoint.localRotation = Quaternion.Slerp(ViewPoint.localRotation, Quaternion.Euler(_syncedPitch, 0f, 0f), t);
                 return;
             }
 
+            UpdateCursorLock();
+            SendPitch();
+        }
+
+        private void LateUpdate()
+        {
+            if (!isLocalPlayer) return;
+
+            // Free: look exactly where the input says (no physics lag). Ragdoll/locked: the view rides with the body.
+            if (State == PlayerState.Free) ViewPoint.rotation = LookRotation;
+            else ViewPoint.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+
+            Camera cam = _host.Context.ViewCamera;
+            if (cam) cam.transform.SetPositionAndRotation(ViewPoint.position, ViewPoint.rotation);
+        }
+
+        public override void OnStartClient()
+        {
+            base.OnStartClient();
+            ViewPoint.DOLocalMoveY(_ps.headHeight, _ps.headMoveDuration, false).SetEase(Ease.InOutSine);
+        }
+
+        public override void OnStartLocalPlayer()
+        {
+            base.OnStartLocalPlayer();
             _rb.interpolation = RigidbodyInterpolation.Interpolate;
+            _yaw = transform.eulerAngles.y;
+            SubscribeInput();
+        }
+
+        public override void OnStopClient()
+        {
+            base.OnStopClient();
+            if (!isLocalPlayer) return;
+
+            UnsubscribeInput();
+            if (lockCursorWhilePlaying) ApplyCursorLock(false);
+        }
+
+        private void OnAim(Vector2 delta)
+        {
+            if (IsLocked || _lookLocked) return;
+
+            _yaw = Mathf.Repeat(_yaw + delta.x * lookSensitivity, 360f);
+            _pitch = Mathf.Clamp(_pitch - delta.y * lookSensitivity, -pitchLimit, pitchLimit);
+        }
+
+        /// <summary>Turns the body to the look yaw (not while ragdoll/locked or while the wake-up tween is uprighting it).</summary>
+        private void ApplyYaw()
+        {
+            if (State != PlayerState.Free || DOTween.IsTweening(_rb)) return;
+
+            _rb.MoveRotation(Quaternion.Euler(0f, _yaw, 0f));
+        }
+
+        private void SendPitch()
+        {
+            if (Time.time - _lastPitchSendTime < pitchSendInterval) return;
+            if (Mathf.Abs(_pitch - _lastSentPitch) < 0.25f) return;
+
+            _lastPitchSendTime = Time.time;
+            _lastSentPitch = _pitch;
+            if (isServer) _syncedPitch = _pitch;
+            else CmdSendPitch(_pitch);
+        }
+
+        [Command]
+        private void CmdSendPitch(float pitch)
+        {
+            if (float.IsNaN(pitch) || float.IsInfinity(pitch)) return;
+
+            _syncedPitch = Mathf.Clamp(pitch, -pitchLimit, pitchLimit);
+        }
+
+        private void UpdateCursorLock()
+        {
+            if (!lockCursorWhilePlaying) return;
+
+            bool wantLocked = InputEvents.ActiveLayer == InputLayer.Default || InputEvents.ActiveLayer == InputLayer.SpawnBox;
+            if (_cursorLockApplied == (wantLocked ? 1 : 0)) return;
+
+            ApplyCursorLock(wantLocked);
+        }
+
+        private void ApplyCursorLock(bool locked)
+        {
+            _cursorLockApplied = locked ? 1 : 0;
+            Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !locked;
         }
 
         private void OnMove(Vector2 input)
@@ -254,8 +383,8 @@ namespace FriendSloppy.Player
 
         private void CheckJump()
         {
-            Vector3 origin = head.transform.position + Vector3.up * 0.04f;
-            float maxDistance = head.transform.localPosition.y + _ps.groundCheckDistance + 0.05f;
+            Vector3 origin = ViewPoint.position + Vector3.up * 0.04f;
+            float maxDistance = ViewPoint.localPosition.y + _ps.groundCheckDistance + 0.05f;
             float radius = _ps.playerHeadRadius - 0.01f;
 
             if (hasBody && State == PlayerState.Ragdoll)
@@ -309,8 +438,9 @@ namespace FriendSloppy.Player
 
         private void MoveFree()
         {
-            Vector3 forwardFlat = Vector3.ProjectOnPlane(head.transform.forward, Vector3.up);
-            Vector3 rightFlat = Vector3.ProjectOnPlane(head.transform.right, Vector3.up);
+            Quaternion yawRotation = Quaternion.Euler(0f, _yaw, 0f);
+            Vector3 forwardFlat = yawRotation * Vector3.forward;
+            Vector3 rightFlat = yawRotation * Vector3.right;
             _horizontalMoveDirection = (forwardFlat * _moveInput.y + rightFlat * _moveInput.x).normalized;
 
             Vector3 slopeDir = Vector3.ProjectOnPlane(_horizontalMoveDirection, _groundVector).normalized;
@@ -325,7 +455,7 @@ namespace FriendSloppy.Player
                 targetSpeed = _ps.sprintMaxSpeed;
             }
 
-            if (_pi.holdingItem)
+            if (_pi && _pi.holdingItem)
             {
                 targetSpeed *= 1f - _pi.holdingItem.slowPercent;
             }
@@ -338,8 +468,8 @@ namespace FriendSloppy.Player
 
         private void MoveRoll()
         {
-            Vector3 forward = head.transform.forward;
-            Vector3 right = head.transform.right;
+            Vector3 forward = LookRotation * Vector3.forward;
+            Vector3 right = LookRotation * Vector3.right;
             Vector3 moveDir = (forward * _moveInput.y + right * _moveInput.x).normalized;
 
             if (moveDir.sqrMagnitude < 0.01f)
@@ -348,7 +478,7 @@ namespace FriendSloppy.Player
             }
 
             float rollMaxSpeed = _ps.rollMaxSpeed;
-            Vector3 torqueAxis = -Vector3.Cross(moveDir, head.transform.up).normalized;
+            Vector3 torqueAxis = -Vector3.Cross(moveDir, LookRotation * Vector3.up).normalized;
             float currentAngularSpeed = Vector3.Dot(_rb.angularVelocity, torqueAxis);
             float speedDelta = rollMaxSpeed - currentAngularSpeed;
             Vector3 torque = torqueAxis * (speedDelta * _ps.rollAcceleration);
@@ -379,7 +509,7 @@ namespace FriendSloppy.Player
             }
             else
             {
-                Vector3 forward = head.transform.forward;
+                Vector3 forward = LookRotation * Vector3.forward;
                 Vector3 flatForward = Vector3.ProjectOnPlane(forward, Vector3.up);
                 float upFactor = Mathf.Clamp01(Vector3.Dot(forward, Vector3.up));
                 Vector3 targetDir = (flatForward + Vector3.up * upFactor).normalized;
@@ -410,7 +540,7 @@ namespace FriendSloppy.Player
                 return;
             }
 
-            head.transform.DOLocalMoveY(isPressed ? _ps.headHeightCrouch : _ps.headHeight, _ps.headMoveDuration, false)
+            ViewPoint.DOLocalMoveY(isPressed ? _ps.headHeightCrouch : _ps.headHeight, _ps.headMoveDuration, false)
                 .SetEase(Ease.InOutSine);
 
             OnClientCrouched?.Invoke(isPressed);
@@ -509,12 +639,13 @@ namespace FriendSloppy.Player
             if (newState == PlayerState.Free)
             {
                 // Same as Rigidbody.DORotate (DOTween physics module lives in Assembly-CSharp, so it is not used here).
-                DOTween.To(() => _rb.rotation.eulerAngles, euler => _rb.MoveRotation(Quaternion.Euler(euler)), Vector3.zero, 0.5f)
+                DOTween.To(() => _rb.rotation.eulerAngles, euler => _rb.MoveRotation(Quaternion.Euler(euler)), new Vector3(0f, _yaw, 0f), 0.5f)
                     .SetTarget(_rb)
                     .SetEase(Ease.OutCubic);
             }
 
-            _pc.LocalSetInteractable(newState == PlayerState.Ragdoll);
+            if (_pc) _pc.LocalSetInteractable(newState == PlayerState.Ragdoll);
+            if (_host) _host.Context.SetBlocked(this, newState != PlayerState.Free);
 
             if (sfxPhysicsObject)
             {
@@ -582,10 +713,12 @@ namespace FriendSloppy.Player
             LocalRotate(rotation);
         }
 
+        /// <summary>x = yaw, y = pitch (degrees).</summary>
         public void LocalRotate(Vector2 rotation)
         {
             transform.SetParent(null);
-            head.SetRotation(rotation.x, rotation.y);
+            _yaw = Mathf.Repeat(rotation.x, 360f);
+            _pitch = Mathf.Clamp(rotation.y, -pitchLimit, pitchLimit);
         }
 
         [Server]
@@ -597,7 +730,7 @@ namespace FriendSloppy.Player
                 return;
             }
 
-            _pi.ServerThrowItemRandomly(serverVelocity);
+            if (_pi) _pi.ServerThrowItemRandomly(serverVelocity);
             TargetKnockback(netIdentity.connectionToClient, force, torque);
         }
 
@@ -675,7 +808,7 @@ namespace FriendSloppy.Player
 
         public void LocalLockHead(bool isLocked)
         {
-            head.isLocked = isLocked;
+            _lookLocked = isLocked;
         }
 
         [Server]
@@ -755,7 +888,7 @@ namespace FriendSloppy.Player
                 ),
                 ForceMode.VelocityChange
             );
-            _rb.AddForce(Vector3.up * 10f + head.transform.forward * 10f, ForceMode.VelocityChange);
+            _rb.AddForce(Vector3.up * 10f + LookRotation * Vector3.forward * 10f, ForceMode.VelocityChange);
         }
 
         private void OnLandFeedback(float fallImpact)

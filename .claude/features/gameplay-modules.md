@@ -23,9 +23,9 @@ graph LR
 | asmdef | References |
 |---|---|
 | `FriendSloppy.Interaction` | Core, Input, Networking, Audio, VFX, Mirror, Mirror.Components, Unity.Localization, Unity.ResourceManagement |
-| `FriendSloppy.Player` | Core, Input, Lobby, Interaction, Mirror, Mirror.Components, com.rlabrecque.steamworks.net, Unity.TextMeshPro |
+| `FriendSloppy.Player` | Core, Input, Lobby, Interaction, PlayerFeatures, Mirror, Mirror.Components, com.rlabrecque.steamworks.net, Unity.TextMeshPro |
 | `FriendSloppy.UI` | Core, Input, Lobby, Interaction, Mirror, com.rlabrecque.steamworks.net, Unity.TextMeshPro, UnityEngine.UI, Unity.Localization, Unity.ResourceManagement |
-| `FriendSloppy.App` | Core, Input, Interaction, Player, UI, Mirror |
+| `FriendSloppy.App` | Core, Input, Interaction, Player, PlayerFeatures, UI, Mirror |
 
 Interaction never references Player/UI/App; Player never references UI/App; nothing references App.
 DOTween is a precompiled dll (auto-referenced). Smooth Sync has no asmdef, so `Item` finds the `SmoothSyncMirror`
@@ -71,9 +71,11 @@ Server rules:
 
 ## Player (`FriendSloppy.Player`)
 
-Files: `PlayerController`, `PlayerHead`, `PlayerCarry`, `PlayerProfile`, `PlayerReferences`, `PlayerBuff`,
+Files: `PlayerController`, `PlayerCarry`, `PlayerProfile`, `PlayerReferences`, `PlayerBuff`,
 `PlayerHandButtonAnimation`, `PlayerSettings`.
 
+- `PlayerController` is now a plain first-person controller (look, move, sprint, jump, crouch, step climb) that publishes `ViewPoint` and
+  action blocking through `FriendSloppy.PlayerFeatures`; `PlayerHead` was removed. See [player-features.md](player-features.md).
 - `PlayerProfile.ClientStarted` / `ClientStopped` (static `Action<NetworkIdentity>`): replace the old `LocalManager.RegisterPlayer` call. App listens.
 - `PlayerHandButtonAnimation` subscribes itself to the local `PlayerInteract.OnWorldObjectInteracted`.
 - `PlayerSettings` implements `IItemThrowSettings`; new field `maxThrowInheritedVelocity` (default 50).
@@ -100,7 +102,7 @@ On `PlayerProfile.ClientStarted` it registers the player; if it is the local pla
 - `PlayerInventory` -> `InteractionUIPanel` / `HeldItemActionPanel` (`SetPlayerInventory`)
 - `PlayerInteract.OnTargetInteractableChanged` -> prompt name, tooltip, `CursorManager` (via `InteractionCursorType` mapping)
 - `OnHoldProgressChanged` -> hold bar; `OnItemHoverStarted/Ended` -> `ItemPriceDisplayManager` / `ItemDescriptionDisplayManager`
-- `PlayerInteract.ViewCamera` and the description camera = `LocalManager.mainCamera` (refreshed when the camera is replaced)
+- `PlayerFeatureHost.SetViewCamera` (the controller makes the camera follow `ViewPoint`), `PlayerInteract.ViewCamera` and the description camera = `LocalManager.mainCamera` (refreshed when the camera is replaced)
 
 Scene-name rules are serialized on `LocalManager`: `destroyOnScenes` (default `NetworkSetupScene`, `MainMenuScene`) and
 `hideCursorOnScenes` (default `HomeScene`). Nothing in Interaction/Player/UI uses `MonoSingleton<LocalManager>` any more.

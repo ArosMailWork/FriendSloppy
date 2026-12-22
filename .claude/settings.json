@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git merge:*)",
+      "Bash(git merge-file:*)",
+      "Bash(git commit:*)",
+      "Bash(git add:*)",
+      "Bash(git checkout:*)",
+      "Bash(git show:*)",
+      "Bash(git branch -d:*)",
+      "Bash(git branch -D:*)"
+    ],
+    "deny": [
+      "Bash(git push:*)"
+    ]
+  }
+}

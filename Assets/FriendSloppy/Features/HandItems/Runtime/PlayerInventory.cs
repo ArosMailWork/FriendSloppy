@@ -137,6 +137,12 @@ namespace FriendSloppy.Features.HandItems
         {
             base.OnStartClient();
             Pockets.Callback += OnPocketsChanged;
+            if (isServer) return;
+
+            // Late join: items already held or pocketed (all spawned objects exist by the time OnStartClient runs).
+            if (holdingItem) holdingItem.ClientRestoreHeld(this, false);
+            foreach (Item item in Pockets)
+                if (item) item.ClientRestoreHeld(this, true);
         }
 
         public override void OnStopClient()

@@ -326,6 +326,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var handsPrefab = HandsAssetBuilder.Build();
             var hands = (GameObject)PrefabUtility.InstantiatePrefab(handsPrefab, viewPoint);
             hands.transform.localPosition = Vector3.zero;
+            // The grip socket (inventory.handTransform) follows the visible right hand; without Hands it stays a plain transform.
+            hand.gameObject.AddComponent<PoseFollower>().target = hands.GetComponent<FriendSloppy.Features.Hands.PlayerHands>().RightHand;
 
             // Emotes (wheel + networked gestures on the hands); the library asset is built/updated by EmotesAssetBuilder, idempotent.
             var emoteLibrary = EmotesAssetBuilder.Build();
@@ -832,6 +834,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             // AddComponent defaults a NetworkTransform to ClientToServer: the host is then not the owner and Mirror forces the Rigidbody kinematic every FixedUpdate (thrown ball froze mid-air). The server simulates items.
             nrb.syncDirection = SyncDirection.ServerToClient;
             var item = go.AddComponent<Item>();
+            item.gripPoint = new Vector3(-0.07f, -0.13f, -0.2f); // just outside the ball: it rests up and in front of the hand
             SetString(item, "interactableName", "Ball");
             SetString(item, "tooltipMessage", "[E] Pick Up");
             // Item sounds: all slots left empty (silent) because the project has no FMOD events / SoundLibrary yet.
@@ -840,7 +843,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         }
 
         /// <summary>
-        /// Pick-up bat (MeleeWeapon): root = grip point, Model child (scale 1: the base Item tweens it to 1) holds a handle + head along +Y.
+        /// Pick-up bat (MeleeWeapon): root = knob end (held at gripPoint), Model child (scale 1: the base Item tweens it to 1) holds a handle + head along +Y.
         /// Lies on the floor near the spawn. LMB swings it; numbers are the MeleeWeapon defaults.
         /// </summary>
         private static void BuildBat()
@@ -864,6 +867,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             nrb.target = go.transform;
             nrb.syncDirection = SyncDirection.ServerToClient; // see HandBall: the server simulates items
             var bat = go.AddComponent<MeleeWeapon>();
+            bat.gripPoint = new Vector3(0f, 0.15f, 0f); // on the handle, 15 cm above the knob
+            bat.gripEuler = new Vector3(35f, 0f, 5f);   // head tipped forward and slightly inward
             SetString(bat, "interactableName", "Bat");
             SetString(bat, "tooltipMessage", "[E] Pick Up");
             go.AddComponent<FriendSloppy.Features.ItemSounds.ItemSounds>(); // silent until a SoundLibrary exists (usePress = swing whoosh)

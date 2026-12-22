@@ -1,6 +1,6 @@
 // Weapons feature: MeleeWeapon = a hand Item (HandItems) swung with left mouse (a bat, club, frying pan...). The server checks the hit,
 // staggers IStaggerable targets (players) and knocks loose rigidbodies away. Add a weapon = a new item prefab with this component + other numbers.
-// Hand pose and swing arc are data (hold*/swing* fields), animated on the Model child; nothing here animates scale.
+// The pose in the hand is Item.gripPoint/gripEuler; the swing arc (swing* fields) is animated on the Model child; nothing here animates scale.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -39,15 +39,11 @@ namespace FriendSloppy.Features.Weapons
         [Tooltip("Impulse (N*s, ForceMode.Impulse: heavy props move less) applied to a loose rigidbody.")]
         public float propImpulse = 12f;
 
-        [Header("Visual (local pose of the Model child while held)")]
-        [Tooltip("Model position in the hand.")]
-        public Vector3 holdPosition = new Vector3(0f, -0.1f, 0f);
-        [Tooltip("Model rotation in the hand (euler). The model's +Y axis should run along the weapon, grip at its origin.")]
-        public Vector3 holdEuler = new Vector3(25f, 0f, 15f);
-        [Tooltip("Extra rotation (euler) at the swing curve value 1.")]
+        [Header("Swing visual (around the grip point; the model's +Y axis should run along the weapon)")]
+        [Tooltip("Extra rotation (euler, hand space) at the swing curve value 1.")]
         public Vector3 swingEuler = new Vector3(100f, 0f, 35f);
-        [Tooltip("Extra position at the swing curve value 1.")]
-        public Vector3 swingOffset = new Vector3(0f, 0f, 0.15f);
+        [Tooltip("Extra position (hand space, m) at the swing curve value 1. Keep it small or the weapon leaves the hand.")]
+        public Vector3 swingOffset = new Vector3(0f, 0f, 0.05f);
         [Tooltip("0..1 over swingTime: how far the swing offset/rotation is applied (negative = wind-up).")]
         public AnimationCurve swingCurve = new AnimationCurve(
             new Keyframe(0f, 0f), new Keyframe(0.25f, -0.2f), new Keyframe(0.6f, 1f), new Keyframe(1f, 0f));
@@ -89,7 +85,7 @@ namespace FriendSloppy.Features.Weapons
             _swinging = true;
         }
 
-        // Pose of the Model child while the item is in the hand: base pose + swing arc. Item resets it to identity on every hand enter.
+        // Swing arc of the Model child while the item is in the hand, pivoting on the grip point. At rest the Model stays at identity.
         private void LateUpdate()
         {
             if (!modelTransform || !Holder || isInPocket) return;
@@ -102,7 +98,11 @@ namespace FriendSloppy.Features.Weapons
                 else c = swingCurve.Evaluate(t);
             }
 
-            modelTransform.SetLocalPositionAndRotation(holdPosition + swingOffset * c, Quaternion.Euler(swingEuler * c) * Quaternion.Euler(holdEuler));
+            // The item root already carries the grip rotation: express the hand-space swing in the root's space.
+            Quaternion grip = Quaternion.Euler(gripEuler);
+            Quaternion toRoot = Quaternion.Inverse(grip);
+            Quaternion swing = toRoot * Quaternion.Euler(swingEuler * c) * grip;
+            modelTransform.SetLocalPositionAndRotation(gripPoint - swing * gripPoint + toRoot * (swingOffset * c), swing);
         }
 
         [Command(requiresAuthority = false)]

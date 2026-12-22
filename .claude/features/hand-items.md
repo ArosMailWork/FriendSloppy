@@ -32,11 +32,17 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 ## Settings
 `PlayerInventory.throwSettings` (an `ItemThrowSettings` asset) -> else `Resources/ItemThrowSettings` -> else built-in defaults + a warning. Defaults are guesses: copy the old numbers from the `PlayerSettings` asset (its "Item Settings" fields are kept as legacy data, no longer read).
 
+## Where a held item sits
+- `PlayerInventory.handTransform` is the grip socket: any plain transform with unit scale. In the FPS test it is `ViewPoint/Hand` with `PoseFollower` (`PlayerFeatures`) copying the pose of `Hand_R` (see [hands.md](hands.md)); without Hands it just stays where placed. HandItems does not know either module.
+- `Item.gripPoint` (Vector3, item root local units, default 0) is the point of the item that lands on the socket; `Item.gripEuler` (default 0, was `MeleeWeapon.holdEuler`) is the item's rotation in the hand. `SetHandEnter` sets the root pose to `rotation = gripEuler`, `position = -(rotation * scaled gripPoint)`; the `Model` child stays at identity. Values are read on every hand enter (re-equip to see an inspector change).
+- FPS test values: HandBall `gripPoint (-0.07,-0.13,-0.2)` (ball rests up/in front of the hand); Bat `gripPoint (0,0.15,0)`, `gripEuler (35,0,5)`.
+
 ## Network flow
 ```
 E on item -> Item.OnInteract (needs inventory.CanPickUp) -> CmdOnInteract -> Item.ServerOnInteract -> ServerPickup
    Holder SyncVar, inventory.ServerAddItem (holdingItem SyncVar) -> RpcPickup (parent to hand, kinematic, colliders off)
    client hook OnHoldingItemChanged -> TryClaimHands + speed multiplier + HUD events
+late join (client OnStartClient of PlayerInventory) -> Item.ClientRestoreHeld for the held and pocketed items (Rpcs are not replayed)
 1/2/3 or scroll -> CmdSelectSlot(slot) -> server swaps hand/pocket, ServerHandEnter/Exit
 left mouse -> Item.TryUseItem -> OnUseItem locally + CmdUseItem -> RpcUseItem (other clients)
 Throw release -> CmdThrowItem(vel, dir, force, torque) -> clamps -> Item.ServerThrow ; CmdOnItemThrown -> RpcOnItemThrown (SFX)
@@ -66,4 +72,4 @@ Delete `Features/HandItems/` (and `Features/CarryPlayer/`, which depends on it),
 - `Item.onThrowVfx` is optional (HandBall in FPSTest has none): `RpcOnThrow` returns early without it. An exception inside any `[ClientRpc]` makes Mirror disconnect that client (the host's own connection too), so Rpc bodies must never touch optional references unguarded.
 - If the server gives an item while another feature owns the hands the claim fails silently (the item is in hand, the lock is not ours).
 - `Item.OnEnable` tweens `modelTransform` scale from 0 to the Model's AUTHORED scale (captured in `OnAwake` as `_modelScale`; it used to tween to `Vector3.one`). Confirmed in Play: that made HandBall's 0.4 sphere a 1 m ball that filled the view (looked 'invisible/blocking'); now it is 0.4 and sits at the lower right of the view. `ShowModelOnPickUp => false` still disables the tween (`MeleeWeapon`).
-- Held visibility: the Model is hidden locally on E (`OnLocalPickUp`) and shown again by `SetHandEnter` (Rpc). The held item sits at `handTransform` (ViewPoint + (0.3,-0.25,0.5)), under the ViewPoint so the camera binder keeps it visible. HandBall's 'invisible' look was the oversized scale above (fixed, checked in Play). The Bat re-poses its Model every LateUpdate while held (`MeleeWeapon`).
+- Held visibility: the Model is hidden locally on E (`OnLocalPickUp`) and shown again by `SetHandEnter` (Rpc). The held item sits under `handTransform`, which is under the ViewPoint so the camera binder keeps it visible. HandBall's 'invisible' look was the oversized scale above (fixed, checked in Play). The Bat animates its Model every LateUpdate while held (`MeleeWeapon` swing). Grip poses and the hand following are not yet checked in Play.

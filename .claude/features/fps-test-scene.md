@@ -25,7 +25,7 @@ All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)
 NetworkIdentity, Rigidbody (interpolate, freeze X/Z rotation, gravity off: the controller has its own), CapsuleCollider (zero friction),
 `NetworkRigidbodyUnreliable` (ClientToServer: the owner simulates, copies without authority become kinematic), `PlayerFeatureHost`
-(ViewPoint child, Body), `PlayerController`, `FPSTestPlayerBody`, `PlayerInteract`, `PlayerGrabber`, `PlayerInventory` (3 slots, Hand/Pocket/ThrowPoint children),
+(ViewPoint child, Body), `PlayerController`, `FPSTestPlayerBody`, `PlayerInteract`, `PlayerGrabber`, `PlayerInventory` (3 slots, Hand/Pocket/ThrowPoint children; `Hand` = grip socket following `Hand_R` via `PoseFollower`, see [hand-items.md](hand-items.md)),
 `PlayerInputReceiver` + `PlayerInput` (FriendSloppyInput, map Player, Invoke Unity Events, disabled) + `LocalPlayerInputActivator`
 `PlayerEmotes` on the root (library from `EmotesAssetBuilder.Build()`, hold G for the wheel), `Hands` prefab (round hands, built by `HandsAssetBuilder.Build()` on every build, instance under ViewPoint; see [hands.md](hands.md); the camera binder keeps renderers under ViewPoint visible), with every action event of the map wired to `PlayerInputReceiver.OnXxx` (see [input.md](input.md)), capsule `BodyVisual`.
 `PlayerStagger` + `StaggerImpactDetector` + a `Grabbable` (grabbable only while staggered, see [stagger.md](stagger.md)) are on the root; the `PlayerGrabber.aimMask` includes the Player layer so staggered players can be aimed at.
@@ -47,6 +47,6 @@ Builder note: `SetMask` writes `m_Bits` with `uintValue` (intValue clamped the m
 
 ## Known gaps
 - Steam/`PlayerProfile`/`SteamIdComponent`, HUD (`LocalManager`; the interaction label is a sample canvas), audio (FMOD) are not part of the test (voice chat is, see above).
-- `HandBall`: no `SpawnableSO`, no hand rig (held item is invisible in hand), localisation falls back to the typed name. Untested at runtime.
+- `HandBall`: no `SpawnableSO`, no hand rig (the round hand holds it), localisation falls back to the typed name. Untested at runtime.
 - Cross-assembly write of the `hasBody` SyncVar field is a plain field write (not synced); each copy sets it itself.
 - Unity was not run when this was written: report anything odd from the first Play to the next session.

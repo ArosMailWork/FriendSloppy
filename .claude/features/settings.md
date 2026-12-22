@@ -1,12 +1,12 @@
-# Settings (no UI yet)
+# Settings
 
-Code: `Assets/FriendSloppy/Settings/Runtime/` (asmdef `FriendSloppy.Settings`, namespace `FriendSloppy.Settings`), tests `Settings/Tests/Editor`. Plan: `docs/plans/2026-12-22-settings-ui-plan.md` (waves 1+2 done; the menu UI is a later task and builds itself from the registry).
+Code: `Assets/FriendSloppy/Settings/Runtime/` (asmdef `FriendSloppy.Settings`, namespace `FriendSloppy.Settings`), tests `Settings/Tests/Editor`. Plan: `docs/plans/2026-12-22-settings-ui-plan.md` (waves 1-4 done). The menu UI is documented in [settings-ui.md](settings-ui.md) and builds itself from the registry.
 
 ## API
 - `SettingDef` (`Id, Category, Label, Tooltip, Type, Order, Default/Min/Max/Step, Options | OptionsProvider, Format, Apply, NeedsConfirm, ActionName/BindingIndex`), `SettingType {Slider, Toggle, Choice, KeyBind}`, `SettingCategories` (+ `Order` = tab order).
 - `SettingsService` (static): `All`, `InCategory(cat)`, `Register(def)` (loads saved value or Default, clamps, calls `Apply`, raises `Registered`), `Unregister(id)`, `Get(id)`, `Set(id, value, save=true)` (clamp, Apply, `Changed`), `Reset(id)`, `ResetCategory(cat)` (Controls also calls `InputReader.ResetAllBindingOverrides()`), `ResetAll()`, `Save()`, events `Changed(def)`, `Registered`.
 - Toggle = 0/1, Choice = option index (float), Slider honours `Step` (0 = continuous). KeyBind defs store nothing here (InputReader owns bindings); `Reset(id)` resets that binding.
-- `HudSettings.ShowCrosshair` + `ShowCrosshairChanged` (for the future crosshair HUD). `PlayerFeatures.LookSettings` (Sensitivity multiplier, InvertY, Fov, `Changed`) read by `PlayerController`.
+- `HudSettings.ShowCrosshair` + `ShowCrosshairChanged` (read by `CrosshairBinding` in the UI module). `PlayerFeatures.LookSettings` (Sensitivity multiplier, InvertY, Fov, `Changed`) read by `PlayerController`.
 
 ## Groups (`Settings/Runtime/Groups/`, one file each, self-install with `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`)
 | File | Settings (id) |
@@ -42,4 +42,5 @@ PlayerPrefs: `settings.<id>` (float), `settings.version` = 1 (bump + migrate in 
 - URP property setters (`renderScale`, `msaaSampleCount`, `shadowDistance`) on the runtime copy; AA changes apply to cameras existing at the time (a camera spawned later gets it on next scene load / next change).
 - Resolution/fullscreen: untested in builds; the Editor ignores them.
 - Brightness 0 = "no override" (scene exposure kept).
+- Audio: `DynamicAudioManager` now creates itself (it was in no scene, so no bus slider ever appeared) and its discovery touches `RuntimeManager.CoreSystem` (IsInitialized stays false until something does). The FMOD project has NO banks yet (`FMODStudioSettings.Banks` empty), so there are no buses: `Master` falls back to the FMOD core master channel group; real buses (Music/SFX/...) show up once banks are loaded.
 - FOV default 70 replaces the camera's own FOV at startup.

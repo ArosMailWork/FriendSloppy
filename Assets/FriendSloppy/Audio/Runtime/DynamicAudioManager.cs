@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using FMOD.Studio;
 using UnityEngine;
 
@@ -16,6 +17,13 @@ namespace FriendSloppy.Audio
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() => Instance = null;
+
+        // Nobody places this in a scene, so create it once the first scene is loaded.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void EnsureExists()
+        {
+            if (Instance == null) new GameObject("DynamicAudioManager").AddComponent<DynamicAudioManager>();
+        }
 
         private readonly Dictionary<string, Bus> _buses = new Dictionary<string, Bus>();
 
@@ -39,7 +47,10 @@ namespace FriendSloppy.Audio
         public event Action BusesDiscovered;
 
         /// <summary>Friendly names of all discovered buses ("Master" = root).</summary>
-        public IEnumerable<string> BusNames => _buses.Keys;
+        public IEnumerable<string> BusNames => _useCoreMaster ? _buses.Keys.Append("Master") : _buses.Keys;
+
+        private FMOD.ChannelGroup _coreMaster;
+        private bool _useCoreMaster;
 
         private void Awake()
         {
@@ -61,6 +72,8 @@ namespace FriendSloppy.Audio
 
         private IEnumerator DiscoverBuses()
         {
+            // Touching CoreSystem creates + initialises the FMOD RuntimeManager; IsInitialized alone stays false until something does.
+            FMOD.System core = FMODUnity.RuntimeManager.CoreSystem;
             while (!FMODUnity.RuntimeManager.IsInitialized) yield return null;
 
             _buses.Clear();
@@ -85,12 +98,26 @@ namespace FriendSloppy.Audio
                 }
             }
 
+            // No banks loaded (no FMOD project yet): Master falls back to the core master channel group so volume still works.
+            if (!_buses.ContainsKey("Master") && core.getMasterChannelGroup(out _coreMaster) == FMOD.RESULT.OK)
+            {
+                _useCoreMaster = true;
+                busConfigurations.Add(new BusConfig { FriendlyName = "Master", FMODPath = "core:/master" });
+            }
+
             BusesReady = true;
             BusesDiscovered?.Invoke();
         }
 
         public bool SetBusVolume(string busName, float volume)
         {
+            if (_useCoreMaster && busName == "Master")
+            {
+                _coreMaster.setVolume(volume);
+                SetConfig(busName, volume, null);
+                return true;
+            }
+
             if (!TryGetBus(busName, out Bus bus)) return false;
 
             bus.setVolume(volume);
@@ -102,6 +129,12 @@ namespace FriendSloppy.Audio
         /// <summary>Returns the bus volume, or -1 when the bus is unknown.</summary>
         public float GetBusVolume(string busName)
         {
+            if (_useCoreMaster && busName == "Master")
+            {
+                _coreMaster.getVolume(out float master);
+                return master;
+            }
+
             if (!TryGetBus(busName, out Bus bus)) return -1f;
 
             bus.getVolume(out float volume);
@@ -110,6 +143,13 @@ namespace FriendSloppy.Audio
 
         public bool SetBusMute(string busName, bool muted)
         {
+            if (_useCoreMaster && busName == "Master")
+            {
+                _coreMaster.setMute(muted);
+                SetConfig(busName, null, muted);
+                return true;
+            }
+
             if (!TryGetBus(busName, out Bus bus)) return false;
 
             bus.setMute(muted);
@@ -124,6 +164,15 @@ namespace FriendSloppy.Audio
 
             Debug.LogError($"DynamicAudioManager: bus '{busName}' not found or invalid.");
             return false;
+        }
+
+        private void SetConfig(string busName, float? volume, bool? muted)
+        {
+            BusConfig config = FindConfig(busName);
+            if (config == null) return;
+
+            if (volume.HasValue) config.Volume = volume.Value;
+            if (muted.HasValue) config.Muted = muted.Value;
         }
 
         private BusConfig FindConfig(string busName)

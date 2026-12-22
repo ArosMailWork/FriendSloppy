@@ -10,7 +10,7 @@ Asmdef `FriendSloppy.Audio`, namespace `FriendSloppy.Audio`. References only `Mi
 | `SFXPhysicsObject` | Collision impact SFX for physics props. **Server-only detection** (see below). |
 | `SFXLoopComponent` | Networked looping FMOD instance on an object (`LoopSFX`, `RpcLoopSFX`). |
 | `FmodSoundManager` (+ `FmodSoundEntry`, `FmodParameterSetter`, `FmodParameterOverrides`) | Per-object named sound bank. One-shots fire-and-forget, loops tracked by name (`StopSound`, `SetParameter`). Local only. |
-| `DynamicAudioManager` | Self-installing singleton: discovers all FMOD buses, `SetBusVolume/GetBusVolume/SetBusMute` by friendly name. |
+| `DynamicAudioManager` | Self-installing singleton (creates itself after the first scene load; Master falls back to the FMOD core master group when no banks are loaded): discovers all FMOD buses, `SetBusVolume/GetBusVolume/SetBusMute` by friendly name. |
 | `SoundLibrary` | ScriptableObject name -> `EventReference`. Network id = stable FNV-1a hash of the name (`SoundLibrary.GetId`). |
 | `NetworkAudio` | Server -> all clients sound broadcast + client-local play. `Library` getter. |
 | `SoundId` (+ `Audio/Editor/SoundIdDrawer`) | Serializable library name with an Inspector dropdown; `SoundLibrary.Default` finds the library (NetworkAudio, else `Resources/SoundLibrary`). Used by [item-sounds](item-sounds.md). |

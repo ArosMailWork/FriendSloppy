@@ -1,0 +1,31 @@
+# Settings UI (escape menu + settings menu)
+
+Code: `Assets/FriendSloppy/UI/Settings/` (asmdef `FriendSloppy.UI.Settings`). Data comes from [settings.md](settings.md); input from [input.md](input.md). Built into the FPS test by `FPSTestSceneBuilder.BuildMenus` (object `MenuCanvas`, sort order 100, above the HUD).
+
+## Files
+| File | Purpose |
+|---|---|
+| `UiKit.cs` | Colors + tiny UGUI builders (box, label, button, slider, toggle), `MenuStyle` (Rolade-Bold / Rolade-Medium font fields, null = TMP default), `FadePanel` (CanvasGroup fade, unscaled time). Restyle here. |
+| `EscapeMenu.cs` | Resume / Settings / Leave / Quit. Subscribes `InputEvents.OnEscapeMenuEvent`. |
+| `SettingsMenu.cs` | Tabs + rows built at runtime from `SettingsService` (no prefabs). |
+| `ConfirmDialog.cs` | Modal Yes/No with optional countdown. |
+| `CrosshairBinding.cs` | Shows/hides the HUD crosshair from `HudSettings.ShowCrosshair`. |
+
+## Behaviour
+- Canvas object needs `MenuStyle + ConfirmDialog + SettingsMenu + EscapeMenu` (`RequireComponent` adds the rest). `EscapeMenu` creates an `EventSystem` + `InputSystemUIInputModule` if the scene has none.
+- Open: `ActiveLayer = UI` (previous layer remembered, restored on close; ignored during `Cutscene`). The receiver gates all gameplay input on the layer and `PlayerController.UpdateCursorLock` unlocks the cursor, so nothing else needed changing. Held move/sprint/crouch are zeroed on open (their release would be gated).
+- Esc closes the top-most: confirm dialog (= No) -> settings -> escape menu -> game. Esc is ignored by the menu while a key is being rebound (the rebind listener cancels on Esc and the Player action map is disabled meanwhile).
+- Leave: confirm, then `StopHost` / `StopClient` / `StopServer` depending on state. Quit: confirm, stops Play mode in the Editor.
+- Settings: tabs = `SettingCategories.Order` that have settings; rows by `Order`; widget by `SettingType` (Slider + value text via `Format`, Toggle, Choice with `<` `>` arrows, KeyBind = key button -> "Press a key..." -> `InputReader.StartInteractiveRebind`, per-row Reset, orange "Also used by X" when another Controls row has the same effective path). Rebuilds when `SettingsService.Registered` fires (audio buses arrive late) and on every open (Choice providers re-read). Values apply live; `SettingsService.Save()` on close.
+- `NeedsConfirm` settings (resolution, window mode): 10 s "Keep these settings?" dialog; No / timeout restores the previous value.
+- Footer: Reset tab (confirm -> `SettingsService.ResetCategory`), Back.
+- Panels fade with a code `CanvasGroup` fade; the copied clips in `Art/UI/Animation` (toggle/button animator) are NOT used (they animate legacy Toggle/Button states, not panels).
+
+## Extend
+- New setting = new `SettingDef` in a group (see settings.md), no UI work. New widget type = add `SettingType` + one `Build*` method + a case in `SettingsMenu.BuildRow`. New escape-menu entry = one `AddButton` line in `EscapeMenu.BuildFrame`.
+- Remove: delete the `UI/Settings` folder and the `BuildMenus()` call + asmdef reference in `FPSTestSceneBuilder`.
+
+## Known gaps
+- Only Keyboard&Mouse bindings are listed (gamepad bindings are not exposed); no swap offer on conflict, only a warning.
+- If a movement key is still held when the menu closes, the player must release and press it again.
+- No scrollbar (mouse wheel only); no gamepad/keyboard navigation of the menu.

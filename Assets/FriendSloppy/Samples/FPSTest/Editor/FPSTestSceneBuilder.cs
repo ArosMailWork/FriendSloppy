@@ -18,6 +18,7 @@ using FriendSloppy.Networking;
 using FriendSloppy.Player;
 using FriendSloppy.PlayerFeatures;
 using FriendSloppy.Samples.FPSTest;
+using FriendSloppy.UI.Settings;
 using kcp2k;
 using Mirror;
 using TMPro;
@@ -417,6 +418,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildHandBall();
             BuildNetworkManager(playerPrefab);
             BuildInteractHud();
+            BuildMenus();
 
             var binder = new GameObject("FPSTestCameraBinder").AddComponent<FPSTestCameraBinder>();
             SetObject(binder, "viewCamera", cam);
@@ -456,9 +458,31 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             SetObject(component, "root", label);
             SetObject(component, "nameText", nameText);
             SetObject(component, "promptText", promptText);
-            Report.Add("HUD: InteractHUD canvas (crosshair + InteractTargetLabel)");
+            var crosshair = canvasGo.AddComponent<CrosshairBinding>(); // Gameplay > Crosshair setting
+            SetObject(crosshair, "crosshair", dot);
+            Report.Add("HUD: InteractHUD canvas (crosshair follows HudSettings.ShowCrosshair + InteractTargetLabel)");
 
             BuildEmoteWheel(canvasGo);
+        }
+
+        /// <summary>Esc menu + settings menu canvas above the HUD; the menus build their widgets at runtime from SettingsService.</summary>
+        private static void BuildMenus()
+        {
+            var go = new GameObject("MenuCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var canvas = go.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100; // HUD canvas is 0
+            var scaler = go.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+
+            var style = go.AddComponent<MenuStyle>();
+            style.boldFont = LoadFont("Rolade-Bold");
+            style.mediumFont = LoadFont("Rolade-Medium");
+            go.AddComponent<ConfirmDialog>();
+            go.AddComponent<SettingsMenu>();
+            go.AddComponent<EscapeMenu>();
+            Report.Add("HUD: MenuCanvas (EscapeMenu + SettingsMenu + ConfirmDialog, Rolade fonts, sort order 100)");
         }
 
         /// <summary>Radial emote wheel on the HUD canvas: toggled child + centre name text; the listener stays on the (active) canvas.</summary>

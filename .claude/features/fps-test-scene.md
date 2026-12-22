@@ -18,7 +18,7 @@ Result scene: `Generated/FPSTest.unity` (also added to Build Settings, left open
 ## What is in the scene
 Floor 40x40 + border walls, ramp + platform (east), 6 stairs (west), 4 spawn points (`PlayerSpawnPoint`, z = -16),
 6 grab crates (0.5-60 kg), wall A with a hand-opened door, wall B with a door opened by a red `PressButton` (south face, x = -3),
-`InteractHUD` canvas (crosshair dot + `InteractTargetLabel` name/prompt under it + `EmoteWheelUI` radial emote wheel, see [emotes.md](emotes.md)), one pick-up `HandBall` (Item), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`.
+`InteractHUD` canvas (crosshair dot + `InteractTargetLabel` name/prompt under it + `EmoteWheelUI` radial emote wheel, see [emotes.md](emotes.md); the crosshair dot follows the Gameplay > Crosshair setting via `CrosshairBinding`), `MenuCanvas` (Esc menu + settings menu, sort order 100, Rolade fonts, see [settings-ui.md](settings-ui.md)), one pick-up `HandBall` (Item), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`.
 All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
 
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)

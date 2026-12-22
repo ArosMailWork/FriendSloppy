@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Toggle Animator
+  m_Controller: {fileID: 9100000, guid: 855e11650c1ae3c4ea58e34fe2fc0f30, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: 7400000, guid: ea02d43e3a0285e4dbfd09c07852eb8e, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: ea02d43e3a0285e4dbfd09c07852eb8e, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 646479ba0ea98f646b76241db8e0dbc7, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 646479ba0ea98f646b76241db8e0dbc7, type: 2}
+  - m_OriginalClip: {fileID: 2374740736137771632, guid: 855e11650c1ae3c4ea58e34fe2fc0f30, type: 2}
+    m_OverrideClip: {fileID: 2374740736137771632, guid: 855e11650c1ae3c4ea58e34fe2fc0f30, type: 2}
+  - m_OriginalClip: {fileID: 7990644560530080381, guid: 855e11650c1ae3c4ea58e34fe2fc0f30, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 225cbd4b1dfcd9144b6572aeabc0e1a4, type: 2}
+  - m_OriginalClip: {fileID: 688119343621041816, guid: 855e11650c1ae3c4ea58e34fe2fc0f30, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: b359806b1823fe4459f797b5ca2e38df, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: fa2140663494dc3458daacd0aca54414, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: 646479ba0ea98f646b76241db8e0dbc7, type: 2}
+  - m_OriginalClip: {fileID: 7400000, guid: 5918c8712d1a80f46b557d1559e97c8c, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: ea02d43e3a0285e4dbfd09c07852eb8e, type: 2}
+  - m_OriginalClip: {fileID: -79431507812161446, guid: 855e11650c1ae3c4ea58e34fe2fc0f30, type: 2}
+    m_OverrideClip: {fileID: -79431507812161446, guid: 855e11650c1ae3c4ea58e34fe2fc0f30, type: 2}
+  - m_OriginalClip: {fileID: 5505055583527013064, guid: 855e11650c1ae3c4ea58e34fe2fc0f30, type: 2}
+    m_OverrideClip: {fileID: 7400000, guid: b149ce241a8a1a640af5606eb5e9741f, type: 2}

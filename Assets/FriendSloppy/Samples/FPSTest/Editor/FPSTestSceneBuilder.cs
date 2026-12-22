@@ -161,7 +161,12 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             Report.Add("Materials: floor, wall, door, button, player, ball, ramp, crates (Generated/Materials)");
         }
 
-        private static Shader LitShader() => Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        private const string FontDir = "Assets/FriendSloppy/Art/Fonts/";
+
+        // Toon shader copied from the team project (Art/Shaders); falls back to URP Lit when it is missing or not compiled.
+        private static Shader LitShader() => Shader.Find("Roystan/ToonURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+        private static TMP_FontAsset LoadFont(string name) => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontDir + name + " SDF.asset");
 
         private static Material MakeMaterial(string name, Color color) =>
             SaveMaterial(GeneratedDir + "/Materials/" + name + ".mat", LitShader(), color);
@@ -176,7 +181,9 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             }
 
             mat.shader = shader;
-            mat.color = color;
+            mat.color = color; // _Color for both toon and built-in; URP Lit also reads _BaseColor
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_AmbientColor")) mat.SetColor("_AmbientColor", new Color(0.4f, 0.4f, 0.4f, 1f)); // toon shade tint
             EditorUtility.SetDirty(mat);
             return mat;
         }
@@ -467,6 +474,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var component = canvasGo.AddComponent<EmoteWheelUI>();
             SetObject(component, "root", rect);
             SetObject(component, "centerText", centre);
+            SetObject(component, "font", LoadFont("Rolade-Bold"));
             Report.Add("HUD: EmoteWheel (hold the emote key, move the mouse, release)");
         }
 
@@ -475,8 +483,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var go = new GameObject(name, typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
             var text = go.GetComponent<TextMeshProUGUI>();
+            // Rolade-Bold / Rolade-Medium are separate font assets, so no fake bold on top.
+            var rolade = LoadFont(style == FontStyles.Bold ? "Rolade-Bold" : "Rolade-Medium");
+            if (rolade != null) text.font = rolade;
             text.fontSize = size;
-            text.fontStyle = style;
+            text.fontStyle = rolade != null ? FontStyles.Normal : style;
             text.alignment = TextAlignmentOptions.Center;
             text.raycastTarget = false;
             var rect = (RectTransform)go.transform;

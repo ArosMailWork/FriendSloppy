@@ -15,6 +15,8 @@ namespace FriendSloppy.Features.Emotes
         [SerializeField] private RectTransform root;
         [Tooltip("Text in the centre showing the selected emote name.")]
         [SerializeField] private TMP_Text centerText;
+        [Tooltip("Font for the slot name labels created in code. Empty = TMP default.")]
+        [SerializeField] private TMP_FontAsset font;
         [SerializeField] private float radius = 200f;      // distance of the slot centres from the wheel centre (canvas units)
         [SerializeField] private float slotSize = 110f;    // slot width/height
         [SerializeField] private float selectedScale = 1.2f; // size multiplier of the highlighted slot
@@ -111,6 +113,7 @@ namespace FriendSloppy.Features.Emotes
             go.transform.SetParent(parent, false);
             var label = go.GetComponent<TextMeshProUGUI>();
             label.text = text;
+            if (font != null) label.font = font;
             label.fontSize = 24f;
             label.alignment = TextAlignmentOptions.Center;
             label.raycastTarget = false;

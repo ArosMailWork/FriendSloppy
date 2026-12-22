@@ -36,6 +36,7 @@ Interact/grab masks = everything except the Player layer and Ignore Raycast. Piv
 - **`FPSTestPlayerBody`** sets `PlayerController.hasBody = true` on every copy; the controller only moves a player with `hasBody` and nothing in the project writes it yet.
 - **`Generated/Resources/PlayerSettings.asset`**: `PlayerController` loads `Resources/PlayerSettings` and no such asset is in the repo.
 - **Outline**: real shaders/materials live in `VFX/Runtime/Resources` (see [interact.md](interact.md)); the former stand-ins are gone.
+- **Art**: materials use the toon shader `Roystan/ToonURP` (URP Lit fallback); TMP texts use Rolade fonts; see [art-assets.md](art-assets.md). Rebuild the scene after pulling.
 
 ## Known gaps
 - Steam/`PlayerProfile`/`SteamIdComponent`, HUD (`LocalManager`; the interaction label is a sample canvas), audio (FMOD), voice are not part of the test.

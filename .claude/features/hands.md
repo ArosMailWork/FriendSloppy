@@ -8,7 +8,7 @@ Emotes feature ([emotes.md](emotes.md)): plays any `AnimationClip` one-shot.
 - `Runtime/PlayerHands.cs`: `IPlayerFeature` on `HandsRoot`.
 - `Runtime/HandMotion.cs`: procedural motion layers (below), component on `HandsRoot`, optional (no component = static hands).
 - `Editor/HandsAssetBuilder.cs`: menu `FriendSloppy/Hands/Build Assets`, or `HandsAssetBuilder.Build()` (returns the prefab). Idempotent.
-- `Runtime/Generated/` (output, rebuildable): `HandMaterial.mat` (URP Lit, white), `Hands_Rest.anim` (static rest pose),
+- `Runtime/Generated/` (output, rebuildable): `HandMaterial.mat` (toon shader `Roystan/ToonURP`, URP Lit fallback; white), `Hands_Rest.anim` (static rest pose),
   `Hands_GesturePlaceholder.anim`, `HandsAnimator.controller`, `Hands.prefab`.
 
 ## Rig
@@ -27,6 +27,7 @@ Gesture -[trigger `StopGesture`]-> Locomotion.
 - `Transform LeftHand, RightHand`; `void RefreshTint()` (re-reads `IHandTint`, call when the colour changes); `void SetAnimating(bool)`
   (pause/resume the Animator).
 - Tint: first `IHandTint` on the player -> `MaterialPropertyBlock` (`_BaseColor` + `_Color`) on `handRenderers`, at Init.
+  The toon shader colour property is `_Color` (already set), so no tint code change was needed.
 - `enabled = false` hides the hands and stops the Animator (feature off).
 
 ## Procedural motion (`HandMotion`)

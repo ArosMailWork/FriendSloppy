@@ -46,7 +46,7 @@ namespace FriendSloppy.Features.Hands.Editor
         private static Material BuildMaterial()
         {
             string path = GeneratedDir + "/HandMaterial.mat";
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Shader shader = Shader.Find("Roystan/ToonURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"); // toon from Art/Shaders
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
             {
@@ -56,6 +56,7 @@ namespace FriendSloppy.Features.Hands.Editor
 
             mat.shader = shader;
             mat.color = Color.white; // white so the IHandTint colour (MaterialPropertyBlock) shows as-is
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
             EditorUtility.SetDirty(mat);
             return mat;
         }

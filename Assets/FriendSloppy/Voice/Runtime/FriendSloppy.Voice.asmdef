@@ -2,16 +2,16 @@
     "name": "FriendSloppy.Voice",
     "rootNamespace": "FriendSloppy.Voice",
     "references": [
+        "Adrenak.UniVoice.Runtime",
+        "Adrenak.UniMic.Runtime",
         "Mirror",
         "FMODUnity"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
-    "overrideReferences": true,
-    "precompiledReferences": [
-        "Concentus.dll"
-    ],
+    "overrideReferences": false,
+    "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
     "versionDefines": [],

@@ -1,0 +1,22 @@
+{
+    "name": "FriendSloppy.Features.Ping",
+    "rootNamespace": "FriendSloppy.Features.Ping",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Input",
+        "FriendSloppy.Features.Interact",
+        "Mirror",
+        "Mirror.Components",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

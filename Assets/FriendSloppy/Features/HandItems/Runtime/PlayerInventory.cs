@@ -88,7 +88,7 @@ namespace FriendSloppy.Features.HandItems
             InputEvents.OnThrowItemEvent += OnThrowItemEvent;
             InputEvents.OnItemSelectEvent += OnItemSelectEvent;
             InputEvents.OnScrollEvent += OnScrollEvent;
-            InputEvents.OnZoomEvent += OnZoomEvent;
+            InputEvents.OnGrabEvent += OnGrabEvent;
             RefreshLocalState(holdingItem);
         }
 
@@ -102,7 +102,7 @@ namespace FriendSloppy.Features.HandItems
                 InputEvents.OnThrowItemEvent -= OnThrowItemEvent;
                 InputEvents.OnItemSelectEvent -= OnItemSelectEvent;
                 InputEvents.OnScrollEvent -= OnScrollEvent;
-                InputEvents.OnZoomEvent -= OnZoomEvent;
+                InputEvents.OnGrabEvent -= OnGrabEvent;
                 RefreshLocalState(null);
             }
 
@@ -325,11 +325,12 @@ namespace FriendSloppy.Features.HandItems
 
         // ---- throwing ----
 
-        private void OnZoomEvent(bool isPressed)
+        // Right mouse cancels a charging throw (free to use: Grab cannot start while an item holds the hands).
+        private void OnGrabEvent(bool isPressed)
         {
-            if (!isPressed) return;
-            if (_throwRoutine != null) _isThrowCancelled = true;
+            if (!isPressed || _throwRoutine == null) return;
 
+            _isThrowCancelled = true;
             StopThrowRoutine();
         }
 

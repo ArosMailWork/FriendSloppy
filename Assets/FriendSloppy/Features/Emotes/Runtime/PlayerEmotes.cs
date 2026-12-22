@@ -93,7 +93,7 @@ namespace FriendSloppy.Features.Emotes
         private void OpenWheel()
         {
             if (!enabled || IsWheelOpen || _hands == null || library == null || library.Count == 0) return;
-            if (_ctx.IsActionBlocked || _ctx.HandsBusy) return;
+            if (_ctx.IsActionBlocked || _ctx.HandsBusy || _ctx.IsLookBlocked) return; // look blocked = another wheel is open
 
             IsWheelOpen = true;
             _pointer = Vector2.zero;

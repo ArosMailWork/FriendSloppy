@@ -11,7 +11,7 @@
         "Unity.TextMeshPro",
         "UnityEngine.UI",
         "Unity.Localization",
-        "Unity.ResourceManagement"
+        "Unity.ResourceManager"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -10,7 +10,7 @@
         "Mirror",
         "Mirror.Components",
         "Unity.Localization",
-        "Unity.ResourceManagement"
+        "Unity.ResourceManager"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

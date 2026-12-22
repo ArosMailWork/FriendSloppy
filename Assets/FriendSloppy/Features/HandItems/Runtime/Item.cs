@@ -396,6 +396,9 @@ namespace FriendSloppy.Features.HandItems
         [ClientRpc]
         private void RpcOnThrow(Vector3 velocity)
         {
+            // Optional VFX: an exception inside an Rpc makes Mirror disconnect the client, so never let a missing one throw.
+            if (!onThrowVfx) return;
+
             ParticleSystem.MainModule main = onThrowVfx.main;
             ParticleSystem.MinMaxCurve startSpeed = main.startSpeed;
             startSpeed.constantMax = Mathf.Max(velocity.magnitude, startSpeed.constantMin);

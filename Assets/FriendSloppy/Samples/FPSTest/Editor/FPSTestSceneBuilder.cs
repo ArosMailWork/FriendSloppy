@@ -1,0 +1,718 @@
+// Editor tool: Tools/FriendSloppy/Build FPS Test (or FPSTestSceneBuilder.Build() from code) generates the FPS multiplayer test:
+// FPSPlayer prefab + FPSTest scene under Samples/FPSTest/Generated. Idempotent: re-running overwrites only its own assets.
+// To add something to the scene: write one BuildXxx method (returns the object) and call it from BuildScene; tunables are the constants below.
+// Docs: .claude/features/fps-test-scene.md
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Text;
+using FriendSloppy.Features.Grab;
+using FriendSloppy.Features.HandItems;
+using FriendSloppy.Features.Interact;
+using FriendSloppy.Input;
+using FriendSloppy.Networking;
+using FriendSloppy.Player;
+using FriendSloppy.PlayerFeatures;
+using FriendSloppy.Samples.FPSTest;
+using kcp2k;
+using Mirror;
+using UnityEditor;
+using UnityEditor.Events;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using GamePlayerSettings = FriendSloppy.Player.PlayerSettings; // UnityEditor.PlayerSettings would be ambiguous
+using Object = UnityEngine.Object;
+
+namespace FriendSloppy.Samples.FPSTest.Editor
+{
+    public static class FPSTestSceneBuilder
+    {
+        // ---- Paths ----
+        private const string GeneratedDir = "Assets/FriendSloppy/Samples/FPSTest/Generated";
+        private const string InputActionsPath = "Assets/FriendSloppy/Input/Runtime/FriendSloppyInput.inputactions";
+        private const string PlayerLayerName = "Player"; // created in TagManager if missing
+
+        // ---- Player tunables (pivot = centre of the capsule's lower sphere, like the controller expects) ----
+        private const float PlayerRadius = 0.4f;     // capsule radius (also PlayerSettings.playerRadius / headRadius)
+        private const float PlayerHeight = 1.8f;     // capsule total height
+        private const float PlayerMass = 70f;        // rigidbody mass (kg)
+        private const float EyeHeight = 1.2f;        // ViewPoint height above the pivot (PlayerSettings.headHeight)
+        private const float CrouchEyeHeight = 0.6f;  // ViewPoint height while crouching
+        private const int InventorySlots = 3;        // pocket slots (keys 1..3)
+
+        // ---- PlayerSettings asset values (movement feel) ----
+        private const float MoveSpeed = 5f;          // walk speed (m/s)
+        private const float SprintSpeed = 8f;        // sprint speed
+        private const float CrouchSpeed = 2.5f;      // crouch speed
+        private const float Acceleration = 15f;      // how fast velocity follows the wanted speed
+        private const float JumpForce = 6.5f;        // jump velocity change
+        private const float Gravity = 20f;           // custom gravity (rigidbody useGravity is off)
+
+        // ---- Level tunables ----
+        private const float FloorSize = 40f;         // square floor edge (m)
+        private const float WallHeight = 3f;         // height of the two long walls
+        private const float WallThickness = 0.4f;    // wall depth
+        private const float DoorWidth = 1.5f;        // doorway + door panel width
+        private const float DoorHeight = 2.2f;       // doorway + door panel height
+        private const float SpawnZ = -16f;           // z of the spawn row
+        private const int SpawnCount = 4;            // number of PlayerSpawnPoint objects
+        private const int StairCount = 6;            // number of stairs
+        private const float StairHeight = 0.2f;      // height of one stair
+        private const float StairDepth = 0.9f;       // depth of one stair
+        private const float RampAngle = 20f;         // ramp slope (degrees)
+        private const float RampLength = 8f;         // ramp length (m)
+
+        // Crates: size (edge, m) and mass (kg). Six different ones to feel the grab spring weaken with weight.
+        private static readonly (float size, float mass, Color color)[] Crates =
+        {
+            (0.4f, 0.5f, new Color(0.95f, 0.8f, 0.3f)),
+            (0.5f, 1f, new Color(0.9f, 0.55f, 0.2f)),
+            (0.7f, 3f, new Color(0.8f, 0.4f, 0.3f)),
+            (0.9f, 8f, new Color(0.6f, 0.35f, 0.3f)),
+            (1.1f, 20f, new Color(0.45f, 0.3f, 0.35f)),
+            (1.4f, 60f, new Color(0.3f, 0.25f, 0.3f)),
+        };
+
+        private static readonly List<string> Report = new List<string>();
+        private static int _playerLayer;
+        private static LayerMask _probeMask; // everything except the player's own layer and Ignore Raycast
+        private static Material _floorMat, _wallMat, _doorMat, _buttonMat, _playerMat, _ballMat, _rampMat;
+
+        [MenuItem("Tools/FriendSloppy/Build FPS Test")]
+        private static void BuildFromMenu() => Debug.Log(Build());
+
+        /// <summary>Builds everything and returns a short multi-line report. Never shows dialogs.</summary>
+        public static string Build()
+        {
+            Report.Clear();
+            try
+            {
+                foreach (Scene s in LoadedScenes())
+                {
+                    if (s.isDirty && s.path != ScenePath)
+                    {
+                        Report.Add($"ABORTED: scene '{(string.IsNullOrEmpty(s.path) ? "(untitled)" : s.path)}' has unsaved changes. Save it, then run again.");
+                        return Join();
+                    }
+                }
+
+                // Work in a fresh empty scene so building prefabs never dirties a scene the user has open.
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                EnsureFolder(GeneratedDir + "/Materials");
+                EnsureFolder(GeneratedDir + "/Resources/Materials");
+                EnsureFolder(GeneratedDir + "/Prefabs");
+
+                _playerLayer = EnsureLayer(PlayerLayerName);
+                _probeMask = ~((1 << _playerLayer) | (1 << LayerMask.NameToLayer("Ignore Raycast")));
+                BuildMaterials();
+                BuildOutlineStandIns();
+                BuildPlayerSettings();
+                ItemThrowSettings throwSettings = BuildThrowSettings();
+                GameObject playerPrefab = BuildPlayerPrefab(throwSettings);
+                BuildScene(playerPrefab);
+
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+                Report.Insert(0, $"OK: FPS test built. Scene: {ScenePath}");
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                Report.Add("ERROR: " + e.GetType().Name + ": " + e.Message);
+            }
+
+            return Join();
+        }
+
+        private static string ScenePath => GeneratedDir + "/FPSTest.unity";
+
+        private static string Join()
+        {
+            var sb = new StringBuilder();
+            foreach (string line in Report) sb.AppendLine(line);
+            return sb.ToString();
+        }
+
+        private static IEnumerable<Scene> LoadedScenes()
+        {
+            for (int i = 0; i < SceneManager.sceneCount; i++) yield return SceneManager.GetSceneAt(i);
+        }
+
+        // ------------------------------------------------------------------ assets
+
+        private static void BuildMaterials()
+        {
+            _floorMat = MakeMaterial("Floor", new Color(0.45f, 0.5f, 0.45f));
+            _wallMat = MakeMaterial("Wall", new Color(0.75f, 0.75f, 0.8f));
+            _doorMat = MakeMaterial("Door", new Color(0.55f, 0.35f, 0.2f));
+            _buttonMat = MakeMaterial("Button", new Color(0.9f, 0.15f, 0.15f));
+            _playerMat = MakeMaterial("Player", new Color(0.2f, 0.5f, 0.9f));
+            _ballMat = MakeMaterial("Ball", new Color(0.2f, 0.85f, 0.4f));
+            _rampMat = MakeMaterial("Ramp", new Color(0.6f, 0.6f, 0.4f));
+            for (int i = 0; i < Crates.Length; i++) MakeMaterial("Crate" + i, Crates[i].color);
+            Report.Add("Materials: floor, wall, door, button, player, ball, ramp, crates (Generated/Materials)");
+        }
+
+        private static Shader LitShader() => Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+
+        private static Material MakeMaterial(string name, Color color) =>
+            SaveMaterial(GeneratedDir + "/Materials/" + name + ".mat", LitShader(), color);
+
+        private static Material SaveMaterial(string path, Shader shader, Color color)
+        {
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+
+            mat.shader = shader;
+            mat.color = color;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>
+        /// InteractableBase adds an Outline on every client and Outline.Awake needs Resources/Materials/OutlineMask + OutlineFill, which are
+        /// not in the repo. Flat yellow unlit stand-ins keep the console clean (hover = yellow tint). Delete them once real ones exist.
+        /// </summary>
+        private static void BuildOutlineStandIns()
+        {
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color");
+            SaveMaterial(GeneratedDir + "/Resources/Materials/OutlineMask.mat", unlit, Color.yellow);
+            SaveMaterial(GeneratedDir + "/Resources/Materials/OutlineFill.mat", unlit, Color.yellow);
+            Report.Add("Outline stand-ins: Generated/Resources/Materials/OutlineMask|OutlineFill (real outline shader/materials are missing from the repo)");
+        }
+
+        /// <summary>PlayerController loads Resources/PlayerSettings in Awake and crashes without it; none exists in the repo.</summary>
+        private static void BuildPlayerSettings()
+        {
+            EnsureFolder(GeneratedDir + "/Resources");
+            string path = GeneratedDir + "/Resources/PlayerSettings.asset";
+            var s = AssetDatabase.LoadAssetAtPath<GamePlayerSettings>(path);
+            if (s == null)
+            {
+                s = ScriptableObject.CreateInstance<GamePlayerSettings>();
+                AssetDatabase.CreateAsset(s, path);
+            }
+
+            s.playerRadius = PlayerRadius;
+            s.playerHeadRadius = PlayerRadius;
+            s.headHeight = EyeHeight;
+            s.headHeightCrouch = CrouchEyeHeight;
+            s.headMoveDuration = 0.2f;
+            s.maxSpeed = MoveSpeed;
+            s.acceleration = Acceleration;
+            s.sprintMaxSpeed = SprintSpeed;
+            s.crouchMaxSpeed = CrouchSpeed;
+            s.rollMaxSpeed = 6f;
+            s.rollAcceleration = 10f;
+            s.jumpForce = JumpForce;
+            s.gravity = Gravity;
+            s.groundCheckDistance = 0.15f;
+            s.maxSlopeAngle = 50f;
+            s.maxStepHeight = 0.4f;
+            s.stepCheckDistance = 0.5f;
+            s.stepUpDistance = 0.3f;
+            s.groundMask = _probeMask;
+            s.landThreshold = 5f;
+            s.ragdollDuration = 2f;
+            EditorUtility.SetDirty(s);
+            Report.Add("PlayerSettings: Generated/Resources/PlayerSettings.asset (Resources.Load path 'PlayerSettings')");
+        }
+
+        private static ItemThrowSettings BuildThrowSettings()
+        {
+            string path = GeneratedDir + "/ItemThrowSettings.asset";
+            var s = AssetDatabase.LoadAssetAtPath<ItemThrowSettings>(path);
+            if (s == null)
+            {
+                s = ScriptableObject.CreateInstance<ItemThrowSettings>();
+                AssetDatabase.CreateAsset(s, path);
+            }
+
+            EditorUtility.SetDirty(s); // defaults of the asset are fine for a test
+            return s;
+        }
+
+        // ------------------------------------------------------------------ player
+
+        private static GameObject BuildPlayerPrefab(ItemThrowSettings throwSettings)
+        {
+            var root = new GameObject("FPSPlayer");
+            root.AddComponent<NetworkIdentity>();
+
+            // Physics. Pivot = lower sphere centre, so the capsule centre sits above the pivot.
+            var rb = root.AddComponent<Rigidbody>();
+            rb.mass = PlayerMass;
+            rb.useGravity = false; // PlayerController applies its own gravity
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            var capsule = root.AddComponent<CapsuleCollider>();
+            capsule.radius = PlayerRadius;
+            capsule.height = PlayerHeight;
+            capsule.center = new Vector3(0f, PlayerHeight * 0.5f - PlayerRadius, 0f);
+            capsule.sharedMaterial = BuildSlipperyMaterial();
+
+            // Body sync: the owner simulates, the server relays to the others. NetworkRigidbodyUnreliable = NetworkTransformUnreliable
+            // that also makes the copies without authority kinematic (so remote copies are not pushed around by physics).
+            var sync = root.AddComponent<NetworkRigidbodyUnreliable>();
+            sync.target = root.transform;
+            sync.syncDirection = SyncDirection.ClientToServer;
+
+            // Child objects.
+            Transform viewPoint = NewChild(root.transform, "ViewPoint", new Vector3(0f, EyeHeight, 0f));
+            Transform hand = NewChild(viewPoint, "Hand", new Vector3(0.3f, -0.25f, 0.5f));
+            Transform throwPoint = NewChild(viewPoint, "ThrowPoint", new Vector3(0f, 0f, 0.5f));
+            Transform pocket = NewChild(root.transform, "Pocket", Vector3.zero);
+            BuildBodyVisual(root.transform);
+
+            // Glue + controller.
+            var host = root.AddComponent<PlayerFeatureHost>();
+            SetObject(host, "viewPoint", viewPoint);
+            SetObject(host, "body", rb);
+            root.AddComponent<PlayerController>();
+            root.AddComponent<FPSTestPlayerBody>();
+
+            // Features.
+            var interact = root.AddComponent<PlayerInteract>();
+            interact.raycastLayer = _probeMask;
+            var grabber = root.AddComponent<PlayerGrabber>();
+            SetMask(grabber, "aimMask", _probeMask);
+            var inventory = root.AddComponent<PlayerInventory>();
+            inventory.handTransform = hand;
+            inventory.pocketTransform = pocket;
+            inventory.throwPosition = throwPoint;
+            inventory.inventorySlotCount = InventorySlots;
+            SetObject(inventory, "throwSettings", throwSettings);
+
+            BuildInput(root);
+
+            SetLayerRecursive(root, _playerLayer);
+            string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+            Report.Add("Player prefab: Generated/Prefabs/FPSPlayer.prefab (layer '" + PlayerLayerName + "', NetworkRigidbodyUnreliable ClientToServer, interact/grab/inventory)");
+            return prefab;
+        }
+
+        private static PhysicsMaterial BuildSlipperyMaterial()
+        {
+            string path = GeneratedDir + "/Materials/PlayerSlippery.physicsMaterial";
+            var m = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+            if (m == null)
+            {
+                m = new PhysicsMaterial("PlayerSlippery");
+                AssetDatabase.CreateAsset(m, path);
+            }
+
+            // Zero friction: the controller drives velocity itself, friction would only make the player stick to walls.
+            m.dynamicFriction = 0f;
+            m.staticFriction = 0f;
+            m.frictionCombine = PhysicsMaterialCombine.Minimum;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        private static void BuildBodyVisual(Transform parent)
+        {
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.name = "BodyVisual";
+            Object.DestroyImmediate(body.GetComponent<Collider>());
+            body.transform.SetParent(parent, false);
+            body.transform.localPosition = new Vector3(0f, PlayerHeight * 0.5f - PlayerRadius, 0f);
+            body.transform.localScale = new Vector3(PlayerRadius * 2f, PlayerHeight * 0.5f, PlayerRadius * 2f); // primitive capsule is 1 wide, 2 tall
+            body.GetComponent<MeshRenderer>().sharedMaterial = _playerMat;
+        }
+
+        /// <summary>PlayerInput (Unity Events) + receiver + local activator, every action wired to its receiver method (see input.md).</summary>
+        private static void BuildInput(GameObject root)
+        {
+            var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputActionsPath);
+            if (actions == null) throw new InvalidOperationException("Input actions asset not found: " + InputActionsPath);
+
+            var receiver = root.AddComponent<PlayerInputReceiver>(); // RequireComponent adds PlayerInput
+            var playerInput = root.GetComponent<PlayerInput>();
+            InputActionMap map = actions.FindActionMap("Player", true);
+
+            // Settings + one (empty) event slot per action of the map.
+            var so = new SerializedObject(playerInput);
+            so.FindProperty("m_Actions").objectReferenceValue = actions;
+            so.FindProperty("m_DefaultActionMap").stringValue = "Player";
+            so.FindProperty("m_DefaultControlScheme").stringValue = "Keyboard&Mouse";
+            so.FindProperty("m_NotificationBehavior").enumValueIndex = (int)PlayerNotifications.InvokeUnityEvents;
+            SerializedProperty events = so.FindProperty("m_ActionEvents");
+            events.arraySize = map.actions.Count;
+            for (int i = 0; i < map.actions.Count; i++)
+            {
+                SerializedProperty e = events.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("m_ActionId").stringValue = map.actions[i].id.ToString();
+                e.FindPropertyRelative("m_ActionName").stringValue = map.name + "/" + map.actions[i].name;
+            }
+
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // Wire every event to receiver.OnXxx.
+            int wired = 0;
+            var missing = new List<string>();
+            foreach (PlayerInput.ActionEvent evt in playerInput.actionEvents)
+            {
+                string actionName = evt.actionName.Substring(evt.actionName.IndexOf('/') + 1);
+                MethodInfo method = typeof(PlayerInputReceiver).GetMethod("On" + actionName, new[] { typeof(InputAction.CallbackContext) });
+                if (method == null)
+                {
+                    missing.Add(actionName);
+                    continue;
+                }
+
+                var call = (UnityAction<InputAction.CallbackContext>)Delegate.CreateDelegate(typeof(UnityAction<InputAction.CallbackContext>), receiver, method);
+                UnityEventTools.AddPersistentListener(evt, call);
+                wired++;
+            }
+
+            // Disabled by default; LocalPlayerInputActivator enables them for the local player only.
+            playerInput.enabled = false;
+            receiver.enabled = false;
+            var activator = root.AddComponent<LocalPlayerInputActivator>();
+            SetObject(activator, "playerInput", playerInput);
+            SetObject(activator, "receiver", receiver);
+            EditorUtility.SetDirty(playerInput);
+
+            Report.Add($"Input: {wired}/{map.actions.Count} action events wired to PlayerInputReceiver" +
+                       (missing.Count > 0 ? " (no receiver method for: " + string.Join(", ", missing) + ")" : ""));
+        }
+
+        // ------------------------------------------------------------------ scene
+
+        private static void BuildScene(GameObject playerPrefab)
+        {
+            Scene scene = SceneManager.GetActiveScene();
+
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.62f);
+
+            BuildLight();
+            Camera cam = BuildCamera();
+            BuildLevel();
+            BuildSpawnPoints();
+            BuildCrates();
+            Door doorB = BuildDoorWall("Wall B (button door)", 10f, -6f);
+            BuildDoorWall("Wall A (hand door)", 0f, 0f);
+            BuildPressButton(doorB);
+            BuildHandBall();
+            BuildNetworkManager(playerPrefab);
+
+            var binder = new GameObject("FPSTestCameraBinder").AddComponent<FPSTestCameraBinder>();
+            SetObject(binder, "viewCamera", cam);
+
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AssignSceneIds();
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AddToBuildSettings();
+            Report.Add("Scene: " + ScenePath + " (open; press Play, click Host)");
+        }
+
+        private static void BuildLight()
+        {
+            var go = new GameObject("Directional Light");
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.intensity = 1.2f;
+            light.shadows = LightShadows.Soft;
+            go.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+        }
+
+        private static Camera BuildCamera()
+        {
+            var go = new GameObject("Main Camera") { tag = "MainCamera" };
+            var cam = go.AddComponent<Camera>();
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.55f, 0.75f, 0.95f);
+            cam.nearClipPlane = 0.05f;
+            go.AddComponent<AudioListener>();
+            go.transform.SetPositionAndRotation(new Vector3(0f, 2f, SpawnZ - 2f), Quaternion.identity);
+            return cam;
+        }
+
+        /// <summary>Floor, ramp + platform, stairs.</summary>
+        private static void BuildLevel()
+        {
+            Transform level = new GameObject("Level").transform;
+            Box(level, "Floor", new Vector3(0f, -0.5f, 0f), new Vector3(FloorSize, 1f, FloorSize), _floorMat);
+
+            // Perimeter walls so nobody walks off the floor.
+            float half = FloorSize * 0.5f;
+            Box(level, "Border N", new Vector3(0f, WallHeight * 0.5f, half), new Vector3(FloorSize, WallHeight, WallThickness), _wallMat);
+            Box(level, "Border S", new Vector3(0f, WallHeight * 0.5f, -half), new Vector3(FloorSize, WallHeight, WallThickness), _wallMat);
+            Box(level, "Border E", new Vector3(half, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, FloorSize), _wallMat);
+            Box(level, "Border W", new Vector3(-half, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, FloorSize), _wallMat);
+
+            // Ramp (east side) leading up to a platform.
+            const float thickness = 0.3f;
+            float rad = RampAngle * Mathf.Deg2Rad;
+            float rise = Mathf.Sin(rad) * RampLength * 0.5f;
+            float lift = Mathf.Cos(rad) * thickness * 0.5f;
+            const float rampX = 12f, rampStartZ = -10f;
+            Transform ramp = Box(level, "Ramp", new Vector3(rampX, rise - lift, rampStartZ + Mathf.Cos(rad) * RampLength * 0.5f),
+                new Vector3(4f, thickness, RampLength), _rampMat);
+            ramp.rotation = Quaternion.Euler(-RampAngle, 0f, 0f);
+            float topY = rise * 2f;
+            float platformZ = rampStartZ + Mathf.Cos(rad) * RampLength + 2f;
+            Box(level, "Platform", new Vector3(rampX, topY - 0.2f, platformZ), new Vector3(4f, 0.4f, 4f), _rampMat);
+
+            // Stairs (west side), each step is a full-height block so there is no gap under it.
+            for (int i = 0; i < StairCount; i++)
+            {
+                float h = StairHeight * (i + 1);
+                Box(level, "Stair " + i, new Vector3(-12f, h * 0.5f, -10f + i * StairDepth), new Vector3(3f, h, StairDepth), _rampMat);
+            }
+        }
+
+        private static void BuildSpawnPoints()
+        {
+            Transform parent = new GameObject("SpawnPoints").transform;
+            for (int i = 0; i < SpawnCount; i++)
+            {
+                var go = new GameObject("SpawnPoint " + i);
+                go.transform.SetParent(parent, false);
+                // Pivot height = radius + a little, so the capsule starts just above the floor.
+                go.transform.position = new Vector3((i - (SpawnCount - 1) * 0.5f) * 2f, PlayerRadius + 0.1f, SpawnZ);
+                go.AddComponent<PlayerSpawnPoint>();
+            }
+        }
+
+        private static void BuildCrates()
+        {
+            Transform parent = new GameObject("Crates").transform;
+            for (int i = 0; i < Crates.Length; i++)
+            {
+                float size = Crates[i].size;
+                BuildCrate(parent, i, new Vector3(-6f + i * 2.2f, size * 0.5f + 0.01f, -6f), size, Crates[i].mass);
+            }
+        }
+
+        private static GameObject BuildCrate(Transform parent, int index, Vector3 position, float size, float mass)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = $"Crate {index} ({mass:0.#} kg)";
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(position, Quaternion.identity);
+            go.transform.localScale = Vector3.one * size;
+            go.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(GeneratedDir + "/Materials/Crate" + index + ".mat");
+
+            go.AddComponent<NetworkIdentity>();
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = mass;
+            var nt = go.AddComponent<NetworkTransformUnreliable>(); // Grabbable flips its syncDirection at runtime
+            nt.target = go.transform;
+            go.AddComponent<Grabbable>();
+            return go;
+        }
+
+        /// <summary>
+        /// A wall across the floor with a doorway at doorX and a door in it. The Door sits on the object that owns the collider
+        /// (PlayerInteract finds IInteractable on the hit transform), its pivot is the hinge edge.
+        /// </summary>
+        private static Door BuildDoorWall(string name, float z, float doorX)
+        {
+            Transform wallRoot = new GameObject(name).transform;
+            float half = FloorSize * 0.5f;
+            float left = doorX - DoorWidth * 0.5f, right = doorX + DoorWidth * 0.5f;
+            Box(wallRoot, "Left", new Vector3((-half + left) * 0.5f, WallHeight * 0.5f, z), new Vector3(left + half, WallHeight, WallThickness), _wallMat);
+            Box(wallRoot, "Right", new Vector3((right + half) * 0.5f, WallHeight * 0.5f, z), new Vector3(half - right, WallHeight, WallThickness), _wallMat);
+            Box(wallRoot, "Lintel", new Vector3(doorX, (DoorHeight + WallHeight) * 0.5f, z), new Vector3(DoorWidth, WallHeight - DoorHeight, WallThickness), _wallMat);
+
+            var doorGo = new GameObject("Door");
+            doorGo.transform.SetParent(wallRoot, false);
+            doorGo.transform.position = new Vector3(left, 0f, z); // pivot on the hinge edge, floor level
+            doorGo.AddComponent<NetworkIdentity>();
+            var col = doorGo.AddComponent<BoxCollider>();
+            col.center = new Vector3(DoorWidth * 0.5f, DoorHeight * 0.5f, 0f);
+            col.size = new Vector3(DoorWidth, DoorHeight, 0.12f);
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            visual.name = "Visual";
+            Object.DestroyImmediate(visual.GetComponent<Collider>());
+            visual.transform.SetParent(doorGo.transform, false);
+            visual.transform.localPosition = col.center;
+            visual.transform.localScale = col.size;
+            visual.GetComponent<MeshRenderer>().sharedMaterial = _doorMat;
+
+            var door = doorGo.AddComponent<Door>();
+            SetFloat(door, "openAngle", -90f); // swings away from the player coming from -z
+            SetString(door, "interactableName", "Door");
+            SetString(door, "tooltipMessage", "[E] Open / close");
+            return door;
+        }
+
+        private static void BuildPressButton(Door linkedDoor)
+        {
+            const float size = 0.3f;
+            var go = new GameObject("PressButton (opens Wall B door)");
+            // On the south face of wall B, to the right of its doorway.
+            go.transform.position = new Vector3(-3f, 1.3f, 10f - WallThickness * 0.5f - 0.05f);
+            go.AddComponent<NetworkIdentity>();
+            var col = go.AddComponent<BoxCollider>();
+            col.size = new Vector3(size, size, 0.1f);
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            visual.name = "Visual";
+            Object.DestroyImmediate(visual.GetComponent<Collider>());
+            visual.transform.SetParent(go.transform, false);
+            visual.transform.localScale = col.size;
+            visual.GetComponent<MeshRenderer>().sharedMaterial = _buttonMat;
+
+            var button = go.AddComponent<PressButton>();
+            SetObject(button, "linkedDoor", linkedDoor);
+            SetObject(button, "visual", visual.transform);
+            SetString(button, "interactableName", "Button");
+            SetString(button, "tooltipMessage", "[E] Press");
+        }
+
+        /// <summary>One pick-up item: root = Rigidbody + collider + Item, child "Model" = sphere (Item needs it). No SpawnableSO, no hand rig.</summary>
+        private static void BuildHandBall()
+        {
+            const float radius = 0.2f;
+            var go = new GameObject("HandBall");
+            go.transform.position = new Vector3(3f, radius + 0.01f, -6f);
+            go.AddComponent<NetworkIdentity>();
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = 1f;
+            go.AddComponent<SphereCollider>().radius = radius;
+            GameObject model = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            model.name = "Model";
+            Object.DestroyImmediate(model.GetComponent<Collider>());
+            model.transform.SetParent(go.transform, false);
+            model.transform.localScale = Vector3.one * radius * 2f;
+            model.GetComponent<MeshRenderer>().sharedMaterial = _ballMat;
+            var nrb = go.AddComponent<NetworkRigidbodyUnreliable>(); // Item switches it off while in the hand
+            nrb.target = go.transform;
+            var item = go.AddComponent<Item>();
+            SetString(item, "interactableName", "Ball");
+            SetString(item, "tooltipMessage", "[E] Pick Up");
+        }
+
+        private static void BuildNetworkManager(GameObject playerPrefab)
+        {
+            // Plain Mirror NetworkManager: FriendSloppyNetworkManager spawns players through PlayerSpawnManager after a scene change,
+            // which never happens in a single-scene test. Plain one + autoCreatePlayer + PlayerSpawnPoint start positions does it.
+            var go = new GameObject("NetworkManager");
+            var kcp = go.AddComponent<KcpTransport>();
+            var nm = go.AddComponent<NetworkManager>();
+            nm.transport = kcp;
+            nm.playerPrefab = playerPrefab;
+            nm.autoCreatePlayer = true;
+            nm.playerSpawnMethod = PlayerSpawnMethod.RoundRobin;
+            nm.networkAddress = "localhost";
+            go.AddComponent<NetworkManagerHUD>(); // Host / Client / Server buttons
+            Report.Add("NetworkManager: plain Mirror + KcpTransport + NetworkManagerHUD, playerPrefab = FPSPlayer, spawnPrefabs empty (all props are scene objects)");
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        /// <summary>Mirror gives scene objects their sceneId in NetworkIdentity.OnValidate (editor only); force it after the scene has a path.</summary>
+        private static void AssignSceneIds()
+        {
+            MethodInfo onValidate = typeof(NetworkIdentity).GetMethod("OnValidate", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            int count = 0;
+            foreach (NetworkIdentity id in Object.FindObjectsByType<NetworkIdentity>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                onValidate?.Invoke(id, null);
+                EditorUtility.SetDirty(id);
+                count++;
+            }
+
+            if (onValidate == null) Report.Add("WARNING: NetworkIdentity.OnValidate not found, scene ids may be missing; reopen the scene to let Mirror assign them.");
+            Report.Add($"Scene NetworkIdentity objects: {count}");
+        }
+
+        private static void AddToBuildSettings()
+        {
+            List<EditorBuildSettingsScene> scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            if (scenes.Exists(s => s.path == ScenePath)) return;
+
+            scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+            Report.Add("Added scene to Build Settings");
+        }
+
+        private static Transform Box(Transform parent, string name, Vector3 position, Vector3 scale, Material mat)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.position = position;
+            go.transform.localScale = scale;
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            return go.transform;
+        }
+
+        private static Transform NewChild(Transform parent, string name, Vector3 localPosition)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            return go.transform;
+        }
+
+        private static void SetLayerRecursive(GameObject go, int layer)
+        {
+            foreach (Transform t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+        }
+
+        /// <summary>Returns the index of layer `name`, creating it in the first free user slot (8..31) when missing.</summary>
+        private static int EnsureLayer(string name)
+        {
+            int existing = LayerMask.NameToLayer(name);
+            if (existing >= 0) return existing;
+
+            var tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            SerializedProperty layers = tagManager.FindProperty("layers");
+            for (int i = 8; i < layers.arraySize; i++)
+            {
+                SerializedProperty slot = layers.GetArrayElementAtIndex(i);
+                if (!string.IsNullOrEmpty(slot.stringValue)) continue;
+
+                slot.stringValue = name;
+                tagManager.ApplyModifiedProperties();
+                Report.Add($"Created layer {i} '{name}' in TagManager");
+                return i;
+            }
+
+            throw new InvalidOperationException("No free user layer for '" + name + "'.");
+        }
+
+        private static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+
+            string parent = path.Substring(0, path.LastIndexOf('/'));
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, path.Substring(path.LastIndexOf('/') + 1));
+        }
+
+        // Serialized-field setters for private [SerializeField] members (the field name must match the code; a missing one is reported).
+        private static void SetProp(Object target, string field, Action<SerializedProperty> assign)
+        {
+            var so = new SerializedObject(target);
+            SerializedProperty p = so.FindProperty(field);
+            if (p == null)
+            {
+                Report.Add($"WARNING: field '{field}' not found on {target.GetType().Name} (renamed?)");
+                return;
+            }
+
+            assign(p);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetObject(Object target, string field, Object value) => SetProp(target, field, p => p.objectReferenceValue = value);
+        private static void SetFloat(Object target, string field, float value) => SetProp(target, field, p => p.floatValue = value);
+        private static void SetString(Object target, string field, string value) => SetProp(target, field, p => p.stringValue = value);
+        private static void SetMask(Object target, string field, LayerMask value) => SetProp(target, field, p => p.FindPropertyRelative("m_Bits").intValue = value.value);
+    }
+}

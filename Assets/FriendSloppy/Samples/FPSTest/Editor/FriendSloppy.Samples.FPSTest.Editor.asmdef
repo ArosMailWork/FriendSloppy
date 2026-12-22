@@ -1,0 +1,29 @@
+{
+    "name": "FriendSloppy.Samples.FPSTest.Editor",
+    "rootNamespace": "FriendSloppy.Samples.FPSTest.Editor",
+    "references": [
+        "FriendSloppy.Samples.FPSTest",
+        "FriendSloppy.Player",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Input",
+        "FriendSloppy.Networking",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.Grab",
+        "FriendSloppy.Features.HandItems",
+        "Mirror",
+        "Mirror.Components",
+        "Mirror.Transports",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

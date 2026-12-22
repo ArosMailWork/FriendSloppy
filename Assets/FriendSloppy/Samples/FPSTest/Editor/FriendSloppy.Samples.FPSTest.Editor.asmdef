@@ -11,6 +11,7 @@
         "FriendSloppy.Features.InteractLabel",
         "FriendSloppy.Features.Grab",
         "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.ItemSounds",
         "FriendSloppy.Features.Hands",
         "FriendSloppy.Features.Emotes",
         "FriendSloppy.Features.Emotes.Editor",

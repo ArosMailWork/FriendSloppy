@@ -21,6 +21,8 @@ namespace FriendSloppy.Audio
 
         [SerializeField] private SoundLibrary library;
 
+        public SoundLibrary Library => library;
+
         private void Awake()
         {
             if (Instance != null && Instance != this)

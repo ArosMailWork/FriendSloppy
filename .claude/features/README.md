@@ -16,6 +16,7 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Interact | [interact.md](interact.md) | Plug-and-play press-E interaction (`Features/Interact`): `PlayerInteract` feature, `InteractableBase`, sample `Door` + `PressButton`. |
 | Hand items | [hand-items.md](hand-items.md) | Pick up items, slots 1/2/3 + scroll, use (left mouse), throw (`Features/HandItems`): `PlayerInventory` feature + `Item`; hands lock + speed multiplier; CarryPlayer add-on. |
 | Interact label | [interact.md](interact.md) | Crosshair name/prompt label (`Features/InteractLabel`): `InteractTargetLabel` listens to `PlayerInteract.OnTargetInteractableChanged`. |
+| Item sounds | [item-sounds.md](item-sounds.md) | One `ItemSounds` component on an `Item` (`Features/ItemSounds`): impact / pickup / drop / throw / use / held + state loops, sounds picked by name (`SoundId` dropdown) from the `SoundLibrary`. |
 | Hands | [hands.md](hands.md) | Round floating hands (`Features/Hands`): `PlayerHands` feature + Animator (idle/walk blend, `PlayGesture(clip)` one-shot); builder `FriendSloppy/Hands/Build Assets`. |
 | Emotes | [emotes.md](emotes.md) | Radial emote wheel (hold G) playing networked gesture clips on the round hands (`Features/Emotes`): `PlayerEmotes`, `EmoteWheelUI`, `EmoteSO`/`EmoteLibrarySO`, builder `FriendSloppy/Emotes/Build Assets`. |
 | FPS test scene | [fps-test-scene.md](fps-test-scene.md) | Editor builder `Tools/FriendSloppy/Build FPS Test`: FPSPlayer prefab + FPSTest scene (host/client, crates, doors, button, hand ball) under `Samples/FPSTest`. |

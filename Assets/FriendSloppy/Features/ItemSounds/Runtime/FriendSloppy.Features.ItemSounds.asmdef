@@ -1,0 +1,24 @@
+{
+    "name": "FriendSloppy.Features.ItemSounds",
+    "rootNamespace": "FriendSloppy.Features.ItemSounds",
+    "references": [
+        "FriendSloppy.Core",
+        "FriendSloppy.Input",
+        "FriendSloppy.Networking",
+        "FriendSloppy.Audio",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "Mirror",
+        "FMODUnity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

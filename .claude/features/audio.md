@@ -12,7 +12,8 @@ Asmdef `FriendSloppy.Audio`, namespace `FriendSloppy.Audio`. References only `Mi
 | `FmodSoundManager` (+ `FmodSoundEntry`, `FmodParameterSetter`, `FmodParameterOverrides`) | Per-object named sound bank. One-shots fire-and-forget, loops tracked by name (`StopSound`, `SetParameter`). Local only. |
 | `DynamicAudioManager` | Self-installing singleton: discovers all FMOD buses, `SetBusVolume/GetBusVolume/SetBusMute` by friendly name. |
 | `SoundLibrary` | ScriptableObject name -> `EventReference`. Network id = stable FNV-1a hash of the name (`SoundLibrary.GetId`). |
-| `NetworkAudio` | Server -> all clients sound broadcast + client-local play. |
+| `NetworkAudio` | Server -> all clients sound broadcast + client-local play. `Library` getter. |
+| `SoundId` (+ `Audio/Editor/SoundIdDrawer`) | Serializable library name with an Inspector dropdown; `SoundLibrary.Default` finds the library (NetworkAudio, else `Resources/SoundLibrary`). Used by [item-sounds](item-sounds.md). |
 
 ## Setup
 1. Create a `SoundLibrary` (Create > FriendSloppy > Audio > Sound Library) and add `name -> event` entries. Server and clients must ship the same asset.

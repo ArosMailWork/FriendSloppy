@@ -1,0 +1,19 @@
+{
+    "name": "FriendSloppy.Audio.Editor",
+    "rootNamespace": "FriendSloppy.Audio.Editor",
+    "references": [
+        "FriendSloppy.Audio",
+        "FMODUnity"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

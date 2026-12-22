@@ -50,6 +50,9 @@ Throw release -> CmdThrowItem(vel, dir, force, torque) -> clamps -> Item.ServerT
 ## CarryPlayer add-on (`Features/CarryPlayer`, asmdef `FriendSloppy.Features.CarryPlayer`)
 `PlayerCarry : Item` (pick up a ragdolled player). It references Player, Interact and HandItems; Player knows nothing about it and signals through `PlayerController.StateChanged`. Delete the folder + the component to remove carrying.
 
+## Events (plug-ins, e.g. `Features/ItemSounds`)
+`Item.ServerPickedUp / ServerDropped / ServerHandEntered / ServerHandExited (PlayerInventory)`, `ServerThrown ()` (right before its drop), `UseTriggered (bool)` (every client). Pure notifications, raised after the matching virtual hook.
+
 ## Remove the feature
 Delete `Features/HandItems/` (and `Features/CarryPlayer/`, which depends on it), remove `PlayerInventory`/`Item` components from prefabs, delete `App/Runtime/HandItemsHudBinding.cs` + its line in `LocalPlayerBinder` and the asmdef references in App/UI. UI scripts `InteractionUIPanel`, `HeldItemActionPanel`, `ItemInfo/*` use `PlayerInventory/Item/SpawnableSO` directly: delete them too or they will not compile. Interact, Grab and Player keep working.
 

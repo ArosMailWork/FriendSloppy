@@ -24,6 +24,27 @@ namespace FriendSloppy.Audio
         [SerializeField] private List<Entry> entries = new List<Entry>();
 
         private Dictionary<int, EventReference> _byId;
+        private static SoundLibrary _resourcesDefault;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => _resourcesDefault = null;
+
+        /// <summary>
+        /// The one library for the whole game, found without scene wiring: the NetworkAudio instance's library,
+        /// else the asset at <c>Resources/SoundLibrary</c>. Null if neither exists.
+        /// </summary>
+        public static SoundLibrary Default
+        {
+            get
+            {
+                if (NetworkAudio.Instance != null && NetworkAudio.Instance.Library != null) return NetworkAudio.Instance.Library;
+                if (_resourcesDefault == null) _resourcesDefault = Resources.Load<SoundLibrary>("SoundLibrary");
+                return _resourcesDefault;
+            }
+        }
+
+        /// <summary>Entries in inspector order (used by the SoundId dropdown).</summary>
+        public IReadOnlyList<Entry> Entries => entries;
 
         /// <summary>Stable FNV-1a hash (string.GetHashCode differs between machines/runs).</summary>
         public static int GetId(string name)

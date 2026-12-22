@@ -41,6 +41,16 @@ namespace FriendSloppy.Features.HandItems
         [HideInInspector]
         public bool isInPocket;
 
+        // Plug-in hooks (e.g. ItemSounds). Server* events fire on the server only, after the matching virtual hook; no behaviour change.
+        public event Action<PlayerInventory> ServerPickedUp;
+        public event Action<PlayerInventory> ServerDropped;
+        public event Action<PlayerInventory> ServerHandEntered;
+        public event Action<PlayerInventory> ServerHandExited;
+        /// <summary>Server: a held item is about to be thrown (fires right before the drop it causes).</summary>
+        public event Action ServerThrown;
+        /// <summary>Client (every client, host included): the holder pressed (true) / released (false) use. Fires once per client.</summary>
+        public event Action<bool> UseTriggered;
+
         protected Rigidbody Rb;
 
         private readonly List<Collider> _allColliders = new List<Collider>();
@@ -336,6 +346,7 @@ namespace FriendSloppy.Features.HandItems
             if (!Holder.CanUseItem(isPressed)) return;
 
             OnUseItem(isPressed);
+            UseTriggered?.Invoke(isPressed);
             CmdUseItem(isPressed);
         }
 
@@ -377,6 +388,7 @@ namespace FriendSloppy.Features.HandItems
 
             if (Holder)
             {
+                ServerThrown?.Invoke();
                 ServerDrop();
             }
 
@@ -478,6 +490,7 @@ namespace FriendSloppy.Features.HandItems
             SetPickedUp(playerInventory);
             RpcPickup(playerInventory);
             OnPickedUp(playerInventory);
+            ServerPickedUp?.Invoke(playerInventory);
             ServerHandEnter(playerInventory);
         }
 
@@ -536,6 +549,7 @@ namespace FriendSloppy.Features.HandItems
             SetDropped(previousHolder);
             RpcDrop(previousHolder);
             OnDropped(previousHolder);
+            ServerDropped?.Invoke(previousHolder);
         }
 
         [ClientRpc]
@@ -630,6 +644,7 @@ namespace FriendSloppy.Features.HandItems
             SetHandEnter(playerInventory);
             RpcHandEnter(playerInventory);
             OnHandEnter(playerInventory);
+            ServerHandEntered?.Invoke(playerInventory);
         }
 
         [ClientRpc]
@@ -674,6 +689,7 @@ namespace FriendSloppy.Features.HandItems
             SetHandExit(playerInventory);
             RpcHandExit(playerInventory);
             OnHandExit(playerInventory);
+            ServerHandExited?.Invoke(playerInventory);
         }
 
         [ClientRpc]
@@ -743,6 +759,7 @@ namespace FriendSloppy.Features.HandItems
             if (Holder.isLocalPlayer) return;
 
             OnUseItem(isPressed);
+            UseTriggered?.Invoke(isPressed);
         }
 
         protected virtual void OnUseItem(bool isPressed)

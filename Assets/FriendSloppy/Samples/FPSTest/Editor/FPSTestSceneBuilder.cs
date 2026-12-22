@@ -662,6 +662,9 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var item = go.AddComponent<Item>();
             SetString(item, "interactableName", "Ball");
             SetString(item, "tooltipMessage", "[E] Pick Up");
+            // Item sounds: all slots left empty (silent) because the project has no FMOD events / SoundLibrary yet.
+            // Later: create Resources/SoundLibrary, add entries, then pick them in the ItemSounds dropdowns.
+            go.AddComponent<FriendSloppy.Features.ItemSounds.ItemSounds>();
         }
 
         private static void BuildNetworkManager(GameObject playerPrefab)

@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using FMODUnity;
+using UnityEngine;
+
+namespace FriendSloppy.Audio
+{
+    /// <summary>
+    /// Maps a friendly sound name to an FMOD <see cref="EventReference"/>. The network only carries the
+    /// 32-bit id (<see cref="GetId"/>), never a string path. Ids are a deterministic hash of the name, so
+    /// server and clients agree as long as they ship the same library asset; reordering entries is safe.
+    /// Create via Assets > Create > FriendSloppy > Audio > Sound Library.
+    /// </summary>
+    [CreateAssetMenu(fileName = "SoundLibrary", menuName = "FriendSloppy/Audio/Sound Library")]
+    public class SoundLibrary : ScriptableObject
+    {
+        [Serializable]
+        public struct Entry
+        {
+            public string name;
+            public EventReference eventRef;
+        }
+
+        [SerializeField] private List<Entry> entries = new List<Entry>();
+
+        private Dictionary<int, EventReference> _byId;
+
+        /// <summary>Stable FNV-1a hash (string.GetHashCode differs between machines/runs).</summary>
+        public static int GetId(string name)
+        {
+            unchecked
+            {
+                uint hash = 2166136261;
+                foreach (char c in name)
+                {
+                    hash = (hash ^ c) * 16777619;
+                }
+
+                return (int)hash;
+            }
+        }
+
+        public bool TryGet(string name, out EventReference eventRef) => TryGet(GetId(name), out eventRef);
+
+        public bool TryGet(int id, out EventReference eventRef)
+        {
+            EnsureLookup();
+            return _byId.TryGetValue(id, out eventRef);
+        }
+
+        /// <summary>Reverse lookup by FMOD event guid. Linear scan; intended for occasional calls.</summary>
+        public bool TryGetId(EventReference eventRef, out int id)
+        {
+            foreach (Entry entry in entries)
+            {
+                if (!string.IsNullOrEmpty(entry.name) && entry.eventRef.Guid == eventRef.Guid)
+                {
+                    id = GetId(entry.name);
+                    return true;
+                }
+            }
+
+            id = 0;
+            return false;
+        }
+
+        private void EnsureLookup()
+        {
+            if (_byId != null) return;
+
+            _byId = new Dictionary<int, EventReference>(entries.Count);
+            foreach (Entry entry in entries)
+            {
+                if (string.IsNullOrEmpty(entry.name)) continue;
+
+                if (!_byId.TryAdd(GetId(entry.name), entry.eventRef))
+                {
+                    Debug.LogError($"SoundLibrary '{name}': duplicate name or hash collision for '{entry.name}'.", this);
+                }
+            }
+        }
+
+        private void OnEnable() => _byId = null;
+
+        private void OnValidate() => _byId = null;
+    }
+}

@@ -1,0 +1,17 @@
+{
+    "name": "FriendSloppy.Audio",
+    "rootNamespace": "FriendSloppy.Audio",
+    "references": [
+        "Mirror",
+        "FMODUnity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

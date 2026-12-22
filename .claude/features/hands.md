@@ -1,21 +1,22 @@
 # Hands (round floating hands, animator base)
 
 Module `Assets/FriendSloppy/Features/Hands/`: `Runtime/` (asmdef `FriendSloppy.Features.Hands`, refs PlayerFeatures + Mirror) and
-`Editor/` (asmdef `...Hands.Editor`, Editor only). Cartoon co-op style: two spheres (no arms) driven by an Animator. Base of the
+`Editor/` (asmdef `...Hands.Editor`, Editor only). Cartoon co-op style: two spheres (no arms). Locomotion motion is procedural (`HandMotion`), the Animator only plays gestures. Base of the
 Emotes feature ([emotes.md](emotes.md)): plays any `AnimationClip` one-shot.
 
 ## Files
 - `Runtime/PlayerHands.cs`: `IPlayerFeature` on `HandsRoot`.
+- `Runtime/HandMotion.cs`: procedural motion layers (below), component on `HandsRoot`, optional (no component = static hands).
 - `Editor/HandsAssetBuilder.cs`: menu `FriendSloppy/Hands/Build Assets`, or `HandsAssetBuilder.Build()` (returns the prefab). Idempotent.
-- `Runtime/Generated/` (output, rebuildable): `HandMaterial.mat` (URP Lit, white), `Hands_Idle.anim` (loop), `Hands_Walk.anim` (loop),
+- `Runtime/Generated/` (output, rebuildable): `HandMaterial.mat` (URP Lit, white), `Hands_Rest.anim` (static rest pose),
   `Hands_GesturePlaceholder.anim`, `HandsAnimator.controller`, `Hands.prefab`.
 
 ## Rig
 `HandsRoot` (Animator + PlayerHands) under the player's `ViewPoint` (follows pitch/yaw on every copy) with `Hand_L`, `Hand_R`
-(sphere 0.12 m, no collider, at +-0.22, -0.22, 0.4). Clips animate `localPosition`/`localScale` of paths `Hand_L` / `Hand_R`.
+(sphere 0.12 m, no collider, at +-0.22, -0.22, 0.4). Clips animate `localPosition`/`localScale` (rotation is never animated: `HandMotion` owns it) of paths `Hand_L` / `Hand_R`.
 
 ## Animator
-Base layer: `Locomotion` (1D blend tree Idle(0)/Walk(1) on float `Speed`) and `Gesture` (placeholder clip).
+Base layer: `Locomotion` (static `Hands_Rest` clip, no parameters) and `Gesture` (placeholder clip).
 AnyState -[trigger `Gesture`]-> Gesture (can transition to itself = restart); Gesture -[exit time 1]-> Locomotion;
 Gesture -[trigger `StopGesture`]-> Locomotion.
 
@@ -25,9 +26,24 @@ Gesture -[trigger `StopGesture`]-> Locomotion.
 - `void StopGesture()`, `bool IsGesturePlaying`, `event Action GestureFinished` (also fired by StopGesture).
 - `Transform LeftHand, RightHand`; `void RefreshTint()` (re-reads `IHandTint`, call when the colour changes); `void SetAnimating(bool)`
   (pause/resume the Animator).
-- `Speed` = horizontal root position delta / dt / `maxSpeed` (position, not Rigidbody velocity: remote copies are kinematic).
 - Tint: first `IHandTint` on the player -> `MaterialPropertyBlock` (`_BaseColor` + `_Color`) on `handRenderers`, at Init.
 - `enabled = false` hides the hands and stops the Animator (feature off).
+
+## Procedural motion (`HandMotion`)
+`LateUpdate` (after the Animator wrote the pose) adds an offset (position, rotation, scale) to `Hand_L`/`Hand_R`. Works on every copy:
+velocity comes from the root position delta (remote copies are kinematic), look from the HandsRoot world yaw/pitch. Weight fades to 0
+(`gestureFade`) while `PlayerHands.IsGesturePlaying`, so gesture clips play unmodified, then fades back. If the Animator is off
+(`SetAnimating(false)`) the last offset is undone first, so it never piles up. All values below are serialized, grouped per layer:
+1. **Breath** (`period`, `height`, `swell`, `tilt`): slow sin on y + scale + pitch, hands out of phase, fades while walking.
+2. **Walk** (`strideLength`, `fullSpeed`, `sprintSpeed`, `sprintMultiplier`, `amplitude` xyz, `roll`, `easeIn`): phase advances by smoothed
+   distance travelled / `strideLength` (steps sync with the ground, keeps running while the amplitude eases out). Figure-8: x = sin p,
+   y = sin 2p, z = cos p, hands half a cycle apart (arm swing). Amplitude = smoothstep(speed/`fullSpeed`) x sprint multiplier.
+3. **Sway** (`gain`, `max`, `settleTime`, `rotation`): yaw/pitch change pushes the hands the opposite way, critically damped spring returns.
+4. **Tilt** (`gain`, `roll`, `maxAccel`, `follow`): hands trail strafe/forward acceleration (offset + roll).
+5. **Air** (`groundCheck`, `lift`, `landKick`, `minFall`, `stiffness`, `damping`): grounded = ray down from the view point
+   (`PlayerController` exposes no grounded flag; length must exceed eye height ~2.1 m, 1.5 m crouched). Airborne: hands float up `lift`;
+   landing kicks an underdamped spring down by fall speed (ignored below `minFall`).
+Damping is frame-rate independent (`1 - exp(-k dt)`, SmoothDamp, spring step capped at 33 ms). Add a layer = add its offset in `Evaluate`.
 
 ## Prefab setup
 `HandsAssetBuilder` rest pose (`RestLeft`, `RestRight`, `HandSize`, hand names) is public: the Emotes builder starts/ends its clips there.
@@ -43,7 +59,8 @@ every property you touch for the whole clip) -> `hands.PlayGesture(clip)`. A loo
   DOTween). That component is not on the FPS test player; if used with these hands set `handBones` = `Hand_R`/`Hand_L` and wrap the press
   in `SetAnimating(false)` / `SetAnimating(true)`.
 - HandItems/Interact are untouched. A held item and the hands show at once (no hiding yet).
-- Not run in Unity when written: verify by running the builder.
+- Not run in Unity when written: verify by running the builder. After pulling this change run `FriendSloppy/Hands/Build Assets` (it deletes
+  the old `Hands_Idle`/`Hands_Walk` clips, adds `Hands_Rest` and `HandMotion` to the prefab), then the FPS test builder.
 
 ## Remove
 Delete `Features/Hands/`, the `HandsAssetBuilder` lines in `FPSTestSceneBuilder` (+ asmdef refs) and the Hands instance on the prefab.

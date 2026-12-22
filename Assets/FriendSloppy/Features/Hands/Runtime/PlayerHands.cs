@@ -1,4 +1,4 @@
-// Hands feature: two floating round hands under the ViewPoint, animated by an Animator (idle/walk blend + one-shot gesture clips).
+// Hands feature: two floating round hands under the ViewPoint, animated by an Animator for gestures only; locomotion motion is procedural (HandMotion, sibling component).
 // Extend: call PlayGesture(clip) from another feature (e.g. Emotes). It never claims the hands lock; callers decide.
 using System;
 using FriendSloppy.PlayerFeatures;
@@ -15,15 +15,9 @@ namespace FriendSloppy.Features.Hands
         [SerializeField] private Renderer[] handRenderers; // renderers tinted by IHandTint
         [SerializeField] private AnimationClip placeholderClip; // clip inside the controller's Gesture state that PlayGesture swaps
 
-        [Header("Locomotion")]
-        [SerializeField] private float maxSpeed = 5f;      // horizontal speed (m/s) that counts as full walk (Speed = 1)
-        [SerializeField] private float speedDamp = 0.1f;   // smoothing time of the Speed parameter (s)
-
-        private const string SpeedParam = "Speed";
         private const string GestureTrigger = "Gesture";
         private const string StopTrigger = "StopGesture";
         private const string GestureState = "Gesture";
-        private static readonly int SpeedId = Animator.StringToHash(SpeedParam);
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP Lit
         private static readonly int ColorId = Shader.PropertyToID("_Color");         // built-in fallback
 
@@ -31,7 +25,6 @@ namespace FriendSloppy.Features.Hands
         private Animator _animator;
         private AnimatorOverrideController _override;
         private MaterialPropertyBlock _block;
-        private Vector3 _lastPos;
         private bool _seenGesture;     // the Gesture state was entered since PlayGesture
         private float _gestureTimeout; // Time.time after which the gesture counts as finished even if never seen (animator off/culled)
 
@@ -44,7 +37,6 @@ namespace FriendSloppy.Features.Hands
         {
             _ctx = context;
             _animator = GetComponent<Animator>();
-            _lastPos = _ctx.Root.transform.position;
 
             // The override controller lets PlayGesture swap the placeholder clip without touching the shared controller asset.
             if (_animator.runtimeAnimatorController != null && placeholderClip != null)
@@ -53,6 +45,8 @@ namespace FriendSloppy.Features.Hands
                 _animator.runtimeAnimatorController = _override;
             }
 
+            HandMotion motion = GetComponent<HandMotion>(); // optional: absent = no procedural motion
+            if (motion != null) motion.Init(this, _ctx.Root.transform);
             RefreshTint();
         }
 
@@ -134,14 +128,6 @@ namespace FriendSloppy.Features.Hands
         private void Update()
         {
             if (_ctx == null) return;
-
-            // Speed from the root's position delta: remote copies are kinematic, their Rigidbody velocity is always zero.
-            Vector3 pos = _ctx.Root.transform.position;
-            Vector3 delta = pos - _lastPos;
-            _lastPos = pos;
-            delta.y = 0f;
-            float speed = Time.deltaTime > 0f ? delta.magnitude / Time.deltaTime : 0f;
-            _animator.SetFloat(SpeedId, Mathf.Clamp01(speed / Mathf.Max(0.01f, maxSpeed)), speedDamp, Time.deltaTime);
 
             if (!IsGesturePlaying) return;
 

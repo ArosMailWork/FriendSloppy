@@ -1,4 +1,4 @@
-// Editor tool: FriendSloppy/Hands/Build Assets (or HandsAssetBuilder.Build()) generates material, clips, AnimatorController and Hands.prefab
+// Editor tool: FriendSloppy/Hands/Build Assets (or HandsAssetBuilder.Build()) generates material, clips (rest pose + gesture placeholder), AnimatorController and Hands.prefab
 // in Features/Hands/Runtime/Generated. Idempotent: existing assets are updated in place (GUIDs stay).
 // Extend: add clips with MakeClip(...) + Curve(...); to change the rest pose edit the constants below.
 // Docs: .claude/features/hands.md
@@ -31,10 +31,11 @@ namespace FriendSloppy.Features.Hands.Editor
         {
             EnsureFolder(GeneratedDir);
             Material mat = BuildMaterial();
-            AnimationClip idle = BuildIdle();
-            AnimationClip walk = BuildWalk();
+            DeleteObsolete("Hands_Idle.anim"); // old Animator locomotion, replaced by procedural HandMotion
+            DeleteObsolete("Hands_Walk.anim");
+            AnimationClip rest = BuildRest();
             AnimationClip gesture = BuildPlaceholder();
-            AnimatorController controller = BuildController(idle, walk, gesture);
+            AnimatorController controller = BuildController(rest, gesture);
             GameObject prefab = BuildPrefab(mat, controller, gesture);
             AssetDatabase.SaveAssets();
             return prefab;
@@ -61,25 +62,16 @@ namespace FriendSloppy.Features.Hands.Editor
 
         // ------------------------------------------------------------------ clips
 
-        private static AnimationClip BuildIdle()
+        private static AnimationClip BuildRest()
         {
-            AnimationClip clip = MakeClip("Hands_Idle", true);
-            // Gentle breathing: hands float up/down 1 cm and swell slightly, out of phase (3 s loop).
-            Pose(clip, LeftName, RestLeft, 3f, y: new[] { 0f, 0.01f, 0f }, scale: new[] { 1f, 1.04f, 1f });
-            Pose(clip, RightName, RestRight, 3f, y: new[] { 0.005f, 0f, 0.005f }, scale: new[] { 1.02f, 1f, 1.02f });
+            AnimationClip clip = MakeClip("Hands_Rest", true);
+            // Static rest pose (locomotion state). All movement on top of it comes from HandMotion.
+            Pose(clip, LeftName, RestLeft, 1f);
+            Pose(clip, RightName, RestRight, 1f);
             return Save(clip);
         }
 
-        private static AnimationClip BuildWalk()
-        {
-            AnimationClip clip = MakeClip("Hands_Walk", true);
-            // Bob + sway: hands dip twice per second, shift sideways and swing forward/back in opposite phase (1 s loop).
-            Pose(clip, LeftName, RestLeft, 1f, y: new[] { 0f, -0.03f, 0f, -0.03f, 0f }, x: new[] { 0f, 0.02f, 0f, -0.02f, 0f },
-                z: new[] { 0f, 0.04f, 0f, -0.04f, 0f });
-            Pose(clip, RightName, RestRight, 1f, y: new[] { 0f, -0.03f, 0f, -0.03f, 0f }, x: new[] { 0f, 0.02f, 0f, -0.02f, 0f },
-                z: new[] { 0f, -0.04f, 0f, 0.04f, 0f });
-            return Save(clip);
-        }
+        private static void DeleteObsolete(string fileName) => AssetDatabase.DeleteAsset(GeneratedDir + "/" + fileName);
 
         private static AnimationClip BuildPlaceholder()
         {
@@ -168,27 +160,22 @@ namespace FriendSloppy.Features.Hands.Editor
         // ------------------------------------------------------------------ controller
 
         /// <summary>
-        /// Base layer: "Locomotion" (1D blend tree Idle/Walk on float Speed) and "Gesture" (placeholder clip).
+        /// Base layer: "Locomotion" (static rest pose clip) and "Gesture" (placeholder clip).
         /// AnyState -[Gesture]-> Gesture (restarts when already playing); Gesture -[exit time]-> Locomotion; Gesture -[StopGesture]-> Locomotion.
         /// </summary>
-        private static AnimatorController BuildController(AnimationClip idle, AnimationClip walk, AnimationClip gesture)
+        private static AnimatorController BuildController(AnimationClip rest, AnimationClip gesture)
         {
             string path = GeneratedDir + "/HandsAnimator.controller";
             var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
             if (controller == null) controller = AnimatorController.CreateAnimatorControllerAtPath(path);
             else ClearController(controller, path);
 
-            controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
             controller.AddParameter("Gesture", AnimatorControllerParameterType.Trigger);
             controller.AddParameter("StopGesture", AnimatorControllerParameterType.Trigger);
 
             AnimatorStateMachine sm = controller.layers[0].stateMachine;
-            AnimatorState locomotion = controller.CreateBlendTreeInController("Locomotion", out BlendTree tree);
-            tree.blendType = BlendTreeType.Simple1D;
-            tree.blendParameter = "Speed";
-            tree.useAutomaticThresholds = false;
-            tree.AddChild(idle, 0f);
-            tree.AddChild(walk, 1f);
+            AnimatorState locomotion = sm.AddState("Locomotion");
+            locomotion.motion = rest;
             sm.defaultState = locomotion;
 
             AnimatorState gestureState = sm.AddState("Gesture");
@@ -238,6 +225,7 @@ namespace FriendSloppy.Features.Hands.Editor
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
+            root.AddComponent<HandMotion>(); // procedural locomotion motion; PlayerHands.Init wires it
             var hands = root.AddComponent<PlayerHands>();
             var so = new SerializedObject(hands);
             so.FindProperty("leftHand").objectReferenceValue = left;

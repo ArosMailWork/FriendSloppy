@@ -51,7 +51,7 @@ Core <- Input, Audio, VFX, Networking, Lobby <- Interaction(Items+Inventory) <- 
 - wait_tasks truncates reports at ~5k chars. Full report: last long assistant text in `C:\Users\APC\.claude\projects\C--Users-APC-AppData-Roaming-local-agentdesk-app-worktrees-<taskId>\*.jsonl`.
 
 - Worker reports saved in `docs/reports/W*.md`.
-- Pre-existing: Packages/manifest.json lacks inputsystem/URP/localization although code uses them - Sếp to verify.
+- Manifest fixed 2026-12-22 (230d379): added inputsystem 1.17.0, URP 17.3.0, localization 1.5.8, test-framework 1.6.0, ugui 2.0.0 (editor 6000.3.1f1 bundled versions). Compile errors readable from %LOCALAPPDATA%/Unity/Editor/Editor.log.
 - Merge order wave1: W1a -> W1c -> W1b (W1a+W1c both add usings in Item.cs/PlayerInventory.cs/InteractableBase.cs: trivial conflicts).
 - W1a note: namespace FriendSloppy.Input shadows UnityEngine.Input inside FriendSloppy.* namespaces; use UnityEngine.Input explicitly.
 - W1c: SFXPhysicsObject now server-only collision SFX (ServerPlayHit); NetworkAudio/NetworkVfx are scene objects with NetworkIdentity, RPC by FNV-1a int id.

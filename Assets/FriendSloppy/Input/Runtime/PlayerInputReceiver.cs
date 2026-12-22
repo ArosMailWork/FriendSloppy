@@ -12,7 +12,6 @@ namespace FriendSloppy.Input
         Crouch = 1 << 1,
         Sprint = 1 << 2,
         Interact = 1 << 3,
-        Zoom = 1 << 4,
         UseItem = 1 << 5,
         ThrowItem = 1 << 6,
         EmoteWheel = 1 << 7,
@@ -154,16 +153,6 @@ namespace FriendSloppy.Input
             InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
         }
 
-        public void OnZoom(InputAction.CallbackContext context)
-        {
-            if (context.performed || context.canceled) SetButton(InputButton.Zoom, context.ReadValueAsButton());
-
-            if (InputEvents.ActiveLayer == InputLayer.Default && (context.performed || context.canceled))
-                InputEvents.UpdateZoom(context.ReadValueAsButton());
-
-            InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
-        }
-
         public void OnItemSelect(InputAction.CallbackContext context)
         {
             if (InputEvents.ActiveLayer != InputLayer.Default || !context.performed) return;
@@ -253,8 +242,10 @@ namespace FriendSloppy.Input
         {
             if (context.performed || context.canceled) SetButton(InputButton.Ping, context.ReadValueAsButton());
 
-            if (InputEvents.ActiveLayer != InputLayer.Default) return;
-            if (context.performed) InputEvents.UpdatePing(context.ReadValueAsButton());
+            // The release is always forwarded, so a layer change while the button is held cannot leave it stuck.
+            bool isPressed = context.ReadValueAsButton();
+            if (isPressed && InputEvents.ActiveLayer != InputLayer.Default) return;
+            if (context.performed || context.canceled) InputEvents.UpdatePing(isPressed);
         }
 
         public void OnSkipUI(InputAction.CallbackContext context)

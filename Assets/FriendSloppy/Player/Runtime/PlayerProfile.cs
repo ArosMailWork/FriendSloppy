@@ -9,9 +9,10 @@ using FriendSloppy.Lobby;
 
 namespace FriendSloppy.Player
 {
-    public class PlayerProfile : NetworkBehaviour, IHandTint
+    public class PlayerProfile : NetworkBehaviour, IHandTint, IPlayerName
     {
         [SyncVar] public string playerName;
+        string IPlayerName.PlayerName => playerName;
         [SyncVar] public ulong steamId;
         [SyncVar] public Texture2D steamProfilePicture;
 

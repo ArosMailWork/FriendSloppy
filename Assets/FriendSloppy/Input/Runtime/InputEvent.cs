@@ -23,7 +23,6 @@ namespace FriendSloppy.Input
         private static bool _isUseItemPressed;
         private static bool _isThrowItemPressed;
         private static bool _isGrabPressed;
-        private static bool _isZoomPressed;
         private static bool _isJumpPressed;
         private static bool _isCrouchPressed;
         private static bool _isSprintPressed;
@@ -36,7 +35,6 @@ namespace FriendSloppy.Input
         public static bool IsUseItemPressed => _isUseItemPressed;
         public static bool IsThrowItemPressed => _isThrowItemPressed;
         public static bool IsGrabPressed => _isGrabPressed;
-        public static bool IsZoomPressed => _isZoomPressed;
         public static bool IsJumpPressed => _isJumpPressed;
         public static bool IsCrouchPressed => _isCrouchPressed;
         public static bool IsSprintPressed => _isSprintPressed;
@@ -55,7 +53,6 @@ namespace FriendSloppy.Input
         public static Action<bool> OnThrowItemEvent;
         public static Action<bool> OnUseItemEvent;
         public static Action<bool> OnGrabEvent;
-        public static Action<bool> OnZoomEvent;
         public static Action<int> OnItemSelectEvent;
         public static Action<int> OnScrollEvent;
         public static Action OnConsoleEvent;
@@ -65,7 +62,7 @@ namespace FriendSloppy.Input
         public static Action OnF2Event;
         public static Action OnF3Event;
         public static Action OnF4Event;
-        public static Action OnPingEvent;
+        public static Action<bool> OnPingEvent;
         public static Action<bool> OnPushToTalkEvent;
         public static Action<bool> OnAnyInputEvent;
         public static Action<bool> OnSkipUIEvent;
@@ -103,12 +100,6 @@ namespace FriendSloppy.Input
             OnGrabEvent?.Invoke(isPressed);
         }
 
-        public static void UpdateZoom(bool isPressed)
-        {
-            _isZoomPressed = isPressed;
-            OnZoomEvent?.Invoke(isPressed);
-        }
-
         public static void UpdateJump(bool isPressed)
         {
             _isJumpPressed = isPressed;
@@ -136,7 +127,7 @@ namespace FriendSloppy.Input
         public static void UpdatePing(bool isPressed)
         {
             _isPingPressed = isPressed;
-            OnPingEvent?.Invoke();
+            OnPingEvent?.Invoke(isPressed);
         }
 
         public static void UpdateSkipUI(bool isPressed)

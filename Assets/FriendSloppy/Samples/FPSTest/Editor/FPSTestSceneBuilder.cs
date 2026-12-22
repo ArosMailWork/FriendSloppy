@@ -14,6 +14,7 @@ using FriendSloppy.Features.Hands.Editor;
 using FriendSloppy.Features.Interact;
 using FriendSloppy.Features.SlamStagger;
 using FriendSloppy.Features.InteractLabel;
+using FriendSloppy.Features.Ping;
 using FriendSloppy.Features.VoiceIcons;
 using FriendSloppy.Features.Weapons;
 using FriendSloppy.Input;
@@ -332,6 +333,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var emotes = root.AddComponent<PlayerEmotes>();
             SetObject(emotes, "library", emoteLibrary);
 
+            root.AddComponent<PlayerPing>(); // middle mouse: tap / double tap / hold wheel
+
             SetLayerRecursive(root, _playerLayer);
             string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
@@ -496,6 +499,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
             BuildGrabHud(canvasGo);
             BuildEmoteWheel(canvasGo);
+            BuildPingHud(canvasGo);
         }
 
         /// <summary>Under the crosshair: throw charge bar (while Q is held) + "Too heavy" hint (Grab module).</summary>
@@ -571,6 +575,37 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             SetObject(component, "centerText", centre);
             SetObject(component, "font", LoadFont("Rolade-Bold"));
             Report.Add("HUD: EmoteWheel (hold the emote key, move the mouse, release)");
+        }
+
+        /// <summary>Ping markers (drawn behind the rest of the HUD) + the ping wheel (Ping module).</summary>
+        private static void BuildPingHud(GameObject canvasGo)
+        {
+            var markers = new GameObject("PingMarkers", typeof(RectTransform));
+            markers.transform.SetParent(canvasGo.transform, false);
+            markers.transform.SetAsFirstSibling();
+            var markersRect = (RectTransform)markers.transform;
+            markersRect.anchorMin = Vector2.zero;
+            markersRect.anchorMax = Vector2.one;
+            markersRect.offsetMin = markersRect.offsetMax = Vector2.zero;
+
+            var hud = canvasGo.AddComponent<PingHud>();
+            SetObject(hud, "container", markersRect);
+            SetObject(hud, "titleFont", LoadFont("Rolade-Bold"));
+            SetObject(hud, "infoFont", LoadFont("Rolade-Medium"));
+            SetObject(hud, "worldMaterial", SaveMaterial(GeneratedDir + "/Materials/PingBeam.mat", Shader.Find("Universal Render Pipeline/Unlit"), Color.white));
+
+            var wheel = new GameObject("PingWheel", typeof(RectTransform));
+            wheel.transform.SetParent(canvasGo.transform, false);
+            var rect = (RectTransform)wheel.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = Vector2.zero;
+            var centre = MakeLabelText(wheel.transform, "SelectedPing", 30f, FontStyles.Bold, Vector2.zero);
+
+            var component = canvasGo.AddComponent<PingWheelUI>();
+            SetObject(component, "root", rect);
+            SetObject(component, "centerText", centre);
+            SetObject(component, "font", LoadFont("Rolade-Bold"));
+            Report.Add("HUD: PingHud + PingWheel (middle mouse: tap = ping, double tap = danger, hold = wheel)");
         }
 
         private static TextMeshProUGUI MakeLabelText(Transform parent, string name, float size, FontStyles style, Vector2 position)

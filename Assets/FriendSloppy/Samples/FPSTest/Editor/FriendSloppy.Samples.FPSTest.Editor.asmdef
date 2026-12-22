@@ -10,6 +10,7 @@
         "FriendSloppy.Networking",
         "FriendSloppy.Features.Interact",
         "FriendSloppy.Features.InteractLabel",
+        "FriendSloppy.Features.Ping",
         "FriendSloppy.Features.Grab",
         "FriendSloppy.Features.HandItems",
         "FriendSloppy.Features.ItemSounds",

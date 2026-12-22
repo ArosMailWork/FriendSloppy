@@ -13,7 +13,7 @@ HOLD right mouse on a prop (spherecast from `ViewPoint`) = carry it, release = d
 - `GrabHud.cs` (on the HUD canvas): charge bar + "Too heavy" text, polls `PlayerGrabber.Local`.
 
 ## Controls
-`InputEvents.OnGrabEvent` (Grab action: right mouse / gamepad left trigger; press = grab, release = drop), `OnThrowItemEvent` (Q: charge/throw, only while grabbing), `OnScrollEvent` (distance). Only while `InputLayer.Default`. Left mouse (`UseItem`) is NOT used by Grab any more (held items use it). Zoom moved to middle mouse. Q ownership: while an Item is in the hand the inventory owns Q (and Grab cannot start: hands lock); while grabbing Grab owns the hands and the inventory has no item, see [hand-items.md](hand-items.md).
+`InputEvents.OnGrabEvent` (Grab action: right mouse / gamepad left trigger; press = grab, release = drop), `OnThrowItemEvent` (Q: charge/throw, only while grabbing), `OnScrollEvent` (distance). Only while `InputLayer.Default`. Left mouse (`UseItem`) is NOT used by Grab any more (held items use it). Q ownership: while an Item is in the hand the inventory owns Q (and Grab cannot start: hands lock); while grabbing Grab owns the hands and the inventory has no item, see [hand-items.md](hand-items.md).
 
 ## Network flow (server-authoritative)
 ```
@@ -61,5 +61,4 @@ Delete `Assets/FriendSloppy/Features/Grab/`, remove `Grabbable`/`PlayerGrabber`/
 - Holder lag: the target is sent at `sendRate` over an unreliable channel; the server keeps the last one (silence > 1.5 s drops the holder).
 - A late server grant after the client gave up is released by the safety net in `PlayerGrabber.Update`.
 - The holder player's collisions with the prop are ignored on every copy while held (reconciled each LateUpdate from the SyncList).
-- Gamepad left trigger is bound to both Grab and Zoom (kept as requested); rebind one in Settings.
 - `HandBall` (Item) stays kinematic after an inventory throw in the test scene (seen live; HandItems is untouched by this change).

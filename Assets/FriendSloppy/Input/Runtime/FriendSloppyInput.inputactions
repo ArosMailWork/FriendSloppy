@@ -60,15 +60,6 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Zoom",
-                    "type": "Button",
-                    "id": "0ca34099-9d8a-4e05-b193-8670000e231c",
-                    "expectedControlType": "Button",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false
-                },
-                {
                     "name": "Grab",
                     "type": "Button",
                     "id": "7b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d",
@@ -383,17 +374,6 @@
                 },
                 {
                     "name": "",
-                    "id": "688a6d69-310d-410b-b003-55820e416708",
-                    "path": "<Mouse>/middleButton",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Keyboard&Mouse",
-                    "action": "Zoom",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "8c2d3e4f-5061-4b7c-9d8e-0f1a2b3c4d5e",
                     "path": "<Mouse>/rightButton",
                     "interactions": "",
@@ -411,17 +391,6 @@
                     "processors": "",
                     "groups": "Gamepad",
                     "action": "Grab",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "44c28d48-f21f-4a4a-bf11-4736bc30fb4a",
-                    "path": "<Gamepad>/leftTrigger",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "Gamepad",
-                    "action": "Zoom",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

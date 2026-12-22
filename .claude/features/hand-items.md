@@ -11,7 +11,7 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 | 1 / 2 / 3 (`OnItemSelectEvent`) | swap the hand with that pocket slot (empty hand: take it, empty slot: stash) |
 | Scroll (`OnScrollEvent`) | swap with the next / previous filled pocket slot |
 | Left mouse (`OnUseItemEvent`) | `Item.OnUseItem(bool)` of the held item (press and release) |
-| Throw key (`OnThrowItemEvent`) | hold to charge (`OnThrowChargeChanged`), release to throw; Zoom (middle mouse) cancels. Only while an Item is in the hand: while the player GRABS a prop (right mouse, see [grab.md](grab.md)) the same key charges the grab throw instead |
+| Throw key (`OnThrowItemEvent`) | hold to charge (`OnThrowChargeChanged`), release to throw; right mouse (`OnGrabEvent` press) cancels. Only while an Item is in the hand: while the player GRABS a prop (right mouse, see [grab.md](grab.md)) the same key charges the grab throw instead |
 
 ## Hands lock and blocking
 - While an item is in the hand `PlayerInventory` owns the hands (`context.TryClaimHands(this)`), released when the hand is empty. Because of that Grab (right mouse) does nothing while an item is held, and while Grab owns the hands the inventory has no held item, so Q belongs to exactly one of them (the hands lock decides). Left mouse stays with `Item.OnUseItem`.

@@ -100,6 +100,7 @@ GameObject:
   m_Component:
   - component: {fileID: 9104263461754015117}
   - component: {fileID: 2283281272208603259}
+  - component: {fileID: 7855191164269496583}
   - component: {fileID: 8687598492875055286}
   m_Layer: 0
   m_Name: Hands
@@ -147,6 +148,49 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &7855191164269496583
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4592956411678861422}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0cd3f55cde9b40309b8f50d99125beb5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.Hands::FriendSloppy.Features.Hands.HandMotion
+  gestureFade: 8
+  breath:
+    period: 3.5
+    height: 0.008
+    swell: 0.03
+    tilt: 1.5
+  walk:
+    strideLength: 1.7
+    fullSpeed: 5
+    sprintSpeed: 8
+    sprintMultiplier: 1.6
+    amplitude: {x: 0.025, y: 0.02, z: 0.035}
+    roll: 6
+    easeIn: 8
+  sway:
+    gain: 0.0025
+    max: 0.07
+    settleTime: 0.12
+    rotation: 120
+  tilt:
+    gain: 0.004
+    roll: 1.2
+    maxAccel: 15
+    follow: 10
+  air:
+    groundCheck: 2.4
+    lift: 0.03
+    landKick: 0.08
+    minFall: 2
+    stiffness: 140
+    damping: 9
 --- !u!114 &8687598492875055286
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -165,8 +209,6 @@ MonoBehaviour:
   - {fileID: 5851878521845450684}
   - {fileID: 992721147826131220}
   placeholderClip: {fileID: 7400000, guid: ff13a0aa1e3cd3a4b9e8043db6597353, type: 2}
-  maxSpeed: 5
-  speedDamp: 0.1
 --- !u!1 &8685742198825189361
 GameObject:
   m_ObjectHideFlags: 0

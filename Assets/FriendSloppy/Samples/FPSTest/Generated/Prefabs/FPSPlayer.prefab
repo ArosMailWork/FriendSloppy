@@ -1,36 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1 &1671828859028431539
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 9069463730396853919}
-  m_Layer: 8
-  m_Name: Hand
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &9069463730396853919
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1671828859028431539}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.3, y: -0.25, z: 0.5}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1816917670131581579}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &4205686766047849798
 GameObject:
   m_ObjectHideFlags: 0
@@ -180,6 +149,7 @@ GameObject:
   - component: {fileID: 824082605642814997}
   - component: {fileID: 8472509679848886921}
   - component: {fileID: 7381441227901492459}
+  - component: {fileID: 3363832079242863929}
   m_Layer: 8
   m_Name: FPSPlayer
   m_TagString: Untagged
@@ -343,6 +313,7 @@ MonoBehaviour:
   remotePitchLerp: 20
   pitchSendInterval: 0.1
   lockCursorWhilePlaying: 1
+  getUpDuration: 0.6
   sfxPhysicsObject: {fileID: 0}
   hasBody: 0
   serverVelocity: {x: 0, y: 0, z: 0}
@@ -392,6 +363,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FriendSloppy.Player::FriendSloppy.Player.StaggerImpactDetector
   momentumThreshold: 35
+  minPropSpeed: 3
+  ownPropGrace: 0.5
   knockPerMomentum: 0.08
   minKnockSpeed: 3
   maxKnockSpeed: 9
@@ -499,7 +472,7 @@ MonoBehaviour:
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
-  handTransform: {fileID: 9069463730396853919}
+  handTransform: {fileID: 928211236942023118}
   pocketTransform: {fileID: 2980754580710351958}
   throwPosition: {fileID: 3064597568415239041}
   playerHands: {fileID: 0}
@@ -665,22 +638,6 @@ MonoBehaviour:
         m_CallState: 2
     m_ActionId: c5c58eca-5512-47ba-9a21-2eae8d33cbd6
     m_ActionName: Player/Interact
-  - m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 824082605642814997}
-        m_TargetAssemblyTypeName: FriendSloppy.Input.PlayerInputReceiver, FriendSloppy.Input
-        m_MethodName: OnZoom
-        m_Mode: 0
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: 
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
-    m_ActionId: 0ca34099-9d8a-4e05-b193-8670000e231c
-    m_ActionName: Player/Zoom
   - m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 824082605642814997}
@@ -974,6 +931,23 @@ MonoBehaviour:
   deadzone: 40
   maxRadius: 150
   serverCooldown: 0.5
+--- !u!114 &3363832079242863929
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7144573353514171412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22fa029b13374bdaae10c1e54023dc4e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.Ping::FriendSloppy.Features.Ping.PlayerPing
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  deadzone: 40
+  maxRadius: 150
 --- !u!1 &7619116429316547226
 GameObject:
   m_ObjectHideFlags: 0
@@ -1003,7 +977,6 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 9069463730396853919}
   - {fileID: 3064597568415239041}
   - {fileID: 1364528509497003262}
   m_Father: {fileID: 6363517785978349413}
@@ -1059,6 +1032,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 8
       objectReference: {fileID: 0}
+    - target: {fileID: 7195891429704681616, guid: a138b1c22198886498d186ba7a1c9b01, type: 3}
+      propertyPath: m_Layer
+      value: 8
+      objectReference: {fileID: 0}
     - target: {fileID: 8685742198825189361, guid: a138b1c22198886498d186ba7a1c9b01, type: 3}
       propertyPath: m_Layer
       value: 8
@@ -1108,6 +1085,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a138b1c22198886498d186ba7a1c9b01, type: 3}
+--- !u!4 &928211236942023118 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6941941627445856445, guid: a138b1c22198886498d186ba7a1c9b01, type: 3}
+  m_PrefabInstance: {fileID: 7833747750307807603}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &1364528509497003262 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 9104263461754015117, guid: a138b1c22198886498d186ba7a1c9b01, type: 3}

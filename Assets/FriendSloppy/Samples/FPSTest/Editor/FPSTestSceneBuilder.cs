@@ -286,7 +286,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
             // Child objects.
             Transform viewPoint = NewChild(root.transform, "ViewPoint", new Vector3(0f, EyeHeight, 0f));
-            Transform hand = NewChild(viewPoint, "Hand", new Vector3(0.3f, -0.25f, 0.5f));
             Transform throwPoint = NewChild(viewPoint, "ThrowPoint", new Vector3(0f, 0f, 0.5f));
             Transform pocket = NewChild(root.transform, "Pocket", Vector3.zero);
             BuildBodyVisual(root.transform);
@@ -310,7 +309,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var grabber = root.AddComponent<PlayerGrabber>();
             SetMask(grabber, "aimMask", ~(1 << LayerMask.NameToLayer("Ignore Raycast"))); // includes the Player layer: staggered players can be grabbed
             var inventory = root.AddComponent<PlayerInventory>();
-            inventory.handTransform = hand;
             inventory.pocketTransform = pocket;
             inventory.throwPosition = throwPoint;
             inventory.inventorySlotCount = InventorySlots;
@@ -327,8 +325,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var handsPrefab = HandsAssetBuilder.Build();
             var hands = (GameObject)PrefabUtility.InstantiatePrefab(handsPrefab, viewPoint);
             hands.transform.localPosition = Vector3.zero;
-            // The grip socket (inventory.handTransform) follows the visible right hand; without Hands it stays a plain transform.
-            hand.gameObject.AddComponent<PoseFollower>().target = hands.GetComponent<FriendSloppy.Features.Hands.PlayerHands>().RightHand;
+            // Held items become children of the right hand's grip socket, so they move with it.
+            inventory.handTransform = hands.GetComponent<FriendSloppy.Features.Hands.PlayerHands>().RightHand.Find(HandsAssetBuilder.GripName);
 
             // Emotes (wheel + networked gestures on the hands); the library asset is built/updated by EmotesAssetBuilder, idempotent.
             var emoteLibrary = EmotesAssetBuilder.Build();

@@ -62,7 +62,8 @@ every property you touch for the whole clip; never add scale curves) -> `hands.P
 - The Animator rewrites the hand transforms every frame, so it fights scripts that move them (e.g. `PlayerHandButtonAnimation` with
   DOTween). That component is not on the FPS test player; if used with these hands set `handBones` = `Hand_R`/`Hand_L` and wrap the press
   in `SetAnimating(false)` / `SetAnimating(true)`.
-- HandItems/Interact do not reference this module. A held item is shown in the right hand: the prefab's grip socket (`inventory.handTransform`) has `PoseFollower` (`PlayerFeatures`, execution order 100, so after `HandMotion`) with `target = RightHand`; it copies world position + rotation, never scale, on every copy. Do not parent items under the hand spheres (their scale is their size).
+- HandItems/Interact do not reference this module. A held item is a child of `Hand_R/GripSocket` (localScale = 1/`HandSize`, so unit world scale under the 0.12 sphere; the hand scale is uniform, so no shear). The builder sets `inventory.handTransform` to it.
+- `PlayerHands` implements `IHandSwing` (`PlayerFeatures`): `SetSwingOffset(position, rotation)` adds an extra pose to the right hand on top of `HandMotion` until set to zero/identity again (used by `MeleeWeapon`). Position and rotation only, never scale.
 - Not run in Unity when written: verify by running the builder. After pulling this change run `FriendSloppy/Hands/Build Assets` (it deletes
   the old `Hands_Idle`/`Hands_Walk` clips, adds `Hands_Rest` and `HandMotion` to the prefab), then the FPS test builder.
 

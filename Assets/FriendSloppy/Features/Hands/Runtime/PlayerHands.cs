@@ -7,7 +7,7 @@ using UnityEngine;
 namespace FriendSloppy.Features.Hands
 {
     [RequireComponent(typeof(Animator))]
-    public class PlayerHands : MonoBehaviour, IPlayerFeature
+    public class PlayerHands : MonoBehaviour, IPlayerFeature, IHandSwing
     {
         [Header("References")]
         [SerializeField] private Transform leftHand;  // Hand_L
@@ -23,6 +23,7 @@ namespace FriendSloppy.Features.Hands
 
         private PlayerContext _ctx;
         private Animator _animator;
+        private HandMotion _motion;
         private AnimatorOverrideController _override;
         private MaterialPropertyBlock _block;
         private bool _seenGesture;     // the Gesture state was entered since PlayGesture
@@ -45,8 +46,8 @@ namespace FriendSloppy.Features.Hands
                 _animator.runtimeAnimatorController = _override;
             }
 
-            HandMotion motion = GetComponent<HandMotion>(); // optional: absent = no procedural motion
-            if (motion != null) motion.Init(this, _ctx.Root.transform);
+            _motion = GetComponent<HandMotion>(); // optional: absent = no procedural motion
+            if (_motion != null) _motion.Init(this, _ctx.Root.transform);
             RefreshTint();
         }
 
@@ -73,6 +74,14 @@ namespace FriendSloppy.Features.Hands
                 _block.SetColor(ColorId, color);
                 r.SetPropertyBlock(_block);
             }
+        }
+
+        public bool SetSwingOffset(Vector3 position, Quaternion rotation)
+        {
+            if (!enabled || _motion == null) return false;
+
+            _motion.SetSwingOffset(position, rotation);
+            return true;
         }
 
         /// <summary>Plays the clip once on the hands (restarts if one is playing). Returns false when clip is null or the feature is off.</summary>

@@ -22,6 +22,7 @@ namespace FriendSloppy.Features.Hands.Editor
         public static readonly Vector3 RestRight = new Vector3(0.22f, -0.22f, 0.4f);  // low-right in front of the camera
         public const string LeftName = "Hand_L";
         public const string RightName = "Hand_R";
+        public const string GripName = "GripSocket";                             // child of Hand_R: parent for held objects
 
         [MenuItem("FriendSloppy/Hands/Build Assets")]
         private static void BuildFromMenu() => Debug.Log("Hands assets built: " + AssetDatabase.GetAssetPath(Build()));
@@ -212,6 +213,11 @@ namespace FriendSloppy.Features.Hands.Editor
             var root = new GameObject("HandsRoot");
             var left = NewHand(root.transform, LeftName, RestLeft, mat);
             var right = NewHand(root.transform, RightName, RestRight, mat);
+
+            // Unit world scale (inverse of the sphere size) so whatever is parented here keeps its own size. Hands never change scale.
+            var grip = new GameObject(GripName).transform;
+            grip.SetParent(right, false);
+            grip.localScale = Vector3.one / HandSize;
 
             var animator = root.AddComponent<Animator>();
             animator.runtimeAnimatorController = controller;

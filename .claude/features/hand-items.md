@@ -33,7 +33,7 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 `PlayerInventory.throwSettings` (an `ItemThrowSettings` asset) -> else `Resources/ItemThrowSettings` -> else built-in defaults + a warning. Defaults are guesses: copy the old numbers from the `PlayerSettings` asset (its "Item Settings" fields are kept as legacy data, no longer read).
 
 ## Where a held item sits
-- `PlayerInventory.handTransform` is the grip socket: any plain transform with unit scale. In the FPS test it is `ViewPoint/Hand` with `PoseFollower` (`PlayerFeatures`) copying the pose of `Hand_R` (see [hands.md](hands.md)); without Hands it just stays where placed. HandItems does not know either module.
+- `PlayerInventory.handTransform` is the grip socket: any plain transform with unit WORLD scale; a held item becomes its child. In the FPS test it is `ViewPoint/Hands/Hand_R/GripSocket` (built by `HandsAssetBuilder`, see [hands.md](hands.md)), so the item follows walk bob, gestures and the camera with no lag and keeps its size (pocket, drop and throw keep world scale too). Without Hands, point it at any transform.
 - `Item.gripPoint` (Vector3, item root local units, default 0) is the point of the item that lands on the socket; `Item.gripEuler` (default 0, was `MeleeWeapon.holdEuler`) is the item's rotation in the hand. `SetHandEnter` sets the root pose to `rotation = gripEuler`, `position = -(rotation * scaled gripPoint)`; the `Model` child stays at identity. Values are read on every hand enter (re-equip to see an inspector change).
 - FPS test values: HandBall `gripPoint (-0.07,-0.13,-0.2)` (ball rests up/in front of the hand); Bat `gripPoint (0,0.15,0)`, `gripEuler (35,0,5)`.
 

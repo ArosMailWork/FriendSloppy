@@ -25,7 +25,7 @@ All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)
 NetworkIdentity, Rigidbody (interpolate, freeze X/Z rotation, gravity off: the controller has its own), CapsuleCollider (zero friction),
 `NetworkRigidbodyUnreliable` (ClientToServer: the owner simulates, copies without authority become kinematic), `PlayerFeatureHost`
-(ViewPoint child, Body), `PlayerController`, `FPSTestPlayerBody`, `PlayerInteract`, `PlayerGrabber`, `PlayerInventory` (3 slots, Hand/Pocket/ThrowPoint children; `Hand` = grip socket following `Hand_R` via `PoseFollower`, see [hand-items.md](hand-items.md)),
+(ViewPoint child, Body), `PlayerController`, `FPSTestPlayerBody`, `PlayerInteract`, `PlayerGrabber`, `PlayerInventory` (3 slots, Hand/Pocket/ThrowPoint children; the grip socket is `Hands/Hand_R/GripSocket`, see [hand-items.md](hand-items.md)),
 `PlayerInputReceiver` + `PlayerInput` (FriendSloppyInput, map Player, Invoke Unity Events, disabled) + `LocalPlayerInputActivator`
 `PlayerEmotes` on the root (library from `EmotesAssetBuilder.Build()`, hold G for the wheel), `PlayerPing` (middle mouse, see [ping.md](ping.md)), `Hands` prefab (round hands, built by `HandsAssetBuilder.Build()` on every build, instance under ViewPoint; see [hands.md](hands.md); the camera binder keeps renderers under ViewPoint visible), with every action event of the map wired to `PlayerInputReceiver.OnXxx` (see [input.md](input.md)), capsule `BodyVisual`.
 `PlayerStagger` + `StaggerImpactDetector` + a `Grabbable` (grabbable only while staggered, see [stagger.md](stagger.md)) are on the root; the `PlayerGrabber.aimMask` includes the Player layer so staggered players can be aimed at.

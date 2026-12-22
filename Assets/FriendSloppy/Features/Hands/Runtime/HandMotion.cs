@@ -75,6 +75,8 @@ namespace FriendSloppy.Features.Hands
         private Vector2 _swayOffset, _swayVel;
         private float _airY, _airVel, _peakFall;
         private bool _airborne, _ready;
+        private Vector3 _swingPos;                       // right hand only, set by SetSwingOffset
+        private Quaternion _swingRot = Quaternion.identity;
 
         public void Init(PlayerHands hands, Transform root)
         {
@@ -88,6 +90,13 @@ namespace FriendSloppy.Features.Hands
             _lastPitch = transform.eulerAngles.x;
             _gesture = 0f;
             _ready = true;
+        }
+
+        /// <summary>Extra right hand pose (weapon swing), added on top of every layer until set again.</summary>
+        public void SetSwingOffset(Vector3 position, Quaternion rotation)
+        {
+            _swingPos = position;
+            _swingRot = rotation;
         }
 
         private static float Damp(float rate, float dt) => 1f - Mathf.Exp(-rate * dt);
@@ -199,8 +208,9 @@ namespace FriendSloppy.Features.Hands
             Quaternion baseRot = h.localRotation;
             if (baseRot == _writtenRot[i]) baseRot *= Quaternion.Inverse(_offsetRot[i]);
 
-            _offsetPos[i] = pos;
             _offsetRot[i] = Quaternion.Euler(rot);
+            if (i == 1) { pos += _swingPos; _offsetRot[i] *= _swingRot; }
+            _offsetPos[i] = pos;
             h.localPosition = _writtenPos[i] = basePos + pos;
             h.localRotation = _writtenRot[i] = baseRot * _offsetRot[i];
         }

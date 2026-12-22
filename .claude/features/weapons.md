@@ -15,8 +15,8 @@ E on the weapon = pick up (it is an `Item`). Left mouse = swing (press only). It
 | `playerImpulse` / `upwardBias` | 9 / 3 m/s | velocity change on a staggerable target: horizontal look direction * 9 + up * 3 |
 | `staggerDuration` | 2 s | tumble time (0 = the target's default) |
 | `propImpulse` | 12 N*s | `ForceMode.Impulse` on a loose non-kinematic Rigidbody (mass matters: a 1 kg prop gets 12 m/s, 20 kg gets 0.6 m/s), direction = look + 0.2 up |
-| `holdPosition` / `holdEuler` | (0,-0.1,0) / (25,0,15) | Model pose in the hand (+Y of the model = along the weapon, grip at the origin) |
-| `swingEuler` / `swingOffset` / `swingCurve` | (100,0,35) / (0,0,0.15) / wind-up then strike | extra rotation + position scaled by the curve (0..1 over swingTime, negative = wind-up) |
+| `gripPoint` / `gripEuler` (from `Item`) | 0 / 0 (Bat: (0,0.15,0) / (35,0,5)) | where the hand holds the weapon / its rotation in the hand (+Y of the model = along the weapon), see [hand-items.md](hand-items.md) |
+| `swingEuler` / `swingOffset` / `swingCurve` | (100,0,35) / (0,0,0.05) / wind-up then strike | extra hand-space rotation (around the grip point) + position scaled by the curve (0..1 over swingTime, negative = wind-up) |
 
 ## Network flow
 ```
@@ -33,15 +33,15 @@ Props must be server-simulated (NetworkTransform/Rigidbody `syncDirection = Serv
 The swing sound: use `ItemSounds.usePress` (plays on every client on press), no code needed.
 
 ## Visuals
-The weapon animates only the `Model` child's local position/rotation (LateUpdate, while in the hand): never scale. The Model child must stay at scale 1 (the Item base class would tween it to 1; `MeleeWeapon` turns that tween off via `ShowModelOnPickUp`). The hands (spheres) are not animated by the swing: Weapons cannot reference the Hands module; if wanted, add a `PlayerHands.PlayGesture` call from an App-level binder on the `Hit`/swing event.
+The weapon animates only the `Model` child's local position/rotation (LateUpdate, while in the hand): never scale. The Model child must stay at scale 1 (the Item base class would tween it to 1; `MeleeWeapon` turns that tween off via `ShowModelOnPickUp`). The weapon swings around the grip point, so it stays in the hand; the hand sphere itself is not animated by the swing (Weapons cannot reference the Hands module); if wanted, add a `PlayerHands.PlayGesture` call from an App-level binder on the `Hit`/swing event.
 
 ## Add a new weapon
-Duplicate the Bat object/prefab in the FPS test (or build a prefab: `NetworkIdentity`, `Rigidbody`, collider, `Model` child at scale 1 with meshes along +Y, grip at origin, `NetworkRigidbodyUnreliable` with `syncDirection = ServerToClient`, `MeleeWeapon`, optional `ItemSounds`), change the numbers above. Another behaviour (ranged etc.) = another class deriving `Item`; no registration needed.
+Duplicate the Bat object/prefab in the FPS test (or build a prefab: `NetworkIdentity`, `Rigidbody`, collider, `Model` child at scale 1 with meshes along +Y, set `gripPoint` on the handle, `NetworkRigidbodyUnreliable` with `syncDirection = ServerToClient`, `MeleeWeapon`, optional `ItemSounds`), change the numbers above. Another behaviour (ranged etc.) = another class deriving `Item`; no registration needed.
 
 ## Remove the feature
 Delete `Features/Weapons/`, the `Bat` object (`BuildBat` + `_batMat` in `FPSTestSceneBuilder`, the asmdef reference in `FriendSloppy.Samples.FPSTest.Editor`). `IStaggerable` can stay.
 
 ## Known notes
-- Tested live in Unity (host, 2026-12-22): Bat picked up, visible in hand as an upright club (handle ~0.64 m ahead, head near the top of the view; default pose kept). Swing at a Stagger Dummy 1 m away: dummy tumbles at ~9 m/s, flies ~8 m, up again after ~2.3 s. Swing at the 5 kg box (view pitched down 25 deg): box gets ~2.4 m/s (12 N*s / 5 kg) and slides ~0.3 m; heavy 120 kg block gets a `Hit` but barely moves. Cooldown OK (press 0.3 s after a swing is ignored, press 0.9 s after works). Swing at nothing: no `Hit`, no errors. Notes: the eye is 1.6 m high, so low props (box top 0.6 m) need a downward look to be inside the hit sphere; dummies fly far because the tumble has no air drag (tune `playerImpulse`).
+- Tested live in Unity (host, 2026-12-22, before the grip socket change): Bat picked up, visible in hand as an upright club (handle ~0.64 m ahead, head near the top of the view; default pose kept). Swing at a Stagger Dummy 1 m away: dummy tumbles at ~9 m/s, flies ~8 m, up again after ~2.3 s. Swing at the 5 kg box (view pitched down 25 deg): box gets ~2.4 m/s (12 N*s / 5 kg) and slides ~0.3 m; heavy 120 kg block gets a `Hit` but barely moves. Cooldown OK (press 0.3 s after a swing is ignored, press 0.9 s after works). Swing at nothing: no `Hit`, no errors. Notes: the eye is 1.6 m high, so low props (box top 0.6 m) need a downward look to be inside the hit sphere; dummies fly far because the tumble has no air drag (tune `playerImpulse`).
 - Hit direction is the server's copy of the holder's ViewPoint (pitch synced by `PlayerController`, may lag a little).
 - A player that does not implement `IStaggerable` is ignored (its owner simulates it); props held by Grab are server bodies and can be knocked.

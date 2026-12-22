@@ -62,7 +62,7 @@ every property you touch for the whole clip; never add scale curves) -> `hands.P
 - The Animator rewrites the hand transforms every frame, so it fights scripts that move them (e.g. `PlayerHandButtonAnimation` with
   DOTween). That component is not on the FPS test player; if used with these hands set `handBones` = `Hand_R`/`Hand_L` and wrap the press
   in `SetAnimating(false)` / `SetAnimating(true)`.
-- HandItems/Interact are untouched. A held item and the hands show at once (no hiding yet).
+- HandItems/Interact do not reference this module. A held item is shown in the right hand: the prefab's grip socket (`inventory.handTransform`) has `PoseFollower` (`PlayerFeatures`, execution order 100, so after `HandMotion`) with `target = RightHand`; it copies world position + rotation, never scale, on every copy. Do not parent items under the hand spheres (their scale is their size).
 - Not run in Unity when written: verify by running the builder. After pulling this change run `FriendSloppy/Hands/Build Assets` (it deletes
   the old `Hands_Idle`/`Hands_Walk` clips, adds `Hands_Rest` and `HandMotion` to the prefab), then the FPS test builder.
 

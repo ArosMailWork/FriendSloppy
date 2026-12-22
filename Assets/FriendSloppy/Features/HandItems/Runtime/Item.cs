@@ -10,6 +10,7 @@ using Mirror;
 using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
+using UnityEngine.Serialization;
 using FriendSloppy.Core;
 using FriendSloppy.Features.Interact;
 using FriendSloppy.Input;
@@ -28,6 +29,13 @@ namespace FriendSloppy.Features.HandItems
         // public MMF_Player onHandFb;
         // public MMF_Player onDropFb;
         public ParticleSystem onThrowVfx;
+
+        [Header("Grip (where the hand holds this item)")]
+        [Tooltip("Point of the item that lands on the hand, in the item root's local units. (0,0,0) = the item's origin. Re-equip to see a change in Play.")]
+        public Vector3 gripPoint;
+        [Tooltip("Rotation of the item in the hand (euler, relative to the hand). The item turns around the grip point.")]
+        [FormerlySerializedAs("holdEuler")]
+        public Vector3 gripEuler;
 
         [Header("Item Actions")]
         public List<ItemAction> itemActions;
@@ -313,10 +321,19 @@ namespace FriendSloppy.Features.HandItems
 
             if (!Holder) return;
 
+            bool wasInPocket = isInPocket;
             SetPickedUp(Holder);
             RpcPickup(Holder);
             OnPickedUp(Holder);
-            ServerHandEnter(Holder);
+            if (!wasInPocket) ServerHandEnter(Holder);
+        }
+
+        /// <summary>Client that joined after the pick-up (no Rpc is replayed): put the item back in the hand or pocket.</summary>
+        public void ClientRestoreHeld(PlayerInventory playerInventory, bool inPocket)
+        {
+            SetPickedUp(playerInventory);
+            if (inPocket) SetHandExit(playerInventory);
+            else SetHandEnter(playerInventory);
         }
 
         public override void OnStartClient()
@@ -661,8 +678,8 @@ namespace FriendSloppy.Features.HandItems
         {
             isInPocket = false;
             transform.SetParent(playerInventory.handTransform); // coming from a pocket the item is still parented to it
-            transform.localPosition = Vector3.zero;
-            transform.localRotation = Quaternion.identity;
+            Quaternion grip = Quaternion.Euler(gripEuler);
+            transform.SetLocalPositionAndRotation(-(grip * Vector3.Scale(transform.localScale, gripPoint)), grip); // grip point on the hand
             modelTransform.localPosition = Vector3.zero;
             modelTransform.localRotation = Quaternion.identity;
             modelTransform.gameObject.SetActive(true);

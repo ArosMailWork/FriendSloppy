@@ -1,8 +1,8 @@
 # Hands (round floating hands, animator base)
 
 Module `Assets/FriendSloppy/Features/Hands/`: `Runtime/` (asmdef `FriendSloppy.Features.Hands`, refs PlayerFeatures + Mirror) and
-`Editor/` (asmdef `...Hands.Editor`, Editor only). Cartoon co-op style: two spheres (no arms) driven by an Animator. Base for a later
-Emotes feature (play any `AnimationClip` one-shot).
+`Editor/` (asmdef `...Hands.Editor`, Editor only). Cartoon co-op style: two spheres (no arms) driven by an Animator. Base of the
+Emotes feature ([emotes.md](emotes.md)): plays any `AnimationClip` one-shot.
 
 ## Files
 - `Runtime/PlayerHands.cs`: `IPlayerFeature` on `HandsRoot`.
@@ -30,6 +30,7 @@ Gesture -[trigger `StopGesture`]-> Locomotion.
 - `enabled = false` hides the hands and stops the Animator (feature off).
 
 ## Prefab setup
+`HandsAssetBuilder` rest pose (`RestLeft`, `RestRight`, `HandSize`, hand names) is public: the Emotes builder starts/ends its clips there.
 Run the builder, put `Hands.prefab` under the player's ViewPoint (zero local position). Player needs `PlayerFeatureHost`.
 Local first-person view: do not hide renderers under the ViewPoint (the FPS test binder skips them).
 

@@ -242,7 +242,7 @@ namespace FriendSloppy.Player
 
         private void OnAim(Vector2 delta)
         {
-            if (IsLocked || _lookLocked) return;
+            if (IsLocked || _lookLocked || (_host && _host.Context.IsLookBlocked)) return;
 
             _yaw = Mathf.Repeat(_yaw + delta.x * lookSensitivity, 360f);
             _pitch = Mathf.Clamp(_pitch - delta.y * lookSensitivity, -pitchLimit, pitchLimit);

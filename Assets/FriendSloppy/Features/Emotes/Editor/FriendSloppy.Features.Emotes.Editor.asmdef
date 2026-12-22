@@ -1,0 +1,19 @@
+{
+    "name": "FriendSloppy.Features.Emotes.Editor",
+    "rootNamespace": "FriendSloppy.Features.Emotes.Editor",
+    "references": [
+        "FriendSloppy.Features.Emotes",
+        "FriendSloppy.Features.Hands.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

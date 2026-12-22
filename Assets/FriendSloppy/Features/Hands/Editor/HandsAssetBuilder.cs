@@ -16,12 +16,12 @@ namespace FriendSloppy.Features.Hands.Editor
         public const string GeneratedDir = "Assets/FriendSloppy/Features/Hands/Runtime/Generated";
         public const string PrefabPath = GeneratedDir + "/Hands.prefab";
 
-        // ---- Rig tunables (local to the ViewPoint, camera looks along +Z) ----
-        private const float HandSize = 0.12f;                                      // sphere diameter (m)
-        private static readonly Vector3 RestLeft = new Vector3(-0.22f, -0.22f, 0.4f);  // low-left in front of the camera
-        private static readonly Vector3 RestRight = new Vector3(0.22f, -0.22f, 0.4f);  // low-right in front of the camera
-        private const string LeftName = "Hand_L";
-        private const string RightName = "Hand_R";
+        // ---- Rig tunables (local to the ViewPoint, camera looks along +Z); public: the Emotes builder starts/ends its clips at this rest pose ----
+        public const float HandSize = 0.12f;                                      // sphere diameter (m)
+        public static readonly Vector3 RestLeft = new Vector3(-0.22f, -0.22f, 0.4f);  // low-left in front of the camera
+        public static readonly Vector3 RestRight = new Vector3(0.22f, -0.22f, 0.4f);  // low-right in front of the camera
+        public const string LeftName = "Hand_L";
+        public const string RightName = "Hand_R";
 
         [MenuItem("FriendSloppy/Hands/Build Assets")]
         private static void BuildFromMenu() => Debug.Log("Hands assets built: " + AssetDatabase.GetAssetPath(Build()));

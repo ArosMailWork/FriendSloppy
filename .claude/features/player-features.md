@@ -24,7 +24,7 @@ graph LR
 ## PlayerContext API
 `Root`, `Identity`, `IsLocal`, `IsServer`, `ViewPoint` (all copies, pitch+yaw applied), `Body` (may be null), `ViewCamera` (local only, else null),
 `event ViewCameraChanged(Camera)`, `HandsOwner`, `HandsBusy`, `TryClaimHands(owner)`, `ReleaseHands(owner)`, `event HandsChanged(object)`,
-`IsActionBlocked`, `SetBlocked(source, bool)`, `event BlockedChanged(bool)`, `SpeedMultiplier` + `SetSpeedMultiplier(source, mult)` (product of all sources, read by the controller; 1 removes), `event ServerKnockedBack(Vector3)` + `RaiseServerKnockedBack` (server, raised by the controller), `Get<T>()` (root + children, inactive too, null if absent).
+`IsActionBlocked`, `SetBlocked(source, bool)`, `event BlockedChanged(bool)`, `IsLookBlocked` + `SetLookBlocked(source, bool)` (camera does not turn while any source blocks; cursor/movement unaffected; `PlayerController.OnAim` reads it; used by the emote wheel), `SpeedMultiplier` + `SetSpeedMultiplier(source, mult)` (product of all sources, read by the controller; 1 removes), `event ServerKnockedBack(Vector3)` + `RaiseServerKnockedBack` (server, raised by the controller), `Get<T>()` (root + children, inactive too, null if absent).
 
 Also in this module: `IHandTint` (player supplies a hand colour; `PlayerProfile` implements it, HandItems reads it).
 
@@ -75,4 +75,4 @@ public class WaveFeature : MonoBehaviour, IPlayerFeature
 4. Camera: `LocalPlayerBinder` passes `LocalManager.mainCamera` to the host on bind and when the camera is replaced.
 
 ## Features using the glue
-See [interact.md](interact.md), [hand-items.md](hand-items.md), [grab.md](grab.md). Hands lock: HandItems claims it while an item is held; Grab needs it free.
+See [emotes.md](emotes.md), [interact.md](interact.md), [hand-items.md](hand-items.md), [grab.md](grab.md). Hands lock: HandItems claims it while an item is held; Grab needs it free.

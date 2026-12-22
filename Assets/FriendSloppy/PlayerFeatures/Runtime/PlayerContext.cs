@@ -11,6 +11,7 @@ namespace FriendSloppy.PlayerFeatures
     {
         private readonly HashSet<object> _blockers = new HashSet<object>();
         private readonly Dictionary<object, float> _speedMultipliers = new Dictionary<object, float>();
+        private readonly HashSet<object> _lookBlockers = new HashSet<object>();
         private Camera _viewCamera;
 
         public GameObject Root { get; }
@@ -32,6 +33,9 @@ namespace FriendSloppy.PlayerFeatures
 
         public bool IsActionBlocked => _blockers.Count > 0;
         public event Action<bool> BlockedChanged;
+
+        /// <summary>True while any source blocks mouse look (e.g. an open emote wheel). Read by the controller before applying look.</summary>
+        public bool IsLookBlocked => _lookBlockers.Count > 0;
 
         /// <summary>Product of all speed multipliers set by features (1 = normal). Read by the controller.</summary>
         public float SpeedMultiplier { get; private set; } = 1f;
@@ -78,6 +82,15 @@ namespace FriendSloppy.PlayerFeatures
             else _blockers.Remove(source);
 
             if (before != IsActionBlocked) BlockedChanged?.Invoke(IsActionBlocked);
+        }
+
+        /// <summary>Stops the camera from turning while any source blocks look. Does not unlock the cursor or affect movement.</summary>
+        public void SetLookBlocked(object source, bool blocked)
+        {
+            if (source == null) return;
+
+            if (blocked) _lookBlockers.Add(source);
+            else _lookBlockers.Remove(source);
         }
 
         /// <summary>Slow down (&lt;1) or speed up (&gt;1) movement; 1 removes this source's effect. Local player only matters.</summary>

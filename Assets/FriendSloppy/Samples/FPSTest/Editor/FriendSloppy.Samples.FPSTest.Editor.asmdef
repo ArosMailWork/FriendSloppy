@@ -12,6 +12,8 @@
         "FriendSloppy.Features.Grab",
         "FriendSloppy.Features.HandItems",
         "FriendSloppy.Features.Hands",
+        "FriendSloppy.Features.Emotes",
+        "FriendSloppy.Features.Emotes.Editor",
         "FriendSloppy.Features.Hands.Editor",
         "Mirror",
         "Mirror.Components",

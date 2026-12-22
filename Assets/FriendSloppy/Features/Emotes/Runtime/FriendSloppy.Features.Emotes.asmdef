@@ -1,0 +1,21 @@
+{
+    "name": "FriendSloppy.Features.Emotes",
+    "rootNamespace": "FriendSloppy.Features.Emotes",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Hands",
+        "FriendSloppy.Input",
+        "Mirror",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

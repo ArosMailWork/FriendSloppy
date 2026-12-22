@@ -18,7 +18,7 @@ Result scene: `Generated/FPSTest.unity` (also added to Build Settings, left open
 ## What is in the scene
 Floor 40x40 + border walls, ramp + platform (east), 6 stairs (west), 4 spawn points (`PlayerSpawnPoint`, z = -16),
 6 grab crates (0.5-60 kg), wall A with a hand-opened door, wall B with a door opened by a red `PressButton` (south face, x = -3),
-`InteractHUD` canvas (crosshair dot + `InteractTargetLabel` name/prompt under it), one pick-up `HandBall` (Item), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`.
+`InteractHUD` canvas (crosshair dot + `InteractTargetLabel` name/prompt under it + `EmoteWheelUI` radial emote wheel, see [emotes.md](emotes.md)), one pick-up `HandBall` (Item), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`.
 All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
 
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)
@@ -26,7 +26,7 @@ NetworkIdentity, Rigidbody (interpolate, freeze X/Z rotation, gravity off: the c
 `NetworkRigidbodyUnreliable` (ClientToServer: the owner simulates, copies without authority become kinematic), `PlayerFeatureHost`
 (ViewPoint child, Body), `PlayerController`, `FPSTestPlayerBody`, `PlayerInteract`, `PlayerGrabber`, `PlayerInventory` (3 slots, Hand/Pocket/ThrowPoint children),
 `PlayerInputReceiver` + `PlayerInput` (FriendSloppyInput, map Player, Invoke Unity Events, disabled) + `LocalPlayerInputActivator`
-`Hands` prefab (round hands, built by `HandsAssetBuilder.Build()` on every build, instance under ViewPoint; see [hands.md](hands.md); the camera binder keeps renderers under ViewPoint visible), with every action event of the map wired to `PlayerInputReceiver.OnXxx` (see [input.md](input.md)), capsule `BodyVisual`.
+`PlayerEmotes` on the root (library from `EmotesAssetBuilder.Build()`, hold G for the wheel), `Hands` prefab (round hands, built by `HandsAssetBuilder.Build()` on every build, instance under ViewPoint; see [hands.md](hands.md); the camera binder keeps renderers under ViewPoint visible), with every action event of the map wired to `PlayerInputReceiver.OnXxx` (see [input.md](input.md)), capsule `BodyVisual`.
 Interact/grab masks = everything except the Player layer and Ignore Raycast. Pivot of the player = centre of the lower capsule sphere (controller convention).
 
 ## Why these choices

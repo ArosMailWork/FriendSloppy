@@ -6,6 +6,8 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
+using FriendSloppy.Features.Emotes;
+using FriendSloppy.Features.Emotes.Editor;
 using FriendSloppy.Features.Grab;
 using FriendSloppy.Features.HandItems;
 using FriendSloppy.Features.Hands.Editor;
@@ -289,11 +291,16 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var hands = (GameObject)PrefabUtility.InstantiatePrefab(handsPrefab, viewPoint);
             hands.transform.localPosition = Vector3.zero;
 
+            // Emotes (wheel + networked gestures on the hands); the library asset is built/updated by EmotesAssetBuilder, idempotent.
+            var emoteLibrary = EmotesAssetBuilder.Build();
+            var emotes = root.AddComponent<PlayerEmotes>();
+            SetObject(emotes, "library", emoteLibrary);
+
             SetLayerRecursive(root, _playerLayer);
             string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
-            Report.Add("Player prefab: Generated/Prefabs/FPSPlayer.prefab (layer '" + PlayerLayerName + "', NetworkRigidbodyUnreliable ClientToServer, interact/grab/inventory/hands)");
+            Report.Add("Player prefab: Generated/Prefabs/FPSPlayer.prefab (layer '" + PlayerLayerName + "', NetworkRigidbodyUnreliable ClientToServer, interact/grab/inventory/hands/emotes)");
             return prefab;
         }
 
@@ -443,6 +450,24 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             SetObject(component, "nameText", nameText);
             SetObject(component, "promptText", promptText);
             Report.Add("HUD: InteractHUD canvas (crosshair + InteractTargetLabel)");
+
+            BuildEmoteWheel(canvasGo);
+        }
+
+        /// <summary>Radial emote wheel on the HUD canvas: toggled child + centre name text; the listener stays on the (active) canvas.</summary>
+        private static void BuildEmoteWheel(GameObject canvasGo)
+        {
+            var wheel = new GameObject("EmoteWheel", typeof(RectTransform));
+            wheel.transform.SetParent(canvasGo.transform, false);
+            var rect = (RectTransform)wheel.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = Vector2.zero;
+            var centre = MakeLabelText(wheel.transform, "SelectedName", 34f, FontStyles.Bold, Vector2.zero);
+
+            var component = canvasGo.AddComponent<EmoteWheelUI>();
+            SetObject(component, "root", rect);
+            SetObject(component, "centerText", centre);
+            Report.Add("HUD: EmoteWheel (hold the emote key, move the mouse, release)");
         }
 
         private static TextMeshProUGUI MakeLabelText(Transform parent, string name, float size, FontStyles style, Vector2 position)

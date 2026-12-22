@@ -13,7 +13,7 @@ Emotes feature ([emotes.md](emotes.md)): plays any `AnimationClip` one-shot.
 
 ## Rig
 `HandsRoot` (Animator + PlayerHands) under the player's `ViewPoint` (follows pitch/yaw on every copy) with `Hand_L`, `Hand_R`
-(sphere 0.12 m, no collider, at +-0.22, -0.22, 0.4). Clips animate `localPosition`/`localScale` (rotation is never animated: `HandMotion` owns it) of paths `Hand_L` / `Hand_R`.
+(sphere 0.12 m, no collider, at +-0.22, -0.22, 0.4). Clips animate `localPosition` + `localRotation` of paths `Hand_L` / `Hand_R`. **Scale is NEVER keyed or changed** (no squash/stretch/swell/pop): hands only move and rotate.
 
 ## Animator
 Base layer: `Locomotion` (static `Hands_Rest` clip, no parameters) and `Gesture` (placeholder clip).
@@ -31,11 +31,12 @@ Gesture -[trigger `StopGesture`]-> Locomotion.
 - `enabled = false` hides the hands and stops the Animator (feature off).
 
 ## Procedural motion (`HandMotion`)
-`LateUpdate` (after the Animator wrote the pose) adds an offset (position, rotation, scale) to `Hand_L`/`Hand_R`. Works on every copy:
+`LateUpdate` (after the Animator wrote the pose) adds an offset (position, rotation only) to `Hand_L`/`Hand_R`. Never accumulates: pose = base + offset,
+where base = what the Animator wrote this frame; if the transform still equals what HandMotion wrote last frame (Animator off / property not rewritten)
+the old offset is removed first (`Apply`). Fixed bug: the old scale offset multiplied the current scale every frame and grew to 100x or shrank to 0. Works on every copy:
 velocity comes from the root position delta (remote copies are kinematic), look from the HandsRoot world yaw/pitch. Weight fades to 0
-(`gestureFade`) while `PlayerHands.IsGesturePlaying`, so gesture clips play unmodified, then fades back. If the Animator is off
-(`SetAnimating(false)`) the last offset is undone first, so it never piles up. All values below are serialized, grouped per layer:
-1. **Breath** (`period`, `height`, `swell`, `tilt`): slow sin on y + scale + pitch, hands out of phase, fades while walking.
+(`gestureFade`) while `PlayerHands.IsGesturePlaying`, so gesture clips play unmodified, then fades back. Gesture clips are played unmodified (rotation included). All values below are serialized, grouped per layer:
+1. **Breath** (`period`, `height`, `tilt`): slow sin on y + pitch, hands out of phase, fades while walking.
 2. **Walk** (`strideLength`, `fullSpeed`, `sprintSpeed`, `sprintMultiplier`, `amplitude` xyz, `roll`, `easeIn`): phase advances by smoothed
    distance travelled / `strideLength` (steps sync with the ground, keeps running while the amplitude eases out). Figure-8: x = sin p,
    y = sin 2p, z = cos p, hands half a cycle apart (arm swing). Amplitude = smoothstep(speed/`fullSpeed`) x sprint multiplier.
@@ -52,8 +53,8 @@ Run the builder, put `Hands.prefab` under the player's ViewPoint (zero local pos
 Local first-person view: do not hide renderers under the ViewPoint (the FPS test binder skips them).
 
 ## Add a clip (e.g. wave)
-Make an `AnimationClip` that animates `Hand_L`/`Hand_R` `localPosition`/`localRotation`/`localScale` (path relative to HandsRoot; include
-every property you touch for the whole clip) -> `hands.PlayGesture(clip)`. A looping clip never ends: call `StopGesture()`.
+Make an `AnimationClip` that animates `Hand_L`/`Hand_R` `localPosition` + `localRotation` (path relative to HandsRoot; include
+every property you touch for the whole clip; never add scale curves) -> `hands.PlayGesture(clip)`. A looping clip never ends: call `StopGesture()`.
 
 ## Risks / notes
 - The Animator rewrites the hand transforms every frame, so it fights scripts that move them (e.g. `PlayerHandButtonAnimation` with

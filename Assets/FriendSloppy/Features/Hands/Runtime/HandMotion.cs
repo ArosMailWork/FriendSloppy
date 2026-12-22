@@ -1,4 +1,5 @@
 // Procedural hand motion (idle breathing, stride bob, look sway, move tilt, jump/land) added on top of the Animator pose in LateUpdate.
+// Position + rotation only: hands NEVER change scale. Offsets are never accumulated (see Apply).
 // Fades to 0 while a gesture plays (Animator owns the hands then). Works on every copy: only uses root position + camera rotation.
 // Extend: add a new layer = one more offset added into Evaluate(); tunables live in the settings classes below.
 using System;
@@ -10,7 +11,6 @@ namespace FriendSloppy.Features.Hands
     {
         public float period = 3.5f;       // seconds per breath
         public float height = 0.008f;     // up/down travel (m)
-        public float swell = 0.03f;       // scale pulse (fraction of size)
         public float tilt = 1.5f;         // pitch rock (degrees)
     }
 
@@ -64,11 +64,10 @@ namespace FriendSloppy.Features.Hands
 
         private PlayerHands _hands;
         private Transform _root;
-        private Animator _animator;
         private readonly Transform[] _hand = new Transform[2];     // 0 = left, 1 = right
-        private readonly Quaternion[] _restRot = new Quaternion[2];
-        private readonly Vector3[] _lastPos = new Vector3[2];      // offsets applied last frame (undone when the Animator is off)
-        private readonly float[] _lastScale = { 1f, 1f };
+        // What Apply wrote last frame (pose + offset) and the offset itself: lets Apply recover the pure base pose when the Animator did not rewrite the transform.
+        private readonly Vector3[] _writtenPos = new Vector3[2], _offsetPos = new Vector3[2];
+        private readonly Quaternion[] _writtenRot = { Quaternion.identity, Quaternion.identity }, _offsetRot = { Quaternion.identity, Quaternion.identity };
 
         private Vector3 _lastRootPos, _smoothVel, _lastLocalVel, _tilt;
         private float _speed, _phase, _walkAmp, _weight, _lastYaw, _lastPitch;
@@ -80,10 +79,9 @@ namespace FriendSloppy.Features.Hands
         {
             _hands = hands;
             _root = root;
-            _animator = GetComponent<Animator>();
             _hand[0] = hands.LeftHand;
             _hand[1] = hands.RightHand;
-            for (int i = 0; i < 2; i++) _restRot[i] = _hand[i].localRotation;
+            for (int i = 0; i < 2; i++) { _writtenPos[i] = _hand[i].localPosition; _writtenRot[i] = _hand[i].localRotation; } // no offset applied yet
             _lastRootPos = root.position;
             _lastYaw = transform.eulerAngles.y;
             _lastPitch = transform.eulerAngles.x;
@@ -105,8 +103,8 @@ namespace FriendSloppy.Features.Hands
             for (int i = 0; i < 2; i++)
             {
                 float side = i == 0 ? 1f : -1f; // left = +1, right = -1: opposite phase
-                Evaluate(side, i, out Vector3 pos, out Vector3 rot, out float scale);
-                Apply(i, pos * w, rot * w, 1f + scale * w);
+                Evaluate(side, i, out Vector3 pos, out Vector3 rot);
+                Apply(i, pos * w, rot * w);
             }
         }
 
@@ -160,15 +158,14 @@ namespace FriendSloppy.Features.Hands
             _airY += _airVel * step;
         }
 
-        /// <summary>Sum of all layers for one hand: local position offset, euler rotation offset (degrees), scale delta.</summary>
-        private void Evaluate(float side, int index, out Vector3 pos, out Vector3 rot, out float scale)
+        /// <summary>Sum of all layers for one hand: local position offset and euler rotation offset (degrees).</summary>
+        private void Evaluate(float side, int index, out Vector3 pos, out Vector3 rot)
         {
             // 1) idle breathing, hands out of phase; fades while walking
             float b = Time.time * Mathf.PI * 2f / Mathf.Max(0.1f, breath.period) + (index == 0 ? 0f : 1.9f);
             float calm = 1f - _walkAmp;
             pos = new Vector3(0f, Mathf.Sin(b) * breath.height * calm, 0f);
             rot = new Vector3(Mathf.Sin(b + 0.8f) * breath.tilt * calm, 0f, 0f);
-            scale = Mathf.Sin(b) * breath.swell * calm;
 
             // 2) stride bob: figure-8 (x = sin p, y = sin 2p), arms swing opposite, bigger when sprinting
             float p = _phase + (index == 0 ? 0f : Mathf.PI);
@@ -189,19 +186,22 @@ namespace FriendSloppy.Features.Hands
             pos.y += _airY;
         }
 
-        /// <summary>Adds the offsets on top of the Animator pose. When the Animator is off the last offsets are undone first so they never pile up.</summary>
-        private void Apply(int i, Vector3 pos, Vector3 rot, float scale)
+        /// <summary>
+        /// Sets pose = base + offset, never accumulating. Base = what the Animator wrote this frame; if the transform still holds exactly what we wrote
+        /// last frame (Animator off, or it skipped the property) the old offset is removed first. Scale is never touched.
+        /// </summary>
+        private void Apply(int i, Vector3 pos, Vector3 rot)
         {
             Transform h = _hand[i];
-            Vector3 position = h.localPosition;
-            Vector3 size = h.localScale;
-            if (!_animator.enabled) { position -= _lastPos[i]; size /= _lastScale[i]; }
+            Vector3 basePos = h.localPosition;
+            if (basePos == _writtenPos[i]) basePos -= _offsetPos[i];
+            Quaternion baseRot = h.localRotation;
+            if (baseRot == _writtenRot[i]) baseRot *= Quaternion.Inverse(_offsetRot[i]);
 
-            h.localPosition = position + pos;
-            h.localScale = size * scale;
-            h.localRotation = _restRot[i] * Quaternion.Euler(rot); // gesture clips do not animate rotation, so it is set absolutely
-            _lastPos[i] = pos;
-            _lastScale[i] = scale;
+            _offsetPos[i] = pos;
+            _offsetRot[i] = Quaternion.Euler(rot);
+            h.localPosition = _writtenPos[i] = basePos + pos;
+            h.localRotation = _writtenRot[i] = baseRot * _offsetRot[i];
         }
     }
 }

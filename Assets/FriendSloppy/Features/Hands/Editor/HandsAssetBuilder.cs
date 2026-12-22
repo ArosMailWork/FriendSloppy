@@ -108,34 +108,26 @@ namespace FriendSloppy.Features.Hands.Editor
         }
 
         /// <summary>
-        /// Writes localPosition (rest + offsets) and localScale curves for one hand. Offsets are evenly spread over `length`
-        /// (first key at 0, last at `length`); an axis left null stays at its rest value. A pose always writes all 3 position axes + scale,
-        /// so the Animator never leaves a property half-animated.
+        /// Writes localPosition (rest + offsets) and a flat identity localRotation for one hand. Offsets are evenly spread over `length`
+        /// (first key at 0, last at `length`); an axis left null stays at its rest value. A pose always writes all 3 position axes + the
+        /// rotation, so the Animator never leaves a property half-animated. Scale is never keyed: hands only move and rotate.
         /// </summary>
         private static void Pose(AnimationClip clip, string path, Vector3 rest, float length,
-            float[] x = null, float[] y = null, float[] z = null, float[] scale = null)
+            float[] x = null, float[] y = null, float[] z = null)
         {
             Curve(clip, path, "localPosition.x", rest.x, x, length);
             Curve(clip, path, "localPosition.y", rest.y, y, length);
             Curve(clip, path, "localPosition.z", rest.z, z, length);
-            // `scale` entries are multipliers of the rest size (HandSize); written as absolute localScale values.
-            Curve(clip, path, "localScale.x", HandSize, Mul(scale, HandSize), length);
-            Curve(clip, path, "localScale.y", HandSize, Mul(scale, HandSize), length);
-            Curve(clip, path, "localScale.z", HandSize, Mul(scale, HandSize), length);
+            // Rest rotation is identity (HandMotion adds its tilt on top of whatever the clip writes).
+            Curve(clip, path, "localRotation.x", 0f, null, length);
+            Curve(clip, path, "localRotation.y", 0f, null, length);
+            Curve(clip, path, "localRotation.z", 0f, null, length);
+            Curve(clip, path, "localRotation.w", 1f, null, length);
         }
 
-        private static float[] Mul(float[] values, float factor)
-        {
-            if (values == null) return null;
-            var result = new float[values.Length];
-            for (int i = 0; i < values.Length; i++) result[i] = values[i] * factor;
-            return result;
-        }
-
-        /// <summary>Adds one curve. `values` are offsets from `rest` for position (absolute for scale, rest ignored); null = flat at rest.</summary>
+        /// <summary>Adds one curve. `values` are offsets from `rest`; null = flat at rest.</summary>
         private static void Curve(AnimationClip clip, string path, string property, float rest, float[] values, float length)
         {
-            bool absolute = property.StartsWith("localScale");
             var keys = new List<Keyframe>();
             if (values == null || values.Length < 2)
             {
@@ -145,7 +137,7 @@ namespace FriendSloppy.Features.Hands.Editor
             else
             {
                 for (int i = 0; i < values.Length; i++)
-                    keys.Add(new Keyframe(length * i / (values.Length - 1), absolute ? values[i] : rest + values[i]));
+                    keys.Add(new Keyframe(length * i / (values.Length - 1), rest + values[i]));
             }
 
             var curve = new AnimationCurve(keys.ToArray());

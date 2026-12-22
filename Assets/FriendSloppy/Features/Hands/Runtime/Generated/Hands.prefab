@@ -164,7 +164,6 @@ MonoBehaviour:
   breath:
     period: 3.5
     height: 0.008
-    swell: 0.03
     tilt: 1.5
   walk:
     strideLength: 1.7

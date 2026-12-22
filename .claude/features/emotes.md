@@ -17,7 +17,7 @@ the wheel closes by itself if that starts while open.
 - `Runtime/EmoteWheelUI.cs`: builds the slots at runtime from the library (icon, else name), highlight + centre name. Sits on an always-active canvas
   object; `root` (a child) is toggled.
 - `Editor/EmotesAssetBuilder.cs`: menu `FriendSloppy/Emotes/Build Assets`, `Build()` (idempotent) -> `Runtime/Generated/` clips `Emote_Wave/Point/Clap/ThumbsUp.anim`,
-  `Emote_*.asset`, `EmoteLibrary.asset` (order: Wave, Point, Clap, Thumbs up). Clips animate `Hand_L`/`Hand_R` `m_LocalPosition` + `m_LocalScale`, start and end at the Hands rest pose.
+  `Emote_*.asset`, `EmoteLibrary.asset` (order: Wave, Point, Clap, Thumbs up). Clips animate `Hand_L`/`Hand_R` `m_LocalPosition` + `m_LocalRotation` (never scale: accents are position overshoot / rotation tilt), start and end at the Hands rest pose.
 
 ## Look block (glue)
 `PlayerContext.SetLookBlocked(source, bool)` / `IsLookBlocked`; `PlayerController.OnAim` ignores mouse delta while blocked. The wheel sets it on open and clears it on

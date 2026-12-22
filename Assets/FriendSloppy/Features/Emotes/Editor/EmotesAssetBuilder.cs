@@ -1,7 +1,7 @@
 // Editor tool: FriendSloppy/Emotes/Build Assets (or EmotesAssetBuilder.Build()) generates the emote AnimationClips, EmoteSO assets and
 // EmoteLibrary.asset in Features/Emotes/Runtime/Generated. Idempotent: existing assets are updated in place (GUIDs stay).
 // Extend: add a clip method like BuildWave() + one line in Build(); every clip starts and ends at the Hands rest pose and writes all
-// position + scale curves of both hands, so the Animator blends back cleanly. Docs: .claude/features/emotes.md
+// position + rotation curves of both hands (never scale: hands only move and rotate), so the Animator blends back cleanly. Docs: .claude/features/emotes.md
 using System.Collections.Generic;
 using FriendSloppy.Features.Hands.Editor;
 using UnityEditor;
@@ -17,15 +17,14 @@ namespace FriendSloppy.Features.Emotes.Editor
         private static readonly Vector3 RestL = HandsAssetBuilder.RestLeft;
         private static readonly Vector3 RestR = HandsAssetBuilder.RestRight;
 
-        // One key of a hand: time (s), local position, local scale as a multiplier of the rest hand size.
+        // One key of a hand: time (s), local position, local rotation as euler degrees (default none).
         private struct Key
         {
             public float Time;
             public Vector3 Pos;
-            public Vector3 Scale;
+            public Vector3 Euler;
 
-            public Key(float time, Vector3 pos, Vector3 scale) { Time = time; Pos = pos; Scale = scale; }
-            public Key(float time, Vector3 pos, float scale = 1f) : this(time, pos, Vector3.one * scale) { }
+            public Key(float time, Vector3 pos, Vector3 euler = default) { Time = time; Pos = pos; Euler = euler; }
         }
 
         [MenuItem("FriendSloppy/Emotes/Build Assets")]
@@ -72,47 +71,48 @@ namespace FriendSloppy.Features.Emotes.Editor
             return Clip("Emote_Wave", length, Still(RestL, length), keys);
         }
 
-        // Right hand pushes far forward, holds, slightly stretched along the pointing direction (1.2 s).
+        // Right hand pushes far forward (tilted to aim), holds (1.2 s).
         private static AnimationClip BuildPoint()
         {
             const float length = 1.2f;
             var pointing = new Vector3(0.12f, -0.02f, 0.9f);
-            var stretch = new Vector3(1f, 1f, 1.3f);
-            var keys = new List<Key> { new Key(0f, RestR), new Key(0.25f, pointing, stretch), new Key(0.9f, pointing, stretch), new Key(length, RestR) };
+            var aim = new Vector3(-12f, 0f, 0f);
+            var keys = new List<Key> { new Key(0f, RestR), new Key(0.25f, pointing, aim), new Key(0.9f, pointing, aim), new Key(length, RestR) };
             return Clip("Emote_Point", length, Still(RestL, length), keys);
         }
 
-        // Both hands meet in front 3 times, squashed a little on contact (1.4 s).
+        // Both hands meet in front 3 times, rolling inward on contact (1.4 s).
         private static AnimationClip BuildClap()
         {
             const float length = 1.4f;
             var left = new List<Key> { new Key(0f, RestL) };
             var right = new List<Key> { new Key(0f, RestR) };
-            AddClapPose(left, right, 0.2f, 0.2f, 1f);
+            AddClapPose(left, right, 0.2f, 0.2f, 0f);
             for (int i = 0; i < 3; i++)
             {
-                AddClapPose(left, right, 0.4f + 0.25f * i, 0.04f, 0.85f); // contact: squash
-                if (i < 2) AddClapPose(left, right, 0.525f + 0.25f * i, 0.2f, 1f);
+                AddClapPose(left, right, 0.4f + 0.25f * i, 0.04f, 18f); // contact: roll inward
+                if (i < 2) AddClapPose(left, right, 0.525f + 0.25f * i, 0.2f, 0f);
             }
-            AddClapPose(left, right, 1.0f, 0.2f, 1f);
+            AddClapPose(left, right, 1.0f, 0.2f, 0f);
             left.Add(new Key(length, RestL));
             right.Add(new Key(length, RestR));
             return Clip("Emote_Clap", length, left, right);
         }
 
-        private static void AddClapPose(List<Key> left, List<Key> right, float time, float halfGap, float squashX)
+        private static void AddClapPose(List<Key> left, List<Key> right, float time, float halfGap, float roll)
         {
-            var squash = new Vector3(squashX, 1f / squashX, 1f);
-            left.Add(new Key(time, new Vector3(-halfGap, -0.05f, 0.5f), squash));
-            right.Add(new Key(time, new Vector3(halfGap, -0.05f, 0.5f), squash));
+            left.Add(new Key(time, new Vector3(-halfGap, -0.05f, 0.5f), new Vector3(0f, 0f, -roll)));
+            right.Add(new Key(time, new Vector3(halfGap, -0.05f, 0.5f), new Vector3(0f, 0f, roll)));
         }
 
-        // Right hand comes forward/up with a quick pop in size, then holds (1.3 s).
+        // Right hand comes forward/up with a small overshoot and tilt back, then holds (1.3 s).
         private static AnimationClip BuildThumbsUp()
         {
             const float length = 1.3f;
             var up = new Vector3(0.12f, 0.02f, 0.65f);
-            var keys = new List<Key> { new Key(0f, RestR), new Key(0.25f, up, 1.5f), new Key(0.4f, up, 1.2f), new Key(1.0f, up, 1.2f), new Key(length, RestR) };
+            var over = up + new Vector3(0f, 0.05f, 0.08f);
+            var tiltBack = new Vector3(-20f, 0f, 0f);
+            var keys = new List<Key> { new Key(0f, RestR), new Key(0.25f, over, tiltBack), new Key(0.4f, up, tiltBack), new Key(1.0f, up, tiltBack), new Key(length, RestR) };
             return Clip("Emote_ThumbsUp", length, Still(RestL, length), keys);
         }
 
@@ -142,17 +142,17 @@ namespace FriendSloppy.Features.Emotes.Editor
             return clip;
         }
 
-        /// <summary>Writes the 6 curves (position xyz, scale xyz) of one hand; scale keys are multipliers of the rest hand size.</summary>
+        /// <summary>Writes the 7 curves (position xyz, rotation xyzw) of one hand. Never scale.</summary>
         private static void WriteHand(AnimationClip clip, string path, List<Key> keys)
         {
-            string[] props = { "m_LocalPosition.x", "m_LocalPosition.y", "m_LocalPosition.z", "m_LocalScale.x", "m_LocalScale.y", "m_LocalScale.z" };
-            for (int axis = 0; axis < 6; axis++)
+            string[] props = { "m_LocalPosition.x", "m_LocalPosition.y", "m_LocalPosition.z", "m_LocalRotation.x", "m_LocalRotation.y", "m_LocalRotation.z", "m_LocalRotation.w" };
+            for (int axis = 0; axis < props.Length; axis++)
             {
                 var frames = new Keyframe[keys.Count];
                 for (int i = 0; i < keys.Count; i++)
                 {
                     Key k = keys[i];
-                    float value = axis < 3 ? k.Pos[axis] : k.Scale[axis - 3] * HandsAssetBuilder.HandSize;
+                    float value = axis < 3 ? k.Pos[axis] : Quaternion.Euler(k.Euler)[axis - 3];
                     frames[i] = new Keyframe(k.Time, value);
                 }
 

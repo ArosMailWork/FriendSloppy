@@ -1,0 +1,17 @@
+{
+    "name": "FriendSloppy.Features.SlamStagger",
+    "rootNamespace": "FriendSloppy.Features.SlamStagger",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "Mirror"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

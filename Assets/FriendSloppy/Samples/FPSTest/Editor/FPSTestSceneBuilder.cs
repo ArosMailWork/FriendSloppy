@@ -12,6 +12,7 @@ using FriendSloppy.Features.Grab;
 using FriendSloppy.Features.HandItems;
 using FriendSloppy.Features.Hands.Editor;
 using FriendSloppy.Features.Interact;
+using FriendSloppy.Features.SlamStagger;
 using FriendSloppy.Features.InteractLabel;
 using FriendSloppy.Features.VoiceIcons;
 using FriendSloppy.Features.Weapons;
@@ -776,6 +777,9 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             visual.transform.localPosition = col.center;
             visual.transform.localScale = col.size;
             visual.GetComponent<MeshRenderer>().sharedMaterial = _doorMat;
+
+            // A door slammed into a player staggers them (no Rigidbody, so StaggerImpactDetector cannot see it; SlamStagger measures its movement).
+            doorGo.AddComponent<SlamStagger>();
 
             var door = doorGo.AddComponent<Door>();
             SetFloat(door, "openAngle", -90f); // swings away from the player coming from -z

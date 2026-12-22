@@ -1,6 +1,6 @@
 # Stagger (tumbling ragdoll) + grabbing staggered players
 
-Code: `Assets/FriendSloppy/Player/Runtime/PlayerStagger.cs`, `StaggerImpactDetector.cs` (module Player), `PlayerFeatures/Runtime/IStaggerable.cs`, `IGrabGate.cs` (glue), small hooks in `Features/Grab` (`Grabbable`, `PlayerGrabber`). Sample: `Samples/FPSTest/Runtime/Stagger/StaggerDummy.cs`.
+Code: `Assets/FriendSloppy/Player/Runtime/PlayerStagger.cs`, `StaggerImpactDetector.cs` (module Player), `Features/SlamStagger/Runtime/SlamStagger.cs`, `PlayerFeatures/Runtime/IStaggerable.cs`, `IGrabGate.cs` (glue), small hooks in `Features/Grab` (`Grabbable`, `PlayerGrabber`). Sample: `Samples/FPSTest/Runtime/Stagger/StaggerDummy.cs`.
 
 ## What it does
 A hard hit knocks the player into the existing Ragdoll state: the body tumbles and rolls for `defaultDuration` seconds, then the player gets up. No input movement, jump or crouch while down; the camera rides the body. Other players can grab the staggered body (RMB, see [grab.md](grab.md)) and drag, lift or throw it; while it is held the player cannot get up, after the last release it gets up after `recoverDelayAfterRelease`.
@@ -8,6 +8,7 @@ A hard hit knocks the player into the existing Ragdoll state: the body tumbles a
 ## Triggers
 - `IStaggerable.ServerStagger(Vector3 impulse, float duration)` (server only, impulse = velocity change, duration 0 = default). Any weapon calls this on `GetComponentInParent<IStaggerable>()`. Calling it again while down adds the impulse and extends the timer.
 - `StaggerImpactDetector` (server, `OnCollisionEnter`): momentum = other mass x relative speed >= `momentumThreshold` (35) staggers. Ignores static/kinematic things, a standing player/dummy (walking into each other), anything while already down, and has a `cooldown` (1 s). Knock speed = momentum x `knockPerMomentum` clamped 3..9 m/s, direction away from the hitter plus `upBias`. A player's own held prop never collides (Grab ignores those collisions).
+- `SlamStagger` (`Features/SlamStagger`, server, FixedUpdate): for things moved by Transform / kinematic that raise no collision events (the swinging door). Same maths as the detector (momentum = `weight` x relative speed >= `momentumThreshold`, knock = momentum x `knockPerMomentum` clamped 3..9 m/s, `upBias`), speed = movement of its colliders between physics steps, overlap box per collider. Defaults: `weight` 60 kg, `momentumThreshold` 90, `retriggerDelay` 1.5 s. It ignores a target that is already down and a simulated (non-kinematic) Rigidbody on its own object: **rigidbody hits belong only to `StaggerImpactDetector`, so one hit never staggers twice** (thrown crates need no extra component). Remove: delete the folder, the door components and the builder's `SlamStagger` line + asmdef entry.
 
 ## Authority flow
 ```

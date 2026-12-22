@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b9c7fdeffd8fbe140b3635bfcb20242b, type: 3}
+  m_Name: EmoteLibrary
+  m_EditorClassIdentifier: FriendSloppy.Features.Emotes::FriendSloppy.Features.Emotes.EmoteLibrarySO
+  emotes:
+  - {fileID: 11400000, guid: a86c4341e4a81ab4badaf47b03c04c59, type: 2}
+  - {fileID: 11400000, guid: b0a28fb2b5c02204ea382a830f9ce31d, type: 2}
+  - {fileID: 11400000, guid: bf7385cc066efc64bb6b0e1c9a62a323, type: 2}
+  - {fileID: 11400000, guid: 708e33dc4f60bd247b822d4c796c9407, type: 2}

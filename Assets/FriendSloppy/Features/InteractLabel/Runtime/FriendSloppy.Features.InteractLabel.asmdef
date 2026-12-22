@@ -4,7 +4,8 @@
     "references": [
         "FriendSloppy.PlayerFeatures",
         "FriendSloppy.Features.Interact",
-        "Unity.TextMeshPro"
+        "Unity.TextMeshPro",
+        "Mirror"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -1,21 +1,12 @@
 using System;
+using Adrenak.UniVoice.Filters;
 using UnityEngine;
 
 namespace FriendSloppy.Voice
 {
-    /// <summary>Fixed audio format used by the whole module (mono, 48 kHz, 20 ms frames).</summary>
-    public static class VoiceFormat
-    {
-        public const int SampleRate = 48000;
-        public const int FrameSamples = 960;   // 20 ms @ 48 kHz
-        public const float FrameSeconds = 0.02f;
-        /// <summary>Upper bound for one encoded packet. Stays far below the ~1000 byte KCP unreliable MTU.</summary>
-        public const int MaxPacketBytes = 400;
-    }
-
     public enum VoiceInputMode
     {
-        /// <summary>Transmit while the input level is above <see cref="VoiceSettings.activationThreshold"/>.</summary>
+        /// <summary>UniVoice's SimpleVadFilter decides when you are speaking.</summary>
         VoiceActivation,
         /// <summary>Transmit only while <see cref="VoiceChatManager.PushToTalkHeld"/> is true.</summary>
         PushToTalk,
@@ -27,14 +18,8 @@ namespace FriendSloppy.Voice
     {
         public VoiceInputMode inputMode = VoiceInputMode.VoiceActivation;
 
-        [Tooltip("Microphone device name. Empty = system default.")]
+        [Tooltip("Microphone device name. Empty = first available device.")]
         public string microphoneDevice = "";
-
-        [Tooltip("Linear RMS level (after gain) above which voice activation opens.")]
-        [Range(0f, 0.2f)] public float activationThreshold = 0.015f;
-
-        [Tooltip("Frames (20 ms each) kept open after the level drops below the threshold.")]
-        [Range(0, 50)] public int hangoverFrames = 12;
 
         [Range(0f, 8f)] public float inputGain = 1f;
 
@@ -44,10 +29,16 @@ namespace FriendSloppy.Voice
         [Tooltip("Local microphone is muted (nothing is sent).")]
         public bool muteSelf;
 
-        [Tooltip("Opus bitrate in bit/s. 24000 is good speech quality.")]
-        [Range(8000, 64000)] public int bitrate = 24000;
+        [Tooltip("Sample rate the Opus encoder runs at (mic audio is resampled to it).")]
+        public ConcentusFrequencies encodeFrequency = ConcentusFrequencies.Frequency_24000;
 
-        [Tooltip("Jitter buffer start-up delay in milliseconds.")]
-        [Range(20, 200)] public int jitterTargetMs = 60;
+        [Tooltip("Opus bitrate in bit/s (16000..256000).")]
+        [Range(16000, 64000)] public int bitrate = 32000;
+
+        [Tooltip("Playback waits for this much audio before starting (and after a gap). Higher = fewer dropouts, more delay.")]
+        [Range(20, 300)] public int prebufferMs = 80;
+
+        [Tooltip("Incoming audio beyond this much queued is dropped, so latency cannot keep growing.")]
+        [Range(100, 1000)] public int maxBufferedMs = 400;
     }
 }

@@ -1,16 +1,27 @@
 using System;
 using System.Collections.Generic;
+using Adrenak.UniMic;
+using Adrenak.UniVoice;
+using Adrenak.UniVoice.Filters;
+using Adrenak.UniVoice.Inputs;
+using Adrenak.UniVoice.Networks;
+using Mirror;
 using UnityEngine;
 
 namespace FriendSloppy.Voice
 {
     /// <summary>
-    /// Scene singleton for the voice module: settings, transport, preset list, per-player volume/mute and events.
-    /// Add one to your first scene (it is created automatically with defaults if none exists).
+    /// Scene singleton that sets up UniVoice for Mirror (same wiring as UniVoice's UniVoiceMirrorSetupSample) and plays
+    /// every remote peer through FMOD with our FX presets.
+    /// Needs a Mirror <see cref="NetworkManager"/> in the scene; the UniVoice session is created on the first frame
+    /// after <c>NetworkManager.singleton</c> exists. Add one to your first scene (auto-created if missing).
     /// </summary>
     [DefaultExecutionOrder(-100)]
     public class VoiceChatManager : MonoBehaviour
     {
+        const string TAG = "[VoiceChatManager]";
+        const int MicFrameMs = 20;
+
         static VoiceChatManager instance;
         static bool quitting;
 
@@ -31,8 +42,6 @@ namespace FriendSloppy.Voice
         static void ResetStatics() { instance = null; quitting = false; }
 
         [SerializeField] bool dontDestroyOnLoad = true;
-        [Tooltip("Test mode: no network, your own voice is played back (with the selected effect).")]
-        [SerializeField] bool offlineLoopback;
         [SerializeField] VoiceSettings settings = new VoiceSettings();
         [Tooltip("Effect presets. Index 0 should be 'no effect'. Empty = built-in Default/Chipmunk/Deep/Radio/Wobble/Robot. " +
                  "The order must be identical on every client.")]
@@ -40,25 +49,35 @@ namespace FriendSloppy.Voice
         [Tooltip("Duration (s) of an effect that a client requested for itself; 0 = until changed.")]
         [SerializeField] float clientRequestedFxDuration = 5f;
 
-        readonly Dictionary<uint, VoicePlayer> players = new Dictionary<uint, VoicePlayer>();
-        readonly Dictionary<uint, float> playerVolumes = new Dictionary<uint, float>();
-        readonly HashSet<uint> mutedPlayers = new HashSet<uint>();
+        // peer id = Mirror connection id (UniVoice's MirrorClient/MirrorServer use IAudioClient<int>)
+        readonly Dictionary<int, VoicePlayer> players = new Dictionary<int, VoicePlayer>();
+        readonly Dictionary<int, FmodVoiceOutput> outputs = new Dictionary<int, FmodVoiceOutput>();
+        readonly Dictionary<int, float> peerVolumes = new Dictionary<int, float>();
+        readonly SpeakingProbeFilter probe = new SpeakingProbeFilter();
         VoiceFxPreset[] builtIns;
-        IVoiceTransport transport;
-        MirrorVoiceTransport mirrorTransport;
+        UniMicInput micInput;
+        bool wasLocalSpeaking;
 
         public VoiceSettings Settings => settings;
-        public bool OfflineLoopback => offlineLoopback;
         public float ClientRequestedFxDuration => clientRequestedFxDuration;
-        public IVoiceTransport Transport => transport;
-        /// <summary>The Mirror transport (null in offline mode). Use it to set a server-side relay filter.</summary>
-        public MirrorVoiceTransport MirrorTransport => mirrorTransport;
 
-        /// <summary>Set from your input code while the push-to-talk key is held.</summary>
+        /// <summary>UniVoice objects, null until <see cref="IsReady"/>. Use them for anything this class does not wrap.</summary>
+        public IAudioServer<int> AudioServer { get; private set; }
+        public IAudioClient<int> Client { get; private set; }
+        public ClientSession<int> Session { get; private set; }
+        public bool IsReady => Session != null;
+
+        /// <summary>This client's UniVoice peer id (Mirror connection id), -1 when not joined.</summary>
+        public int LocalPeerId => Client != null ? Client.ID : -1;
+
+        /// <summary>Set from your input code while the push-to-talk key is held (only used in PushToTalk mode).</summary>
         public bool PushToTalkHeld { get; set; }
 
-        /// <summary>(speaker netId, isSpeaking). Raised for local and remote speakers.</summary>
-        public event Action<uint, bool> SpeakingChanged;
+        /// <summary>(peerId, isSpeaking). Raised for remote peers and for the local peer (id = <see cref="LocalPeerId"/>).</summary>
+        public event Action<int, bool> SpeakingChanged;
+
+        public bool IsLocalSpeaking => probe.IsTransmitting;
+        public bool IsPeerSpeaking(int peerId) => outputs.TryGetValue(peerId, out FmodVoiceOutput o) && o.IsSpeaking;
 
         public int PresetCount => ActivePresets.Count;
         IReadOnlyList<VoiceFxPreset> ActivePresets => presets.Count > 0 ? (IReadOnlyList<VoiceFxPreset>)presets : BuiltIns;
@@ -71,16 +90,56 @@ namespace FriendSloppy.Voice
             if (instance != null && instance != this) { Destroy(gameObject); return; }
             instance = this;
             if (dontDestroyOnLoad) DontDestroyOnLoad(gameObject);
-
-            if (offlineLoopback) transport = new LoopbackVoiceTransport();
-            else transport = mirrorTransport = new MirrorVoiceTransport();
-            transport.PacketReceived += OnPacket;
         }
 
         void Update()
         {
-            transport.Tick();
+            if (Session == null)
+            {
+                // MirrorModeObserver (inside UniVoice) dereferences NetworkManager.singleton every frame.
+                if (NetworkManager.singleton != null) Setup();
+                return;
+            }
+
+            Session.InputEnabled = !settings.muteSelf &&
+                (settings.inputMode == VoiceInputMode.VoiceActivation || PushToTalkHeld);
             FmodVoicePlayback.SetGroupVolume(settings.masterVoiceVolume);
+
+            foreach (KeyValuePair<int, FmodVoiceOutput> kv in outputs) TickOutput(kv.Key, kv.Value);
+
+            bool localSpeaking = probe.IsTransmitting;
+            if (localSpeaking != wasLocalSpeaking)
+            {
+                wasLocalSpeaking = localSpeaking;
+                SpeakingChanged?.Invoke(LocalPeerId, localSpeaking);
+            }
+        }
+
+        void TickOutput(int peerId, FmodVoiceOutput output)
+        {
+            players.TryGetValue(peerId, out VoicePlayer player);
+            if (player != output.BoundPlayer)
+            {
+                output.BoundPlayer = player;
+                output.AppliedFxIndex = -1;
+                if (player != null) output.Playback.SetDistances(player.MinDistance, player.MaxDistance);
+            }
+
+            if (player != null && output.AppliedFxIndex != player.FxPresetIndex)
+            {
+                output.AppliedFxIndex = player.FxPresetIndex;
+                output.Playback.SetFx(GetPreset(player.FxPresetIndex));
+            }
+
+            bool global = player != null && player.IsGlobalVoice;
+            output.Playback.Tick(player != null ? player.Anchor : null, GetPeerVolume(peerId), global);
+
+            bool speaking = output.IsSpeaking;
+            if (speaking != output.WasSpeaking)
+            {
+                output.WasSpeaking = speaking;
+                SpeakingChanged?.Invoke(peerId, speaking);
+            }
         }
 
         void OnApplicationQuit() => quitting = true;
@@ -88,26 +147,89 @@ namespace FriendSloppy.Voice
         void OnDestroy()
         {
             if (instance != this) return;
-            transport?.Shutdown();
-            FmodVoicePlayback.ReleaseGroup();
             instance = null;
+            foreach (FmodVoiceOutput o in outputs.Values) o.Dispose();
+            outputs.Clear();
+            try { Session?.Dispose(); } catch (Exception e) { Debug.LogException(e); }
+            try { AudioServer?.Dispose(); } catch (Exception e) { Debug.LogException(e); } // NetworkManager may already be gone
+            Session = null; Client = null; AudioServer = null;
+            FmodVoicePlayback.ReleaseGroup();
         }
 
-        // ---- player registry -----------------------------------------------------------------------------------
+        // ---- UniVoice setup (mirrors UniVoiceMirrorSetupSample.cs) ---------------------------------------------
 
-        internal void Register(uint netId, VoicePlayer player) => players[netId] = player;
-
-        internal void Unregister(uint netId, VoicePlayer player)
+        void Setup()
         {
-            if (players.TryGetValue(netId, out VoicePlayer p) && p == player) players.Remove(netId);
+            Mic.Init(); // UniMic requirement
+
+            // Created on every build (also dedicated server): the server part only reacts in server mode,
+            // the client part only in client mode.
+            AudioServer = new MirrorServer();
+            var client = new MirrorClient();
+            Client = client;
+
+            Session = new ClientSession<int>(client, CreateInput(), new FmodVoiceOutput.Factory(() => settings));
+            ApplyInputSettings();
+            Session.AddOutputFilter<ConcentusDecodeFilter>(() => new ConcentusDecodeFilter());
+
+            // Subscribed after ClientSession's own handlers, so Session.PeerOutputs already holds the new output.
+            client.OnPeerJoined += OnPeerJoined;
+            client.OnPeerLeft += OnPeerLeft;
+            client.OnLeft += OnLeft;
+            Debug.Log($"{TAG} UniVoice ready (Mirror).");
         }
 
-        void OnPacket(uint speakerNetId, ushort sequence, ArraySegment<byte> payload)
+        IAudioInput CreateInput()
         {
-            if (players.TryGetValue(speakerNetId, out VoicePlayer p)) p.ReceivePacket(sequence, payload);
+            micInput = null;
+            List<Mic.Device> devices = Mic.AvailableDevices;
+            if (devices.Count == 0)
+            {
+                Debug.LogWarning($"{TAG} No microphone found: you can hear others but not talk.");
+                return new EmptyAudioInput();
+            }
+            Mic.Device device = devices.Find(d => d.Name == settings.microphoneDevice) ?? devices[0];
+            device.VolumeMultiplier = settings.inputGain;
+            device.StartRecording(MicFrameMs);
+            return micInput = new UniMicInput(device);
         }
 
-        internal void RaiseSpeakingChanged(uint netId, bool speaking) => SpeakingChanged?.Invoke(netId, speaking);
+        /// <summary>Rebuilds the capture filter chain: [VAD] -> speaking probe -> Opus encode. Call after changing settings.</summary>
+        public void ApplyInputSettings()
+        {
+            if (Session == null) return;
+            if (micInput != null) micInput.Device.VolumeMultiplier = settings.inputGain;
+
+            List<IAudioFilter> filters = Session.InputFilters;
+            filters.Clear();
+            if (settings.inputMode == VoiceInputMode.VoiceActivation) filters.Add(new SimpleVadFilter(new SimpleVad()));
+            filters.Add(probe);
+            filters.Add(new ConcentusEncodeFilter(settings.encodeFrequency, encoderBitrate: settings.bitrate));
+        }
+
+        void OnPeerJoined(int peerId)
+        {
+            if (Session.PeerOutputs.TryGetValue(peerId, out IAudioOutput o) && o is FmodVoiceOutput fo)
+            {
+                fo.PeerId = peerId;
+                outputs[peerId] = fo;
+            }
+        }
+
+        void OnPeerLeft(int peerId) => outputs.Remove(peerId); // ClientSession already disposed the output
+
+        void OnLeft() => outputs.Clear();
+
+        // ---- player registry (VoicePlayer) -------------------------------------------------------------------
+
+        internal void RegisterPlayer(int peerId, VoicePlayer player) => players[peerId] = player;
+
+        internal void UnregisterPlayer(int peerId, VoicePlayer player)
+        {
+            if (players.TryGetValue(peerId, out VoicePlayer p) && p == player) players.Remove(peerId);
+        }
+
+        public bool TryGetPlayer(int peerId, out VoicePlayer player) => players.TryGetValue(peerId, out player);
 
         // ---- presets -----------------------------------------------------------------------------------------
 
@@ -121,26 +243,47 @@ namespace FriendSloppy.Voice
             return p == null ? "" : (string.IsNullOrEmpty(p.displayName) ? p.name : p.displayName);
         }
 
-        // ---- per-player volume / mute --------------------------------------------------------------------------
+        // ---- per-peer volume / mute --------------------------------------------------------------------------
 
-        /// <summary>Volume multiplier (0..2) for one remote speaker, 1 = unchanged.</summary>
-        public void SetPlayerVolume(uint netId, float volume) => playerVolumes[netId] = Mathf.Clamp(volume, 0f, 2f);
+        /// <summary>Volume multiplier (0..2) for one remote peer, 1 = unchanged. Local only.</summary>
+        public void SetPeerVolume(int peerId, float volume) => peerVolumes[peerId] = Mathf.Clamp(volume, 0f, 2f);
 
-        public float GetPlayerVolume(uint netId) => playerVolumes.TryGetValue(netId, out float v) ? v : 1f;
+        public float GetPeerVolume(int peerId) => peerVolumes.TryGetValue(peerId, out float v) ? v : 1f;
 
-        public void SetPlayerMuted(uint netId, bool muted)
+        /// <summary>Mute one peer. Uses UniVoice voice settings, so the server stops sending that peer's audio to us (saves bandwidth).</summary>
+        public void SetPeerMuted(int peerId, bool muted)
         {
-            if (muted) mutedPlayers.Add(netId); else mutedPlayers.Remove(netId);
+            Client?.UpdateVoiceSettings(s => s.SetMute(peerId, muted));
         }
 
-        public bool IsPlayerMuted(uint netId) => mutedPlayers.Contains(netId);
-
-        internal float GetEffectivePlayerVolume(uint netId) => IsPlayerMuted(netId) ? 0f : GetPlayerVolume(netId);
+        public bool IsPeerMuted(int peerId) => Client != null && Client.YourVoiceSettings.mutedPeers.Contains(peerId);
 
         // ---- microphone helpers ------------------------------------------------------------------------------
 
         public static string[] GetMicrophoneDevices() => Microphone.devices;
 
-        public void SetMicrophoneDevice(string device) => settings.microphoneDevice = device ?? "";
+        /// <summary>Switch microphone. Empty name = first device.</summary>
+        public void SetMicrophoneDevice(string device)
+        {
+            settings.microphoneDevice = device ?? "";
+            if (Session == null) return;
+            if (micInput != null) micInput.Device.StopRecording();
+            Session.Input = CreateInput(); // disposes the old input, hooks the new one
+        }
+
+        // ---- capture probe -----------------------------------------------------------------------------------
+
+        /// <summary>Pass-through filter placed after the VAD: frames that reach it are being transmitted.</summary>
+        sealed class SpeakingProbeFilter : IAudioFilter
+        {
+            float lastTx = -999f;
+            public bool IsTransmitting => Time.unscaledTime - lastTx < 0.25f;
+
+            public AudioFrame Run(AudioFrame input)
+            {
+                if (input.samples != null && input.samples.Length > 0) lastTx = Time.unscaledTime;
+                return input;
+            }
+        }
     }
 }

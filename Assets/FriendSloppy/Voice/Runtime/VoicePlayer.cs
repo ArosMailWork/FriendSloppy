@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using Mirror;
 using UnityEngine;
@@ -6,10 +5,10 @@ using UnityEngine;
 namespace FriendSloppy.Voice
 {
     /// <summary>
-    /// Put this on the player prefab (next to NetworkIdentity).
-    /// Local player: captures, encodes and sends microphone audio.
-    /// Remote players: receive packets and play them through FMOD from this object's position.
-    /// Also owns the synchronised voice effect (FX preset index) and the proximity/global flag.
+    /// Put this on the player prefab (next to NetworkIdentity). It is the link between a UniVoice peer id
+    /// (= Mirror connection id of the owner) and the player object: the server writes the id into a SyncVar, every
+    /// client registers it with <see cref="VoiceChatManager"/>, which then plays that peer's voice from
+    /// <see cref="Anchor"/> in 3D. Also owns the synchronised voice effect (FX preset index) and the proximity/global flag.
     /// </summary>
     [RequireComponent(typeof(NetworkIdentity))]
     public class VoicePlayer : NetworkBehaviour
@@ -25,131 +24,65 @@ namespace FriendSloppy.Voice
         [SerializeField] bool allowClientFxRequests = true;
         [SerializeField] float clientFxCooldown = 0.5f;
 
-        [SyncVar(hook = nameof(OnFxIndexChanged))] int fxPresetIndex;
+        /// <summary>UniVoice peer id of the owner (Mirror connectionId). Set by the server only; -1 = no owner.</summary>
+        [SyncVar(hook = nameof(OnPeerIdChanged))] int voicePeerId = -1;
+        [SyncVar] int fxPresetIndex;
         [SyncVar] bool globalVoice;
 
-        VoiceChatManager manager;
-        VoiceCapture capture;
-        FmodVoicePlayback playback;
-        bool initialised, offline, wasSpeaking;
-        uint registeredId;
-        bool registered;
+        int registeredPeerId = -1;
         float lastFxRequest = -999f;
         Coroutine revertRoutine;
 
+        public int PeerId => voicePeerId;
         public int FxPresetIndex => fxPresetIndex;
         public bool IsGlobalVoice => globalVoice;
-        public bool IsCapturing => capture != null;
-        public bool IsSpeaking => capture != null ? capture.IsTransmitting : playback != null && playback.IsSpeaking;
-        /// <summary>Local input level 0..1 (0 for remote players).</summary>
-        public float InputLevel => capture != null ? capture.Level : 0f;
-        public uint SpeakerId => netId;
+        public Transform Anchor => voiceAnchor != null ? voiceAnchor : transform;
+        public float MinDistance => minDistance;
+        public float MaxDistance => maxDistance;
+
+        /// <summary>Local player: is my mic transmitting. Remote player: is their voice currently audible.</summary>
+        public bool IsSpeaking
+        {
+            get
+            {
+                VoiceChatManager m = VoiceChatManager.Instance;
+                if (m == null) return false;
+                return isLocalPlayer ? m.IsLocalSpeaking : m.IsPeerSpeaking(voicePeerId);
+            }
+        }
 
         // ---- lifecycle -----------------------------------------------------------------------------------------
 
-        void Start()
+        public override void OnStartServer()
         {
-            // Offline test mode: no Mirror at all, the object is just in the scene.
-            if (!initialised && !isClient && !isServer && VoiceChatManager.Instance.OfflineLoopback)
+            // Server-authoritative: the id comes from the connection, never from a client message.
+            voicePeerId = connectionToClient != null ? connectionToClient.connectionId : -1;
+        }
+
+        public override void OnStartClient() => RegisterWithManager(voicePeerId);
+
+        public override void OnStopClient() => RegisterWithManager(-1);
+
+        void OnDestroy() => RegisterWithManager(-1);
+
+        void OnPeerIdChanged(int oldId, int newId)
+        {
+            if (isClient) RegisterWithManager(newId);
+        }
+
+        void RegisterWithManager(int peerId)
+        {
+            VoiceChatManager m = VoiceChatManager.Instance;
+            if (registeredPeerId >= 0 && m != null) m.UnregisterPlayer(registeredPeerId, this);
+            registeredPeerId = -1;
+            if (peerId >= 0 && m != null)
             {
-                offline = true;
-                Init(true, true);
+                m.RegisterPlayer(peerId, this);
+                registeredPeerId = peerId;
             }
-        }
-
-        public override void OnStartClient()
-        {
-            Init(isLocalPlayer, false);
-        }
-
-        public override void OnStartLocalPlayer()
-        {
-            Init(true, false);
-        }
-
-        public override void OnStopClient() => Shutdown();
-
-        void OnDestroy() => Shutdown();
-
-        void Init(bool local, bool hearSelf)
-        {
-            manager = VoiceChatManager.Instance;
-            if (!registered)
-            {
-                registeredId = netId;
-                manager.Register(registeredId, this);
-                registered = true;
-            }
-            initialised = true;
-
-            if (local && capture == null)
-                capture = new VoiceCapture(manager, netId, new UnityMicrophoneSource(), new OpusCodec(manager.Settings.bitrate));
-
-            if (local && !hearSelf) { playback?.Dispose(); playback = null; } // never play yourself online
-            else CreatePlayback();
-        }
-
-        void CreatePlayback()
-        {
-            if (playback != null) return;
-            playback = new FmodVoicePlayback(new OpusCodec(), manager.Settings.jitterTargetMs / 1000f);
-            playback.SetDistances(minDistance, maxDistance);
-            playback.SetFx(manager.GetPreset(fxPresetIndex));
-        }
-
-        void Shutdown()
-        {
-            if (registered) { manager.Unregister(registeredId, this); registered = false; }
-            capture?.Dispose(); capture = null;
-            playback?.Dispose(); playback = null;
-            initialised = false;
-            if (revertRoutine != null) { StopCoroutine(revertRoutine); revertRoutine = null; }
-        }
-
-        void Update()
-        {
-            if (!initialised) return;
-
-            capture?.Tick();
-
-            if (playback != null)
-            {
-                float volume = manager.GetEffectivePlayerVolume(registeredId);
-                playback.Tick(voiceAnchor != null ? voiceAnchor : transform, volume, globalVoice);
-            }
-
-            bool speaking = IsSpeaking;
-            // local speaking is reported by VoiceCapture; remote speaking is derived here
-            if (capture == null && speaking != wasSpeaking)
-            {
-                wasSpeaking = speaking;
-                manager.RaiseSpeakingChanged(registeredId, speaking);
-            }
-        }
-
-        // ---- network in ----------------------------------------------------------------------------------------
-
-        /// <summary>Called by the manager for packets addressed to this speaker. Payload is copied.</summary>
-        internal void ReceivePacket(ushort sequence, ArraySegment<byte> payload)
-        {
-            if (playback == null)
-            {
-                if (capture != null) return; // local player never plays itself unless offline loopback
-                CreatePlayback();
-            }
-            if (manager.IsPlayerMuted(registeredId)) return;
-            playback.PushPacket(sequence, payload);
         }
 
         // ---- voice effects ---------------------------------------------------------------------------------------
-
-        void OnFxIndexChanged(int oldIndex, int newIndex) => ApplyFxLocal(newIndex);
-
-        /// <summary>Applies a preset on this machine only (used by the SyncVar hook and by offline mode).</summary>
-        public void ApplyFxLocal(int index)
-        {
-            playback?.SetFx(manager != null ? manager.GetPreset(index) : null);
-        }
 
         /// <summary>Server: set this player's voice effect for everyone. duration &gt; 0 reverts to Default afterwards.</summary>
         [Server]
@@ -172,14 +105,9 @@ namespace FriendSloppy.Voice
         [Server]
         public void SetGlobalVoice(bool value) => globalVoice = value;
 
-        /// <summary>Offline test helper: change the effect without a server.</summary>
-        public void SetFxOffline(int index)
-        {
-            if (offline) ApplyFxLocal(index);
-        }
-
+        // requiresAuthority stays true (default): only the owning client of this object can call it.
         [Command]
-        public void CmdRequestFx(int presetIndex)
+        void CmdRequestFx(int presetIndex)
         {
             if (!allowClientFxRequests) return;
             if (Time.unscaledTime - lastFxRequest < clientFxCooldown) return;
@@ -191,8 +119,7 @@ namespace FriendSloppy.Voice
         /// <summary>Local player: ask the server to apply an effect to my own voice (validated and rate limited there).</summary>
         public void RequestFx(int presetIndex)
         {
-            if (offline) ApplyFxLocal(presetIndex);
-            else if (isLocalPlayer) CmdRequestFx(presetIndex);
+            if (isLocalPlayer) CmdRequestFx(presetIndex);
         }
     }
 }

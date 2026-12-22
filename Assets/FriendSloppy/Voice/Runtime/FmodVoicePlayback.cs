@@ -8,8 +8,8 @@ using Debug = UnityEngine.Debug;
 namespace FriendSloppy.Voice
 {
     /// <summary>
-    /// Plays ONE remote speaker through FMOD Core: jitter buffer -> decoder -> ring buffer -> FMOD user stream
-    /// sound (pcmreadcallback) on the shared "Voice" channel group -> optional DSP chain.
+    /// Plays ONE remote speaker through FMOD Core: decoded PCM (fed from UniVoice) -> ring buffer -> FMOD user
+    /// stream sound (pcmreadcallback) on the shared "Voice" channel group -> optional DSP chain.
     /// Everything except the PCM read callback runs on the Unity main thread.
     /// </summary>
     public sealed class FmodVoicePlayback : IDisposable
@@ -67,8 +67,15 @@ namespace FriendSloppy.Voice
 
                 int wanted = (int)(dataLen / sizeof(float));
                 if (self.callbackScratch.Length < wanted) self.callbackScratch = new float[wanted]; // rare, grows once
-                int got = self.ring.Read(self.callbackScratch, wanted);
-                if (got < wanted) Array.Clear(self.callbackScratch, got, wanted - got); // underrun = silence
+                PcmRingBuffer ring = self.ring;
+                // Pre-buffer: stay silent until enough audio is queued (absorbs network jitter), and again after an underrun.
+                if (!self.primed && ring.Count >= self.prebufferSamples) self.primed = true;
+                int got = self.primed ? ring.Read(self.callbackScratch, wanted) : 0;
+                if (got < wanted)
+                {
+                    Array.Clear(self.callbackScratch, got, wanted - got); // underrun = silence
+                    self.primed = false;
+                }
                 Marshal.Copy(self.callbackScratch, 0, data, wanted);
             }
             catch (Exception) { /* never let managed exceptions cross into native FMOD */ }
@@ -76,35 +83,67 @@ namespace FriendSloppy.Voice
         }
 
         // ---- instance ---------------------------------------------------------------------------------------------
-        readonly PcmRingBuffer ring = new PcmRingBuffer(1 << 16); // ~1.3 s
-        readonly JitterBuffer jitter;
-        readonly IVoiceCodec codec;
         readonly VoiceFxChain fx = new VoiceFxChain();
-        readonly float[] decodeScratch = new float[5760];
+        readonly float prebufferSeconds, maxBufferedSeconds;
+        PcmRingBuffer ring = new PcmRingBuffer(1 << 17); // replaced when the stream is restarted
         float[] callbackScratch = new float[2048];
+        float[] monoScratch = new float[2048];
 
         GCHandle selfHandle;
         Sound sound;
         Channel channel;
         bool started, globalMode, disposed;
+        int streamFrequency, prebufferSamples;
+        volatile bool primed; // touched by the FMOD thread while the stream runs
+        float lastFeedTime = -999f;
         float minDistance = 2f, maxDistance = 40f;
         Vector3 lastPos;
         bool hasLastPos;
         VoiceFxPreset pendingFx;
 
+        /// <summary>True while audio arrived within the last 250 ms.</summary>
         public bool IsSpeaking { get; private set; }
 
-        public FmodVoicePlayback(IVoiceCodec codec, float jitterSeconds)
+        public FmodVoicePlayback(float prebufferSeconds, float maxBufferedSeconds)
         {
-            this.codec = codec;
-            jitter = new JitterBuffer(jitterSeconds);
+            this.prebufferSeconds = prebufferSeconds;
+            this.maxBufferedSeconds = maxBufferedSeconds;
         }
 
-        public void SetDistances(float min, float max) { minDistance = min; maxDistance = max; }
+        public void SetDistances(float min, float max)
+        {
+            minDistance = min; maxDistance = max;
+            if (started) channel.set3DMinMaxDistance(min, max);
+        }
 
-        /// <summary>Queue a packet. The segment is copied.</summary>
-        public void PushPacket(ushort sequence, ArraySegment<byte> payload)
-            => jitter.Push(sequence, payload, Time.unscaledTime);
+        /// <summary>Main thread. Queue decoded interleaved PCM (any channel count, it is mixed down to mono).</summary>
+        public void Feed(float[] interleaved, int frequency, int channels)
+        {
+            if (disposed || frequency <= 0 || channels <= 0 || interleaved == null) return;
+            int frames = interleaved.Length / channels;
+            if (frames == 0) return;
+
+            if (started && frequency != streamFrequency) StopStream(); // sender changed its sample rate
+            streamFrequency = frequency;
+            lastFeedTime = Time.unscaledTime;
+
+            if (monoScratch.Length < frames) monoScratch = new float[frames];
+            if (channels == 1) Array.Copy(interleaved, monoScratch, frames);
+            else
+            {
+                for (int i = 0; i < frames; i++)
+                {
+                    float sum = 0f;
+                    for (int c = 0; c < channels; c++) sum += interleaved[i * channels + c];
+                    monoScratch[i] = sum / channels;
+                }
+            }
+
+            // Cap the queue so clock drift can never build up latency: drop what does not fit.
+            int cap = Mathf.Max(1, (int)(maxBufferedSeconds * frequency));
+            if (ring.Count + frames > cap) return;
+            ring.Write(monoScratch, 0, frames);
+        }
 
         public void SetFx(VoiceFxPreset preset)
         {
@@ -112,14 +151,11 @@ namespace FriendSloppy.Voice
             if (channel.hasHandle()) fx.Apply(channel, preset);
         }
 
-        /// <summary>Call every frame from Update.</summary>
+        /// <summary>Call every frame from Update. source == null in 3D mode = position unknown yet (silent).</summary>
         public void Tick(Transform source, float volume, bool global)
         {
             if (disposed) return;
-            float now = Time.unscaledTime;
-
-            RefillRing(now);
-            IsSpeaking = jitter.Active && now - jitter.LastPushTime < 0.25f;
+            IsSpeaking = Time.unscaledTime - lastFeedTime < 0.25f;
 
             if (!started)
             {
@@ -134,7 +170,7 @@ namespace FriendSloppy.Voice
                 channel.setMode(MODE.LOOP_NORMAL | (global ? MODE._2D : MODE._3D));
             }
 
-            channel.setVolume(volume);
+            channel.setVolume(!global && source == null ? 0f : volume);
             if (!global && source != null)
             {
                 Vector3 pos = source.position;
@@ -146,34 +182,24 @@ namespace FriendSloppy.Voice
             }
         }
 
-        void RefillRing(float now)
-        {
-            // keep ~2 frames queued in the ring; the jitter buffer holds the rest
-            int guard = 8;
-            while (ring.Count < VoiceFormat.FrameSamples * 2 && guard-- > 0)
-            {
-                JitterPop r = jitter.Pop(now, out byte[] payload, out int len);
-                if (r == JitterPop.Wait) break;
-                int n = codec.Decode(r == JitterPop.Ready ? payload : null, len, decodeScratch);
-                if (n > 0) ring.Write(decodeScratch, 0, n);
-            }
-        }
-
         bool StartStream()
         {
             FMOD.System core = RuntimeManager.CoreSystem;
             ChannelGroup group = VoiceGroup;
             if (!group.hasHandle()) return false;
 
+            prebufferSamples = Mathf.Max(1, (int)(prebufferSeconds * streamFrequency));
+            primed = false;
+
             selfHandle = GCHandle.Alloc(this);
             var info = new CREATESOUNDEXINFO
             {
                 cbsize = Marshal.SizeOf(typeof(CREATESOUNDEXINFO)),
-                length = (uint)(VoiceFormat.SampleRate * sizeof(float) * 10), // nominal length of the endless stream
+                length = (uint)(streamFrequency * sizeof(float) * 10), // nominal length of the endless stream
                 numchannels = 1,
-                defaultfrequency = VoiceFormat.SampleRate,
+                defaultfrequency = streamFrequency,
                 format = SOUND_FORMAT.PCMFLOAT,
-                decodebuffersize = (uint)VoiceFormat.FrameSamples,
+                decodebuffersize = (uint)Mathf.Max(64, streamFrequency / 50), // 20 ms
                 userdata = GCHandle.ToIntPtr(selfHandle),
                 pcmreadcallback = PcmReadDelegate,
             };
@@ -204,18 +230,23 @@ namespace FriendSloppy.Voice
             return true;
         }
 
+        void StopStream()
+        {
+            if (!started) return;
+            fx.Clear();
+            channel.stop();
+            sound.release(); // blocks until the mixer is done with the callback
+            selfHandle.Free();
+            started = false;
+            hasLastPos = false;
+            ring = new PcmRingBuffer(1 << 17); // old samples have the old sample rate; the callback is gone, safe to swap
+        }
+
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
-            fx.Clear();
-            if (started)
-            {
-                channel.stop();
-                sound.release(); // blocks until the mixer is done with the callback
-                selfHandle.Free();
-            }
-            codec?.Dispose();
+            StopStream();
         }
     }
 }

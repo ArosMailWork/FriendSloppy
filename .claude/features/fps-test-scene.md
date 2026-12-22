@@ -45,7 +45,7 @@ Props use `NetworkTransformUnreliable` ServerToClient (the server simulates grab
 Builder note: `SetMask` writes `m_Bits` with `uintValue` (intValue clamped the mask to 0, so the grab aim ray hit nothing).
 
 ## Known gaps
-- Steam/`PlayerProfile`/`SteamIdComponent`, HUD (`LocalManager`; the interaction label is a sample canvas), audio (FMOD), voice are not part of the test.
+- Steam/`PlayerProfile`/`SteamIdComponent`, HUD (`LocalManager`; the interaction label is a sample canvas), audio (FMOD) are not part of the test (voice chat is, see above).
 - `HandBall`: no `SpawnableSO`, no hand rig (held item is invisible in hand), localisation falls back to the typed name. Untested at runtime.
 - Cross-assembly write of the `hasBody` SyncVar field is a plain field write (not synced); each copy sets it itself.
 - Unity was not run when this was written: report anything odd from the first Play to the next session.

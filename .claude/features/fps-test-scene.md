@@ -13,6 +13,7 @@ Result scene: `Generated/FPSTest.unity` (also added to Build Settings, left open
 ## How to test
 - Single editor: open `FPSTest`, Play, click **Host** (top-left HUD). Walk around alone.
 - Two players: ParrelSync clone: original = **Host**, clone = **Client** (address `localhost`). Both open `FPSTest`, press Play.
+- On-screen help (`FPSTestCameraBinder.OnGUI`): word-wrapped, bottom-anchored above the `VoiceHudIcon` mic; its size constants mirror that icon's margin + size, update both together.
 - Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold RMB grab a prop, scroll = distance, hold Q while grabbing = charge throw (release = throw), MMB zoom, LMB use held item (swing the bat), 1/2/3 slots.
 
 ## What is in the scene

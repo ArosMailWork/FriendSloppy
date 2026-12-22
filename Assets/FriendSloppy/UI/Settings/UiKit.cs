@@ -156,7 +156,11 @@ namespace FriendSloppy.UI.Settings
             c.selectedColor = baseColor;
             c.pressedColor = Color.Lerp(baseColor, Color.black, 0.25f);
             c.disabledColor = new Color(baseColor.r, baseColor.g, baseColor.b, 0.4f);
-            c.colorMultiplier = 1f; c.fadeDuration = 0.08f;
+            c.colorMultiplier = 1f;
+            // Apply once with no fade so the button never cross-fades from white (new) or from its old tint.
+            c.fadeDuration = 0f;
+            b.colors = c;
+            c.fadeDuration = 0.08f; // soft hover / pressed transitions from here on
             b.colors = c;
         }
 

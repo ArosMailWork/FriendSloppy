@@ -2,6 +2,8 @@
 
 ## Git branches
 - Work branch: `Dev`. Merge task/feature branches into `Dev`, not `main`.
+- When a task/feature branch is done: merge it into `Dev`, then delete the leftover branch (local + worktree, and remote if pushed). Branches already folded into `Dev` (e.g. cherry-picked) must be deleted too. Keep only `main`, `Dev` and branches still in progress.
+- Orchestrator (Manager) sessions cannot merge/delete themselves: the Manager lists which tasks to Approve (merge order + conflicts) and which to Discard, Sếp clicks them in the Orchestrator panel.
 
 ## Commit message convention (OVERRIDES conventional commits for this project)
 - Subject line = short summary using prefixes, NOT `feat(x):` / `refactor(x):` style:

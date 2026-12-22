@@ -25,6 +25,7 @@ namespace FriendSloppy.Samples.FPSTest
 
         private Rigidbody _rb;
         private bool _held, _righting;
+        private Quaternion _upright;
         private float _endTime, _lastHeldTime = float.NegativeInfinity;
 
         private void Awake()
@@ -57,6 +58,7 @@ namespace FriendSloppy.Samples.FPSTest
             if (Time.time < _endTime || Time.time < _lastHeldTime + recoverDelayAfterRelease) return;
 
             _staggered = false; // grab gate closes now
+            _upright = Upright.Nearest(_rb.rotation);
             _righting = true;
         }
 
@@ -64,11 +66,10 @@ namespace FriendSloppy.Samples.FPSTest
         {
             if (!isServer || !_righting) return;
 
-            // Turn back upright (keeping the facing), then stand again.
-            Quaternion target = Quaternion.Euler(0f, _rb.rotation.eulerAngles.y, 0f);
+            // Turn upright along the shortest arc, then stand again.
             _rb.angularVelocity = Vector3.zero;
-            _rb.MoveRotation(Quaternion.RotateTowards(_rb.rotation, target, rightingSpeed * Time.fixedDeltaTime));
-            if (Quaternion.Angle(_rb.rotation, target) < 1f)
+            _rb.MoveRotation(Quaternion.RotateTowards(_rb.rotation, _upright, rightingSpeed * Time.fixedDeltaTime));
+            if (Quaternion.Angle(_rb.rotation, _upright) < 1f)
             {
                 _rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
                 _righting = false;

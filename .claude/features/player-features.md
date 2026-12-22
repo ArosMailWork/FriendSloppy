@@ -26,7 +26,7 @@ graph LR
 `event ViewCameraChanged(Camera)`, `HandsOwner`, `HandsBusy`, `TryClaimHands(owner)`, `ReleaseHands(owner)`, `event HandsChanged(object)`,
 `IsActionBlocked`, `SetBlocked(source, bool)`, `event BlockedChanged(bool)`, `IsLookBlocked` + `SetLookBlocked(source, bool)` (camera does not turn while any source blocks; cursor/movement unaffected; `PlayerController.OnAim` reads it; used by the emote wheel), `SpeedMultiplier` + `SetSpeedMultiplier(source, mult)` (product of all sources, read by the controller; 1 removes), `event ServerKnockedBack(Vector3)` + `RaiseServerKnockedBack` (server, raised by the controller), `Get<T>()` (root + children, inactive too, null if absent).
 
-Also in this module: `IStaggerable` (server-side "knock this into a tumbling ragdoll", implemented by `PlayerStagger`, see [stagger.md](stagger.md)), `IGrabGate` (optional condition a component next to a `Grabbable` gives, e.g. "only while staggered"), `IHandTint` (player supplies a hand colour; `PlayerProfile` implements it, HandItems reads it).
+Also in this module: `IStaggerable` (server-side "knock this into a tumbling ragdoll", implemented by `PlayerStagger`, see [stagger.md](stagger.md)), `IGrabGate` (optional condition a component next to a `Grabbable` gives, e.g. "only while staggered"), `IHandledProp` ("does/did this player carry you?", implemented by `Grabbable`), `Upright.Nearest` (get-up rotation), `IHandTint` (player supplies a hand colour; `PlayerProfile` implements it, HandItems reads it).
 
 ## Init timing
 `OnStartClient` -> Init (so `IsLocal` is known). `OnStartServer` -> Init only when no client is active (dedicated server); on a host the
@@ -66,7 +66,8 @@ public class WaveFeature : MonoBehaviour, IPlayerFeature
   world rotation is set from the exact look yaw/pitch; in ragdoll/locked it rides with the body.
 - Cursor: locked+hidden while `InputEvents.ActiveLayer` is Default/SpawnBox (`lockCursorWhilePlaying`), released otherwise and on stop.
 - Ragdoll/roll/lock/wake-up/knockback stay in the controller (shared `State`). Blocked = State != Free.
-- Stagger: `PlayerStagger` (root, same module) puts the body in the Ragdoll state for a few seconds with the SERVER simulating it; the controller only checks `IsStaggered` (no input move/jump/crouch, the plain ragdoll timer does not get the player up). See [stagger.md](stagger.md).
+- Stagger: `PlayerStagger` (root, same module) puts the body in the Ragdoll state for a few seconds with the SERVER simulating it; the controller only checks `IsStaggered` (no input move/jump/crouch, the plain ragdoll timer does not get the player up).
+- Get up: leaving Ragdoll turns body and view upright over `getUpDuration` (nearest upright, quaternion Slerp); no walk/jump until done. See [stagger.md](stagger.md).
 - `PlayerHead` was removed (look is in the controller). `PlayerController.ViewPoint` replaces `head.transform`.
 
 ## Prefab setup

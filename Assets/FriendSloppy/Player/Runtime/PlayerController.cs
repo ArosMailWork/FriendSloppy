@@ -37,6 +37,10 @@ namespace FriendSloppy.Player
         [Tooltip("Lock and hide the OS cursor while the input layer is Default (menus unlock it).")]
         [SerializeField] private bool lockCursorWhilePlaying = true;
 
+        [Header("Get up")]
+        [Tooltip("Seconds the body and the view take to turn upright after a ragdoll. No walking or jumping until then.")]
+        [SerializeField] private float getUpDuration = 0.6f;
+
         [Header("Other")]
         [SerializeField] private Behaviour sfxPhysicsObject;
 
@@ -80,6 +84,11 @@ namespace FriendSloppy.Player
         private bool _isLocked;
         private bool _isWakingUp;
         private Coroutine _ragdollRoutine;
+
+        // Get up after a ragdoll (owner only): the body turns to the nearest upright rotation, the view fades from where it was.
+        private bool _gettingUp;
+        private float _getUpStart;
+        private Quaternion _getUpFrom, _getUpTo, _getUpViewOffset;
 
         /// <summary>Owner reads its live state; server and other clients read the replicated copy.</summary>
         [ReadOnly]
@@ -191,6 +200,7 @@ namespace FriendSloppy.Player
             CheckGround();
             MovePlayer();
             ApplyYaw();
+            ApplyGetUp();
             StepClimb();
             ApplyGravity();
             HandleVelocityChange();
@@ -216,7 +226,8 @@ namespace FriendSloppy.Player
             if (!isLocalPlayer) return;
 
             // Free: look exactly where the input says (no physics lag). Ragdoll/locked: the view rides with the body.
-            if (State == PlayerState.Free) ViewPoint.rotation = LookRotation;
+            // Getting up: the difference between the old view and the look direction fades out, the mouse stays live.
+            if (State == PlayerState.Free) ViewPoint.rotation = _gettingUp ? LookRotation * Quaternion.Slerp(_getUpViewOffset, Quaternion.identity, GetUpProgress(Time.time)) : LookRotation;
             else ViewPoint.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
 
             Camera cam = _host.Context.ViewCamera;
@@ -262,12 +273,46 @@ namespace FriendSloppy.Player
             _pitch = Mathf.Clamp(_pitch - delta.y * sensitivity * ySign, -pitchLimit, pitchLimit);
         }
 
-        /// <summary>Turns the body to the look yaw (not while ragdoll/locked or while the wake-up tween is uprighting it).</summary>
+        /// <summary>Turns the body to the look yaw (not while ragdoll/locked or while it is still getting up).</summary>
         private void ApplyYaw()
         {
-            if (State != PlayerState.Free || DOTween.IsTweening(_rb)) return;
+            if (State != PlayerState.Free || _gettingUp) return;
 
             _rb.MoveRotation(Quaternion.Euler(0f, _yaw, 0f));
+        }
+
+        private float GetUpProgress(float now) => Mathf.SmoothStep(0f, 1f, (now - _getUpStart) / Mathf.Max(getUpDuration, 0.01f));
+
+        // Every way out of a ragdoll (stagger end, ragdoll timer, wake up) comes through here.
+        private void BeginGetUp()
+        {
+            _getUpFrom = _rb.rotation;
+            _getUpTo = Upright.Nearest(_getUpFrom);
+
+            Camera cam = _host.Context.ViewCamera;
+            Quaternion view = cam ? cam.transform.rotation : ViewPoint.rotation;
+            _yaw = _getUpTo.eulerAngles.y; // the player ends up facing where the body ends
+            _getUpViewOffset = Quaternion.Inverse(LookRotation) * view;
+
+            _getUpStart = Time.time;
+            _gettingUp = true;
+        }
+
+        // Rotation only: the capsule's pivot is its lower sphere, so standing up around it stays on the floor, and physics
+        // (still simulating) handles walls, gravity and the upside-down case.
+        private void ApplyGetUp()
+        {
+            if (!_gettingUp) return;
+
+            float progress = GetUpProgress(Time.time);
+            _rb.MoveRotation(Quaternion.Slerp(_getUpFrom, _getUpTo, progress));
+            if (!_rb.isKinematic)
+            {
+                Vector3 velocity = _rb.linearVelocity; // stay in place, and do not let the floor bounce the body up
+                _rb.linearVelocity = new Vector3(0f, Mathf.Min(velocity.y, 0f), 0f);
+            }
+
+            if (progress >= 1f) _gettingUp = false;
         }
 
         private void SendPitch()
@@ -430,7 +475,7 @@ namespace FriendSloppy.Player
 
         private void MovePlayer()
         {
-            if (IsLocked || IsStaggered)
+            if (IsLocked || IsStaggered || _gettingUp)
             {
                 return;
             }
@@ -495,7 +540,7 @@ namespace FriendSloppy.Player
 
         private void Jump()
         {
-            if (IsLocked || IsStaggered)
+            if (IsLocked || IsStaggered || _gettingUp)
             {
                 return;
             }
@@ -561,7 +606,7 @@ namespace FriendSloppy.Player
                 return;
             }
 
-            if (State != PlayerState.Free)
+            if (State != PlayerState.Free || _gettingUp)
             {
                 return;
             }
@@ -601,7 +646,8 @@ namespace FriendSloppy.Player
                 return;
             }
 
-            _rb.AddForce(_groundVector * _ps.gravity, ForceMode.Acceleration);
+            // Lying down, the ground probe can point sideways: straight down until upright.
+            _rb.AddForce((_gettingUp ? Vector3.down : _groundVector) * _ps.gravity, ForceMode.Acceleration);
         }
 
         private void HandleVelocityChange()
@@ -644,12 +690,10 @@ namespace FriendSloppy.Player
             _rb.isKinematic = newState == PlayerState.Locked;
             _rb.constraints = newState == PlayerState.Ragdoll ? RigidbodyConstraints.None : RigidbodyConstraints.FreezeRotation;
 
-            if (newState == PlayerState.Free)
+            _gettingUp = false;
+            if (newState == PlayerState.Free && isLocalPlayer && Vector3.Angle(_rb.rotation * Vector3.up, Vector3.up) > 1f)
             {
-                // Same as Rigidbody.DORotate (DOTween physics module lives in Assembly-CSharp, so it is not used here).
-                DOTween.To(() => _rb.rotation.eulerAngles, euler => _rb.MoveRotation(Quaternion.Euler(euler)), new Vector3(0f, _yaw, 0f), 0.5f)
-                    .SetTarget(_rb)
-                    .SetEase(Ease.OutCubic);
+                BeginGetUp();
             }
 
             StateChanged?.Invoke(newState);

@@ -7,7 +7,7 @@ References: `FriendSloppy.PlayerFeatures`, `FriendSloppy.Input`, `Mirror`, `Mirr
 HOLD right mouse on a prop (spherecast from `ViewPoint`) = carry it, release = drop. While carrying: scroll = nearer/farther, HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength cannot be lifted (it drags/sags) and the HUD shows "Too heavy".
 
 ## Files
-- `Grabbable.cs` (NetworkBehaviour on the prop): holders SyncList, server simulation (spring forces), validation, throw, beams, ignore-collision with holders. Tunables below. C# events `Grabbed` / `Released` (all copies, held by anyone / by nobody).
+- `Grabbable.cs` (NetworkBehaviour on the prop; also `IHandledProp` so a carried or just-released prop never staggers its carrier, see [stagger.md](stagger.md)): holders SyncList, server simulation (spring forces), validation, throw, beams, ignore-collision with holders. Tunables below. C# events `Grabbed` / `Released` (all copies, held by anyone / by nobody).
 - `PlayerGrabber.cs` (MonoBehaviour, `IPlayerFeature`): local input, aiming, state machine Idle/Pending/Holding, sends the hold target, charge + throw. `PlayerGrabber.Local` = local instance (HUD reads it).
 - `GrabBeam.cs` (on a child object of the prop, one per holder, made/destroyed by `Grabbable` on every copy): energy beam, see below. Look = `Resources/GrabBeam.mat` + `Resources/GrabBeam.shader` (`FriendSloppy/GrabBeam`).
 - `GrabHud.cs` (on the HUD canvas): charge bar + "Too heavy" text, polls `PlayerGrabber.Local`.

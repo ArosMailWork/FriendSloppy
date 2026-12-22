@@ -68,7 +68,7 @@ namespace FriendSloppy.Player
         public override void OnStartClient()
         {
             _clientStarted = true;
-            Apply(_staggered, false);
+            Apply(_staggered);
         }
 
         // ---- server: trigger + timer ----
@@ -87,7 +87,7 @@ namespace FriendSloppy.Player
                 // Direction + body first, then the SyncVar, so the first server snapshot already goes out in the right mode.
                 Vector3 velocity = isLocalPlayer ? _rb.linearVelocity : _controller.serverVelocity; // the owner reports its velocity
                 _staggered = true;
-                Apply(true, false);
+                Apply(true);
                 _rb.linearVelocity = velocity;
             }
 
@@ -126,20 +126,19 @@ namespace FriendSloppy.Player
         [Server]
         private void ServerRecover()
         {
-            Vector3 position = _rb.position, velocity = _rb.linearVelocity;
-            Quaternion rotation = _rb.rotation;
+            Vector3 velocity = _rb.linearVelocity;
             _staggered = false;
-            Apply(false, false);
-            TargetEndStagger(netIdentity.connectionToClient, position, rotation, velocity);
+            Apply(false);
+            TargetEndStagger(netIdentity.connectionToClient, velocity);
         }
 
-        // Owner (and host) gets the exact body state the server ended with, so there is no jump.
+        // The owner keeps the pose it is showing (a remote owner lags the server slightly: moving it there would make the view jump),
+        // only the velocity is handed over. The server copy then follows the owner again.
         [TargetRpc]
-        private void TargetEndStagger(NetworkConnectionToClient conn, Vector3 position, Quaternion rotation, Vector3 velocity)
+        private void TargetEndStagger(NetworkConnectionToClient conn, Vector3 velocity)
         {
-            Apply(false, true);
+            Apply(false);
             if (_rb.isKinematic) return;
-            if (!isServer) _rb.position = position; // on the host the body already is there
             _rb.linearVelocity = velocity;
         }
 
@@ -147,11 +146,11 @@ namespace FriendSloppy.Player
 
         private void OnStaggeredChanged(bool oldValue, bool newValue)
         {
-            if (_clientStarted) Apply(newValue, false);
+            if (_clientStarted) Apply(newValue);
         }
 
         // Idempotent: the SyncVar hook and the end RPC can arrive in either order.
-        private void Apply(bool staggered, bool fromRpc)
+        private void Apply(bool staggered)
         {
             if (_applied == staggered) return;
             _applied = staggered;

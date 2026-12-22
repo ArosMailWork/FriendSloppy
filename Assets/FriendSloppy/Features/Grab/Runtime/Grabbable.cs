@@ -11,7 +11,7 @@ using UnityEngine;
 namespace FriendSloppy.Features.Grab
 {
     [RequireComponent(typeof(Rigidbody))]
-    public class Grabbable : NetworkBehaviour
+    public class Grabbable : NetworkBehaviour, IHandledProp
     {
         /// <summary>One holder: the player's netId and where on the prop (local space) the ray hit.</summary>
         public struct Holder
@@ -91,6 +91,10 @@ namespace FriendSloppy.Features.Grab
             return false;
         }
 
+        /// <summary>Server only: this player holds the prop now, or let go of / threw it less than graceSeconds ago.</summary>
+        public bool IsHandledBy(uint playerNetId, float graceSeconds)
+            => IsHeldBy(playerNetId) || (_releaseTimes.TryGetValue(playerNetId, out float at) && Time.time - at < graceSeconds);
+
         // Server only state per holder (never synced).
         private class ServerHold
         {
@@ -103,6 +107,7 @@ namespace FriendSloppy.Features.Grab
         private static readonly Dictionary<uint, float> LastRequest = new Dictionary<uint, float>(); // server: rate limit per player
         private readonly Dictionary<uint, ServerHold> _serverHolds = new Dictionary<uint, ServerHold>();
         private readonly List<uint> _toRemove = new List<uint>();
+        private readonly Dictionary<uint, float> _releaseTimes = new Dictionary<uint, float>(); // server: when each player let go
 
         // Per copy: beam + ignored collisions of every holder, reconciled against the SyncList each LateUpdate.
         private class HolderView
@@ -221,6 +226,7 @@ namespace FriendSloppy.Features.Grab
             {
                 if (holders[i].playerNetId != playerNetId) continue;
                 holders.RemoveAt(i);
+                _releaseTimes[playerNetId] = Time.time;
                 break;
             }
             _serverHolds.Remove(playerNetId);

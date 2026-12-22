@@ -6,7 +6,7 @@ TextMeshPro, UI) and `Editor/` (asmdef `...Emotes.Editor`). Built on [hands.md](
 ## Controls
 Hold the emote key (action `EmoteWheel`, default **G**) -> the wheel opens and the camera stops turning (cursor stays locked). Move the mouse
 towards a slot (slot 0 on top, then clockwise) -> it highlights and its name shows in the centre. Release -> the emote plays.
-Release with nothing highlighted (mouse inside the deadzone) = cancel. Refused when `IsActionBlocked` or the hands are busy (item held/grab);
+Release with nothing highlighted (mouse inside the deadzone) = cancel. Refused when `IsActionBlocked`, the hands are busy (item held/grab) or look is already blocked (the ping wheel is open);
 the wheel closes by itself if that starts while open.
 
 ## Files

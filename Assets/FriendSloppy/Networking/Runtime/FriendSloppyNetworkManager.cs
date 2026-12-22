@@ -30,6 +30,8 @@ namespace FriendSloppy.Networking
         public event Action<string> SceneChangeStarted;
         /// <summary>Raised on the client when the connection to the server ended.</summary>
         public event Action ClientDisconnected;
+        /// <summary>Server only: raised just BEFORE Mirror destroys the objects owned by a disconnecting client, so features can hand owned props back to the server.</summary>
+        public static event Action<NetworkConnectionToClient> ServerClientDisconnecting;
         /// <summary>Raised on the client for transport errors.</summary>
         public event Action<string> ClientErrored;
 
@@ -138,6 +140,7 @@ namespace FriendSloppy.Networking
 
         public override void OnServerDisconnect(NetworkConnectionToClient conn)
         {
+            ServerClientDisconnecting?.Invoke(conn);
             if (TryGetSpawner(out PlayerSpawnManager spawner)) spawner.ServerOnDisconnected(conn);
             base.OnServerDisconnect(conn);
         }

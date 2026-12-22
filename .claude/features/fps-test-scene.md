@@ -13,12 +13,12 @@ Result scene: `Generated/FPSTest.unity` (also added to Build Settings, left open
 ## How to test
 - Single editor: open `FPSTest`, Play, click **Host** (top-left HUD). Walk around alone.
 - Two players: ParrelSync clone: original = **Host**, clone = **Client** (address `localhost`). Both open `FPSTest`, press Play.
-- Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold LMB grab crate, scroll = distance, Q throw, 1/2/3 slots.
+- Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold RMB grab a prop, scroll = distance, hold Q while grabbing = charge throw (release = throw), MMB zoom, LMB use held item, 1/2/3 slots.
 
 ## What is in the scene
 Floor 40x40 + border walls, ramp + platform (east), 6 stairs (west), 4 spawn points (`PlayerSpawnPoint`, z = -16),
-6 grab crates (0.5-60 kg), wall A with a hand-opened door, wall B with a door opened by a red `PressButton` (south face, x = -3),
-`InteractHUD` canvas (crosshair dot + `InteractTargetLabel` name/prompt under it + `EmoteWheelUI` radial emote wheel, see [emotes.md](emotes.md); the crosshair dot follows the Gameplay > Crosshair setting via `CrosshairBinding`), `MenuCanvas` (Esc menu + settings menu, sort order 100, Rolade fonts, see [settings-ui.md](settings-ui.md)), one pick-up `HandBall` (Item), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`.
+6 grab crates (0.5-60 kg), 4 co-op carry props near the spawn (`CarryProps`, z = -12.5: ball 1 kg, box 5 kg, barrel 20 kg, heavy block 120 kg = needs 3 players at 45 kg lift each), wall A with a hand-opened door, wall B with a door opened by a red `PressButton` (south face, x = -3),
+`InteractHUD` canvas (`GrabHud`: throw charge bar + "Too heavy" hint under the crosshair, see [grab.md](grab.md); crosshair dot + `InteractTargetLabel` name/prompt under it + `EmoteWheelUI` radial emote wheel, see [emotes.md](emotes.md); the crosshair dot follows the Gameplay > Crosshair setting via `CrosshairBinding`), `MenuCanvas` (Esc menu + settings menu, sort order 100, Rolade fonts, see [settings-ui.md](settings-ui.md)), one pick-up `HandBall` (Item), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`.
 All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
 
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)
@@ -37,6 +37,9 @@ Interact/grab masks = everything except the Player layer and Ignore Raycast. Piv
 - **`Generated/Resources/PlayerSettings.asset`**: `PlayerController` loads `Resources/PlayerSettings` and no such asset is in the repo.
 - **Outline**: real shaders/materials live in `VFX/Runtime/Resources` (see [interact.md](interact.md)); the former stand-ins are gone.
 - **Art**: materials use the toon shader `Roystan/ToonURP` (URP Lit fallback); TMP texts use Rolade fonts; see [art-assets.md](art-assets.md). Rebuild the scene after pulling.
+
+Props use `NetworkTransformUnreliable` ServerToClient (the server simulates grabbed props); `Materials/GrabBeam.mat` (URP Unlit) is the beam material.
+Builder note: `SetMask` writes `m_Bits` with `uintValue` (intValue clamped the mask to 0, so the grab aim ray hit nothing).
 
 ## Known gaps
 - Steam/`PlayerProfile`/`SteamIdComponent`, HUD (`LocalManager`; the interaction label is a sample canvas), audio (FMOD), voice are not part of the test.

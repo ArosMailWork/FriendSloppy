@@ -17,7 +17,7 @@ namespace FriendSloppy.Samples.FPSTest
         // Controls cheat sheet shown while playing. One line per row.
         private const string Help =
             "WASD move | Mouse look | Space jump | Shift sprint | Ctrl crouch\n" +
-            "E interact (door / button / pick up ball) | Hold LMB grab crate | Scroll = distance | Q throw\n" +
+            "E interact (door / button / pick up ball) | Hold RMB grab props | Scroll = distance | hold Q while grabbing = charge throw (heavy props need several players) | MMB zoom\n" +
             "1/2/3 inventory slots | LMB use held item";
 
         private void OnEnable() => PlayerFeatureHost.LocalPlayerReady += OnLocalPlayerReady;

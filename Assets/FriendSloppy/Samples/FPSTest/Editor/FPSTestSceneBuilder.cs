@@ -84,9 +84,20 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             (1.4f, 60f, new Color(0.3f, 0.25f, 0.3f)),
         };
 
+        // Co-op test props near the spawn: name, shape, size (m), mass (kg). The 120 kg block needs ~3 players (45 kg lift each).
+        private static readonly (string name, PrimitiveType shape, Vector3 size, float mass, Color color)[] CarryProps =
+        {
+            ("Ball", PrimitiveType.Sphere, new Vector3(0.4f, 0.4f, 0.4f), 1f, new Color(0.95f, 0.45f, 0.55f)),
+            ("Box", PrimitiveType.Cube, new Vector3(0.6f, 0.6f, 0.6f), 5f, new Color(0.9f, 0.7f, 0.3f)),
+            ("Barrel", PrimitiveType.Cylinder, new Vector3(0.7f, 0.5f, 0.7f), 20f, new Color(0.3f, 0.55f, 0.8f)), // cylinder is 2 tall: scale y 0.5 = 1 m
+            ("Heavy Block", PrimitiveType.Cube, new Vector3(1.2f, 0.8f, 1.2f), 120f, new Color(0.35f, 0.3f, 0.45f)),
+        };
+        private const float CarryPropsZ = -12.5f;
+
         private static readonly List<string> Report = new List<string>();
         private static int _playerLayer;
         private static LayerMask _probeMask; // everything except the player's own layer and Ignore Raycast
+        private static Material _grabBeamMat;
         private static Material _floorMat, _wallMat, _doorMat, _buttonMat, _playerMat, _ballMat, _rampMat;
 
         [MenuItem("Tools/FriendSloppy/Build FPS Test")]
@@ -159,6 +170,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             _ballMat = MakeMaterial("Ball", new Color(0.2f, 0.85f, 0.4f));
             _rampMat = MakeMaterial("Ramp", new Color(0.6f, 0.6f, 0.4f));
             for (int i = 0; i < Crates.Length; i++) MakeMaterial("Crate" + i, Crates[i].color);
+            for (int i = 0; i < CarryProps.Length; i++) MakeMaterial("Carry" + CarryProps[i].name.Replace(" ", ""), CarryProps[i].color);
+            _grabBeamMat = SaveMaterial(GeneratedDir + "/Materials/GrabBeam.mat", Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"), new Color(0.55f, 0.9f, 1f));
             Report.Add("Materials: floor, wall, door, button, player, ball, ramp, crates (Generated/Materials)");
         }
 
@@ -412,6 +425,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildLevel();
             BuildSpawnPoints();
             BuildCrates();
+            BuildCarryProps();
             Door doorB = BuildDoorWall("Wall B (button door)", 10f, -6f);
             BuildDoorWall("Wall A (hand door)", 0f, 0f);
             BuildPressButton(doorB);
@@ -462,7 +476,46 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             SetObject(crosshair, "crosshair", dot);
             Report.Add("HUD: InteractHUD canvas (crosshair follows HudSettings.ShowCrosshair + InteractTargetLabel)");
 
+            BuildGrabHud(canvasGo);
             BuildEmoteWheel(canvasGo);
+        }
+
+        /// <summary>Under the crosshair: throw charge bar (while Q is held) + "Too heavy" hint (Grab module).</summary>
+        private static void BuildGrabHud(GameObject canvasGo)
+        {
+            var barRoot = new GameObject("GrabChargeBar", typeof(Image));
+            barRoot.transform.SetParent(canvasGo.transform, false);
+            var back = barRoot.GetComponent<Image>();
+            back.color = new Color(0f, 0f, 0f, 0.55f);
+            back.raycastTarget = false;
+            var backRect = (RectTransform)barRoot.transform;
+            backRect.anchorMin = backRect.anchorMax = backRect.pivot = new Vector2(0.5f, 0.5f);
+            backRect.sizeDelta = new Vector2(160f, 10f);
+            backRect.anchoredPosition = new Vector2(0f, -90f);
+
+            var fillGo = new GameObject("Fill", typeof(Image));
+            fillGo.transform.SetParent(barRoot.transform, false);
+            var fill = fillGo.GetComponent<Image>();
+            fill.color = new Color(0.55f, 0.9f, 1f);
+            fill.raycastTarget = false;
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Horizontal;
+            var fillRect = (RectTransform)fillGo.transform;
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = Vector2.one;
+            fillRect.offsetMin = new Vector2(2f, 2f);
+            fillRect.offsetMax = new Vector2(-2f, -2f);
+
+            var tooHeavy = MakeLabelText(canvasGo.transform, "TooHeavyHint", 22f, FontStyles.Bold, new Vector2(0f, -115f));
+            tooHeavy.text = "Too heavy";
+            tooHeavy.color = new Color(1f, 0.55f, 0.45f);
+
+            var hud = canvasGo.AddComponent<GrabHud>();
+            SetObject(hud, "chargeRoot", barRoot);
+            SetObject(hud, "chargeFill", fill);
+            SetObject(hud, "tooHeavyText", tooHeavy);
+            barRoot.SetActive(false);
+            tooHeavy.gameObject.SetActive(false);
         }
 
         /// <summary>Esc menu + settings menu canvas above the HUD; the menus build their widgets at runtime from SettingsService.</summary>
@@ -614,8 +667,35 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             rb.mass = mass;
             var nt = go.AddComponent<NetworkTransformUnreliable>(); // Grabbable flips its syncDirection at runtime
             nt.target = go.transform;
-            go.AddComponent<Grabbable>();
+            nt.syncDirection = SyncDirection.ServerToClient; // the server simulates grabbed props
+            SetObject(go.AddComponent<Grabbable>(), "beamMaterial", _grabBeamMat);
             return go;
+        }
+
+        /// <summary>Co-op carry test props (1 / 5 / 20 / 120 kg) in a row near the spawn points.</summary>
+        private static void BuildCarryProps()
+        {
+            Transform parent = new GameObject("CarryProps").transform;
+            for (int i = 0; i < CarryProps.Length; i++)
+            {
+                var def = CarryProps[i];
+                GameObject go = GameObject.CreatePrimitive(def.shape);
+                go.name = $"{def.name} ({def.mass:0.#} kg)";
+                go.transform.SetParent(parent, false);
+                float height = def.shape == PrimitiveType.Cylinder ? def.size.y * 2f : def.size.y;
+                go.transform.SetPositionAndRotation(new Vector3(-4.5f + i * 3f, height * 0.5f + 0.01f, CarryPropsZ), Quaternion.identity);
+                go.transform.localScale = def.size;
+                go.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(GeneratedDir + "/Materials/Carry" + def.name.Replace(" ", "") + ".mat");
+
+                go.AddComponent<NetworkIdentity>();
+                var rb = go.AddComponent<Rigidbody>();
+                rb.mass = def.mass;
+                var nt = go.AddComponent<NetworkTransformUnreliable>();
+                nt.target = go.transform;
+                nt.syncDirection = SyncDirection.ServerToClient;
+                SetObject(go.AddComponent<Grabbable>(), "beamMaterial", _grabBeamMat);
+            }
+            Report.Add("Props: " + CarryProps.Length + " co-op carry props (1/5/20/120 kg) at z=" + CarryPropsZ);
         }
 
         /// <summary>
@@ -819,6 +899,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private static void SetObject(Object target, string field, Object value) => SetProp(target, field, p => p.objectReferenceValue = value);
         private static void SetFloat(Object target, string field, float value) => SetProp(target, field, p => p.floatValue = value);
         private static void SetString(Object target, string field, string value) => SetProp(target, field, p => p.stringValue = value);
-        private static void SetMask(Object target, string field, LayerMask value) => SetProp(target, field, p => p.FindPropertyRelative("m_Bits").intValue = value.value);
+        private static void SetMask(Object target, string field, LayerMask value) => SetProp(target, field, p => p.FindPropertyRelative("m_Bits").uintValue = (uint)value.value);
     }
 }

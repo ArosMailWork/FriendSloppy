@@ -4,9 +4,10 @@
     "references": [
         "FriendSloppy.PlayerFeatures",
         "FriendSloppy.Input",
-        "FriendSloppy.Networking",
         "Mirror",
-        "Mirror.Components"
+        "Mirror.Components",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

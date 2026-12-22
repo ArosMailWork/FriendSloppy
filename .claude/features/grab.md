@@ -1,52 +1,55 @@
-# Grab (physics carry)
+# Grab (physics carry, co-op)
 
 Standalone feature, folder `Assets/FriendSloppy/Features/Grab/Runtime/`, asmdef `FriendSloppy.Features.Grab`, namespace `FriendSloppy.Features.Grab`.
-References: `FriendSloppy.PlayerFeatures`, `FriendSloppy.Input`, `FriendSloppy.Networking` (only for the `ServerClientDisconnecting` event), `Mirror`, `Mirror.Components`. Nothing references it.
+References: `FriendSloppy.PlayerFeatures`, `FriendSloppy.Input`, `Mirror`, `Mirror.Components`, `Unity.TextMeshPro`, `UnityEngine.UI` (HUD). Nothing references it. It does NOT reference Hands: the beam starts at an offset from the holder's `ViewPoint`.
 
 ## What it does
-Hold left mouse on a prop (spherecast from `ViewPoint`) -> it floats in front of the camera on a spring. Heavy props (mass > `referenceMass`) get a weaker spring: they lag and sag. Scroll = nearer/farther, release mouse = drop, Throw key = throw (weaker for heavy props). Auto-drop when the prop is farther than `breakDistance` from the hold point (after a grace time), when the hands are claimed by something else, when the player is blocked, when the input layer leaves Default, on Shutdown.
+HOLD right mouse on a prop (spherecast from `ViewPoint`) = carry it, release = drop. While carrying: scroll = nearer/farther, HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength cannot be lifted (it drags/sags) and the HUD shows "Too heavy".
 
 ## Files
-- `Grabbable.cs` (NetworkBehaviour on the prop): rules + authority + kinematic switching. Tunables: `canBeGrabbed`, `maxGrabRange`, `maxReleaseDrift`, `maxReleaseSpeed`, `holdDistanceOverride`, `carryStrength`. C# events `Grabbed` / `Released` (all copies) for SFX.
-- `PlayerGrabber.cs` (MonoBehaviour, `IPlayerFeature` on the player): input, aiming, spring in FixedUpdate, throw, ignore collisions prop<->player while held, gizmo of the hold point (select the player). Tunables are serialized fields with tooltips.
+- `Grabbable.cs` (NetworkBehaviour on the prop): holders SyncList, server simulation (spring forces), validation, throw, beams, ignore-collision with holders. Tunables below. C# events `Grabbed` / `Released` (all copies, held by anyone / by nobody).
+- `PlayerGrabber.cs` (MonoBehaviour, `IPlayerFeature`): local input, aiming, state machine Idle/Pending/Holding, sends the hold target, charge + throw. `PlayerGrabber.Local` = local instance (HUD reads it).
+- `GrabHud.cs` (on the HUD canvas): charge bar + "Too heavy" text, polls `PlayerGrabber.Local`.
 
 ## Controls
-`InputEvents.OnUseItemEvent` (left mouse, grab on press / drop on release), `OnThrowItemEvent` (throw), `OnScrollEvent` (distance). Only while `InputLayer.Default`. Note: the item-use system also listens to UseItem; block it with `context.HandsBusy` (the grabber claims the hands).
+`InputEvents.OnGrabEvent` (Grab action: right mouse / gamepad left trigger; press = grab, release = drop), `OnThrowItemEvent` (Q: charge/throw, only while grabbing), `OnScrollEvent` (distance). Only while `InputLayer.Default`. Left mouse (`UseItem`) is NOT used by Grab any more (held items use it). Zoom moved to middle mouse. Q ownership: while an Item is in the hand the inventory owns Q (and Grab cannot start: hands lock); while grabbing Grab owns the hands and the inventory has no item, see [hand-items.md](hand-items.md).
 
-## Network flow
+## Network flow (server-authoritative)
 ```
-Local player (PlayerGrabber)                 Server (Grabbable)                      Other clients
-mouse down: spherecast, TryClaimHands
- CmdRequestGrab (requiresAuthority=false) -> checks: canBeGrabbed, free, sender has player,
-                                              within maxGrabRange, sender holds nothing else
-                                              AssignClientAuthority(sender), holderNetId=player netId
- <- ChangeOwner (isOwned, OnStartAuthority)                                         <- SyncVar holderNetId (hook)
- BeginHold: body simulated here                server copy kinematic, NetworkTransform  kinematic, interpolate
- FixedUpdate spring force                      receives ClientToServer snapshots ->     snapshots from server
-mouse up / throw / break distance:
- CmdRelease(pos,rot,vel,angVel) ------------> holder only; RemoveClientAuthority, holderNetId=0,
-                                              validate (NaN, drift, speed clamp), apply, simulate on server
-Holder player despawned (server Update poll) or client disconnecting (FriendSloppyNetworkManager.ServerClientDisconnecting,
- raised BEFORE Mirror destroys the connection's owned objects) -> server releases the prop, it keeps living.
+Holder client (PlayerGrabber)               Server (Grabbable)                              Everyone
+RMB down: spherecast, TryClaimHands
+ CmdRequestGrab(anchorLocal) ------------> checks: canBeGrabbed, maxHolders, not already holder,
+                                           rate limit, one prop per player, player within maxGrabRange
+                                           of the anchor, anchor on the prop, NaN reject
+                                           -> holders.Add({playerNetId, anchorLocal})        SyncList -> beam + ignore-collision
+while holding, ~sendRate Hz:
+ CmdUpdateHold(targetWorld) (unreliable) -> sender is holder, finite, within maxGrabRange of the sender's player,
+                                           min interval; stores the target
+                                           FixedUpdate: per holder AddForceAtPosition at its anchor (see below)
+ RMB up / blocked / hands taken / UI layer: CmdRelease() -> remove holder
+ Q release: CmdThrow(direction, charge) -> remove holder, charge clamped 0..1, impulse (VelocityChange) along direction
+Server alone: holder's player gone/disconnected, silent > 1.5 s, or grab point farther than breakDistance from its target (after breakGraceTime) -> holder removed.
+Prop transform: NetworkTransformUnreliable ServerToClient; clients' Rigidbody is kinematic (server simulates always).
 ```
+Simulation per holder (n holders): spring `k = (mass/n) * spring`, damping against the holder player's velocity; the SPRING force is capped at `playerStrength * strengthMultiplier * 9.81` N, damping is added on top. Gravity stays on. Angular velocity damped and clamped. Throw speed = `Lerp(throwMinSpeed, throwMaxSpeed, charge) * clamp(strength*mult / mass, minThrowScale, 1)`.
+`IsTooHeavy` / `LiftCapacity` = `mass > holders * playerStrength * strengthMultiplier`, computed on every copy from the SyncList.
 
-## Authority + kinematic table (every copy runs `Grabbable.ApplyHolderState`)
-| Situation | Who simulates | Rigidbody | NetworkTransform syncDirection |
-|---|---|---|---|
-| Free | Server (host included) | server: non-kinematic; clients: kinematic | ServerToClient (server broadcasts) |
-| Held by remote client | Holder client | holder: non-kinematic + Interpolate; server and others: kinematic | ClientToServer |
-| Held by host player | Host | host: non-kinematic (isOwned); remote clients: kinematic | ClientToServer |
-Rule: `simulating = isOwned || (holderNetId == 0 && isServer)`; `held = holderNetId != 0 || isOwned`. NetworkTransform only broadcasts from the server with ServerToClient (or a host with authority), so `syncDirection` is flipped at runtime on all copies; the server sets ClientToServer BEFORE `AssignClientAuthority` so NetworkTransform resets its buffers.
+## Tunables (defaults)
+`Grabbable` (per prop): `canBeGrabbed` true, `maxGrabRange` 6 m, `maxHolders` 4, `holdDistanceOverride` 0, `playerStrength` 45 kg, `strengthMultiplier` 1, `spring` 80, `dampingRatio` 1, `maxAngularSpeed` 8, `angularDamping` 4, `breakDistance` 3.5 m, `breakGraceTime` 0.75 s, `throwMinSpeed` 3, `throwMaxSpeed` 16, `minThrowScale` 0.1, beam: `beamMaterial`, `beamWidth` 0.025, `beamOriginOffset` (0.25,-0.25,0.35), `beamSag` 0.06.
+`PlayerGrabber`: `grabRange` 4, `grabRadius` 0.25, `aimMask`, hold distance 1..3.5 m, `scrollStep` 0.35, `sendRate` 20 Hz, `chargeTime` 1.2 s, `regrabCooldown` 0.25, `requestTimeout` 2.
 
 ## Prefab setup
-Prop: `NetworkIdentity`, `Rigidbody` (set mass), colliders, `NetworkTransformUnreliable` (any syncDirection, it is overwritten at runtime; keep Unreliable, Reliable is untested), `Grabbable`. Register the prefab in NetworkManager spawnable prefabs. Prop and level layers must be included in `PlayerGrabber.aimMask`.
-Player: add `PlayerGrabber` on the player root or a child (the PlayerFeatures module finds `IPlayerFeature` and calls `Init`). Needs `PlayerContext.ViewPoint`, and the player must have a NetworkIdentity owned by the connection (`sender.identity`).
+Prop: `NetworkIdentity`, `Rigidbody` (set mass), colliders, `NetworkTransformUnreliable` (syncDirection ServerToClient), `Grabbable` (assign a beam material). Register scene/prefab as usual. Prop and level layers must be in `PlayerGrabber.aimMask`.
+Player: `PlayerGrabber` on the player root or a child; needs `PlayerContext.ViewPoint` and the player `PlayerFeatureHost`. The Input action `Grab` must be wired to `PlayerInputReceiver.OnGrab` (the test builder wires every action automatically).
+HUD: put `GrabHud` on a screen canvas (builder: `BuildGrabHud`, bar + text under the crosshair).
 
 ## Remove the feature
-Delete `Assets/FriendSloppy/Features/Grab/`, remove `Grabbable`/`PlayerGrabber` components from prefabs (they show as Missing). Optional: `FriendSloppyNetworkManager.ServerClientDisconnecting` is then unused (harmless).
+Delete `Assets/FriendSloppy/Features/Grab/`, remove `Grabbable`/`PlayerGrabber`/`GrabHud` components (they show as Missing). The `Grab` input action and `OnGrabEvent` may stay (unused).
 
 ## Known risks
-- Two players grabbing in the same frame: first Command wins, the second is rejected silently (the loser times out after `requestTimeout`).
-- A grant arriving after the player gave up is dropped by a safety net in `PlayerGrabber.Update`.
-- Cheating limits: server checks range, release drift and speed; the holder still has authority over the prop position while held (that is the trade-off of client authority).
-- Rigidbody `interpolation` is switched at runtime (Interpolate while simulating, None otherwise).
+- Host-only was tested live; multi-player lifting (2-3 holders) must be tried with ParrelSync.
+- Holder lag: the target is sent at `sendRate` over an unreliable channel; the server keeps the last one (silence > 1.5 s drops the holder).
+- A late server grant after the client gave up is released by the safety net in `PlayerGrabber.Update`.
+- The holder player's collisions with the prop are ignored on every copy while held (reconciled each LateUpdate from the SyncList).
+- Gamepad left trigger is bound to both Grab and Zoom (kept as requested); rebind one in Settings.
+- `HandBall` (Item) stays kinematic after an inventory throw in the test scene (seen live; HandItems is untouched by this change).

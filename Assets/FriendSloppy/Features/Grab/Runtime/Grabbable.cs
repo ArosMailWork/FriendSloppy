@@ -1,9 +1,9 @@
-// Grab feature - prop side. Put on a networked prop (NetworkIdentity + Rigidbody + NetworkTransformUnreliable, see .claude/features/grab.md).
-// Server decides who holds the prop (client authority while held); every copy picks its Rigidbody/NetworkTransform mode from that.
-// To extend: subscribe to Grabbed / Released, or tune the serialized fields below.
+// Grab feature - prop side. Put on a networked prop (NetworkIdentity + Rigidbody + NetworkTransformUnreliable ServerToClient, see .claude/features/grab.md).
+// SERVER-AUTHORITATIVE: only the server simulates the prop. Every holder (several players at once) pulls the prop toward its own
+// target with a damped spring applied at the point it grabbed, each capped by its lift strength; clients just show the result + a beam per holder.
+// To extend: subscribe to Grabbed / Released, tune the serialized fields, or change the force rule in ServerApplyHoldForces.
 using System;
 using System.Collections.Generic;
-using FriendSloppy.Networking;
 using Mirror;
 using UnityEngine;
 
@@ -12,153 +12,386 @@ namespace FriendSloppy.Features.Grab
     [RequireComponent(typeof(Rigidbody))]
     public class Grabbable : NetworkBehaviour
     {
+        /// <summary>One holder: the player's netId and where on the prop (local space) the ray hit.</summary>
+        public struct Holder
+        {
+            public uint playerNetId;
+            public Vector3 anchorLocal;
+        }
+
         [Header("Rules")]
         [Tooltip("Master switch: false = nobody can pick this prop up.")]
         [SerializeField] private bool canBeGrabbed = true;
-        [Tooltip("Server check: the player must be within this many meters of the prop to grab it.")]
+        [Tooltip("Server check: a player must be within this many meters of the prop to grab it, and every hold target must be within this many meters of the player.")]
         [SerializeField] private float maxGrabRange = 6f;
-        [Tooltip("Server check on release: the position sent by the holder may differ at most this many meters from the server's copy, else the server copy is used.")]
-        [SerializeField] private float maxReleaseDrift = 3f;
-        [Tooltip("Server clamp for the velocity (m/s) a holder can give the prop when releasing/throwing.")]
-        [SerializeField] private float maxReleaseSpeed = 25f;
-
-        [Header("Feel (read by PlayerGrabber)")]
-        [Tooltip("Hold distance in meters in front of the camera. 0 = use the grabber's default.")]
+        [Tooltip("How many players may hold this prop at once.")]
+        [SerializeField] private int maxHolders = 4;
+        [Tooltip("Hold distance in meters in front of the camera. 0 = use the grabber's default (distance where the ray hit).")]
         [SerializeField] private float holdDistanceOverride;
-        [Tooltip("Per-prop strength multiplier for the carry spring: 1 = normal, below 1 = extra sluggish, above 1 = snappier.")]
-        [SerializeField] private float carryStrength = 1f;
 
-        /// <summary>Server-written: netId of the player holding the prop, 0 = free.</summary>
-        [SyncVar(hook = nameof(OnHolderChanged))] private uint holderNetId;
+        [Header("Strength (server)")]
+        [Tooltip("How many kg ONE player can lift. A prop heavier than (holders x this x multiplier) cannot be lifted: it drags/sags.")]
+        [SerializeField] private float playerStrength = 45f;
+        [Tooltip("Per-prop multiplier on every holder's strength: 1 = normal, below 1 = slippery/awkward, above 1 = easy to hold.")]
+        [SerializeField] private float strengthMultiplier = 1f;
+        [Tooltip("Pull toward the hold point (1/s^2, mass independent). Higher = stiffer.")]
+        [SerializeField] private float spring = 80f;
+        [Tooltip("1 = no bounce, lower = bouncier.")]
+        [SerializeField] private float dampingRatio = 1f;
+        [Tooltip("Prop spin limit (rad/s) while held.")]
+        [SerializeField] private float maxAngularSpeed = 8f;
+        [Tooltip("Spin damping per second while held (0 = none, 5 = strong).")]
+        [SerializeField] private float angularDamping = 4f;
+
+        [Header("Release (server)")]
+        [Tooltip("A holder lets go automatically when the grab point is this far (meters) from its target (stuck behind a wall).")]
+        [SerializeField] private float breakDistance = 3.5f;
+        [Tooltip("Seconds after grabbing in which the break distance is ignored.")]
+        [SerializeField] private float breakGraceTime = 0.75f;
+        [Tooltip("Throw speed (m/s) of a tap (charge 0) for a prop within the thrower's strength.")]
+        [SerializeField] private float throwMinSpeed = 3f;
+        [Tooltip("Throw speed (m/s) at full charge for a prop within the thrower's strength.")]
+        [SerializeField] private float throwMaxSpeed = 16f;
+        [Tooltip("Heaviest props are never thrown with less than this fraction of the speed.")]
+        [SerializeField] private float minThrowScale = 0.1f;
+
+        [Header("Beam (all clients)")]
+        [Tooltip("Material of the grab beam. Empty = Sprites/Default.")]
+        [SerializeField] private Material beamMaterial;
+        [SerializeField] private float beamWidth = 0.025f;
+        [Tooltip("Where the beam starts, relative to the holder's view point (right, up, forward) in meters: roughly the right hand.")]
+        [SerializeField] private Vector3 beamOriginOffset = new Vector3(0.25f, -0.25f, 0.35f);
+        [Tooltip("How much the beam droops in the middle, as a fraction of its length (0 = straight).")]
+        [SerializeField] private float beamSag = 0.06f;
+
+        private const float Gravity = 9.81f;
+        private const int BeamPoints = 10;
+        private const float MinCommandInterval = 0.02f;   // server rate limit for CmdUpdateHold per player
+        private const float MinRequestInterval = 0.1f;    // server rate limit for grab requests per player
+        private const float StaleTargetSeconds = 1.5f;    // no update from the holder for this long -> let go
+
+        private readonly SyncList<Holder> holders = new SyncList<Holder>();
 
         /// <summary>Raised on every copy when the prop becomes held / is dropped (hook up SFX here).</summary>
         public event Action<Grabbable> Grabbed;
         public event Action<Grabbable> Released;
 
         public Rigidbody Body { get; private set; }
-        public bool IsHeld => holderNetId != 0;
+        public bool IsHeld => holders.Count > 0;
+        public int HolderCount => holders.Count;
         public float HoldDistanceOverride => holdDistanceOverride;
-        public float CarryStrength => carryStrength;
         public bool CanBeGrabbed => canBeGrabbed;
+        /// <summary>Total kg the current holders can lift (computed identically on every copy).</summary>
+        public float LiftCapacity => holders.Count * playerStrength * strengthMultiplier;
+        public bool IsTooHeavy => holders.Count > 0 && Body.mass > LiftCapacity;
 
-        // Server only: props currently held, so a disconnect can release them before Mirror destroys owned objects.
-        private static readonly HashSet<Grabbable> ServerHeld = new HashSet<Grabbable>();
+        public bool IsHeldBy(uint playerNetId)
+        {
+            for (int i = 0; i < holders.Count; i++) if (holders[i].playerNetId == playerNetId) return true;
+            return false;
+        }
 
-        private NetworkTransformBase[] _transforms;
+        // Server only state per holder (never synced).
+        private class ServerHold
+        {
+            public Vector3 target;
+            public float startTime, lastUpdate, lastCommand;
+            public Rigidbody playerBody;
+        }
+
+        private static readonly HashSet<Grabbable> ServerHeld = new HashSet<Grabbable>();   // server: props with holders
+        private static readonly Dictionary<uint, float> LastRequest = new Dictionary<uint, float>(); // server: rate limit per player
+        private readonly Dictionary<uint, ServerHold> _serverHolds = new Dictionary<uint, ServerHold>();
+        private readonly List<uint> _toRemove = new List<uint>();
+
+        // Per copy: beam + ignored collisions of every holder, reconciled against the SyncList each LateUpdate.
+        private class HolderView
+        {
+            public LineRenderer beam;
+            public Collider[] playerColliders;
+            public Transform viewPoint;
+        }
+        private readonly Dictionary<uint, HolderView> _views = new Dictionary<uint, HolderView>();
+        private readonly List<uint> _staleViews = new List<uint>();
+        private Collider[] _colliders;
         private bool _appliedHeld;
 
         private void Awake()
         {
             Body = GetComponent<Rigidbody>();
-            _transforms = GetComponents<NetworkTransformBase>();
+            _colliders = GetComponentsInChildren<Collider>();
         }
 
         // ---- lifecycle ----
 
-        public override void OnStartServer()
-        {
-            FriendSloppyNetworkManager.ServerClientDisconnecting += ServerOnClientDisconnecting;
-            ApplyHolderState();
-        }
+        public override void OnStartServer() => ApplyBodyMode();
+        public override void OnStartClient() => ApplyBodyMode();
 
         public override void OnStopServer()
         {
-            FriendSloppyNetworkManager.ServerClientDisconnecting -= ServerOnClientDisconnecting;
             ServerHeld.Remove(this);
+            ClearViews();
         }
 
-        public override void OnStartClient() => ApplyHolderState();
-        public override void OnStartAuthority() => ApplyHolderState();
-        public override void OnStopAuthority() => ApplyHolderState();
+        public override void OnStopClient() => ClearViews();
 
-        private void OnHolderChanged(uint oldValue, uint newValue) => ApplyHolderState();
+        private void OnDestroy() => ClearViews();
 
-        // Server: release when the holder's player object is gone (death/despawn). Cheap dictionary lookup, only while held.
+        // Only the server simulates; clients show what NetworkTransform delivers.
+        private void ApplyBodyMode()
+        {
+            Body.isKinematic = !isServer;
+            Body.interpolation = isServer ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
+        }
+
+        // ---- server simulation ----
+
         private void Update()
         {
-            if (!isServer || holderNetId == 0) return;
-            if (!NetworkServer.spawned.TryGetValue(holderNetId, out NetworkIdentity holder) || holder == null || connectionToClient == null)
-                ServerRelease();
-        }
+            if (!isServer || holders.Count == 0) return;
 
-        // ---- shared state (all copies) ----
-
-        // Who simulates: the holder's client while held, the server otherwise. Everyone else gets a kinematic body
-        // and the transform arrives through NetworkTransform. Idempotent, safe to call from any callback/order.
-        private void ApplyHolderState()
-        {
-            bool held = holderNetId != 0 || isOwned;
-            bool simulating = isOwned || (holderNetId == 0 && isServer);
-
-            // ClientToServer only while held; free props are driven by the server (ServerToClient) so it can broadcast them.
-            SyncDirection direction = held ? SyncDirection.ClientToServer : SyncDirection.ServerToClient;
-            foreach (NetworkTransformBase t in _transforms) t.syncDirection = direction;
-
-            Body.isKinematic = !simulating;
-            Body.interpolation = simulating ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
-
-            if (held == _appliedHeld) return;
-            _appliedHeld = held;
-            if (held) Grabbed?.Invoke(this);
-            else Released?.Invoke(this);
-        }
-
-        // ---- server rules ----
-
-        [Command(requiresAuthority = false)]
-        public void CmdRequestGrab(NetworkConnectionToClient sender = null)
-        {
-            if (!canBeGrabbed || holderNetId != 0 || sender == null || sender.identity == null) return;
-            if ((sender.identity.transform.position - transform.position).sqrMagnitude > maxGrabRange * maxGrabRange) return;
-            foreach (Grabbable other in ServerHeld) if (other.connectionToClient == sender) return; // one prop per player
-
-            // Direction must be ClientToServer BEFORE the authority change so NetworkTransform resets its buffers.
-            foreach (NetworkTransformBase t in _transforms) t.syncDirection = SyncDirection.ClientToServer;
-            if (!netIdentity.AssignClientAuthority(sender))
+            // Server: drop holders whose player is gone (death/despawn/disconnect) or went silent.
+            _toRemove.Clear();
+            foreach (Holder h in holders)
             {
-                ApplyHolderState();
-                return;
+                if (!NetworkServer.spawned.TryGetValue(h.playerNetId, out NetworkIdentity player) || player == null || player.connectionToClient == null
+                    || !_serverHolds.TryGetValue(h.playerNetId, out ServerHold hold) || Time.time - hold.lastUpdate > StaleTargetSeconds)
+                    _toRemove.Add(h.playerNetId);
+            }
+            foreach (uint id in _toRemove) ServerRemoveHolder(id);
+        }
+
+        private void FixedUpdate()
+        {
+            if (!isServer || holders.Count == 0) return;
+            ServerApplyHoldForces();
+        }
+
+        // Each holder: damped spring at its anchor point toward its target; the spring part is capped by the holder's strength.
+        // The prop's mass is split between holders so n holders feel as stiff as one; gravity stays on.
+        [Server]
+        private void ServerApplyHoldForces()
+        {
+            int n = holders.Count;
+            float effectiveMass = Body.mass / n;
+            float k = effectiveMass * spring;                                   // N/m
+            float c = 2f * dampingRatio * effectiveMass * Mathf.Sqrt(spring);   // N*s/m
+            float maxSpringForce = playerStrength * strengthMultiplier * Gravity;
+
+            _toRemove.Clear();
+            for (int i = 0; i < n; i++)
+            {
+                Holder h = holders[i];
+                if (!_serverHolds.TryGetValue(h.playerNetId, out ServerHold hold)) continue;
+
+                Vector3 anchor = transform.TransformPoint(h.anchorLocal);
+                Vector3 error = hold.target - anchor;
+                if (Time.time - hold.startTime > breakGraceTime && error.magnitude > breakDistance)
+                {
+                    _toRemove.Add(h.playerNetId);
+                    continue;
+                }
+
+                Vector3 holderVelocity = hold.playerBody != null ? hold.playerBody.linearVelocity : Vector3.zero;
+                Vector3 springForce = Vector3.ClampMagnitude(k * error, maxSpringForce);
+                Vector3 damping = -c * (Body.GetPointVelocity(anchor) - holderVelocity);
+                Body.AddForceAtPosition(springForce + damping, anchor, ForceMode.Force);
             }
 
-            holderNetId = sender.identity.netId;
-            ServerHeld.Add(this);
-            ApplyHolderState();
-        }
+            Vector3 spin = Body.angularVelocity * Mathf.Clamp01(1f - angularDamping * Time.fixedDeltaTime);
+            Body.angularVelocity = Vector3.ClampMagnitude(spin, maxAngularSpeed);
 
-        /// <summary>Holder (client) -> server: drop/throw with the state the holder simulated.</summary>
-        [Command]
-        public void CmdRelease(Vector3 pos, Quaternion rot, Vector3 vel, Vector3 angVel, NetworkConnectionToClient sender = null)
-        {
-            if (holderNetId == 0 || sender == null || sender != connectionToClient) return;
-
-            ServerRelease();
-
-            // Validate what the client sent; fall back to the server's own state for anything suspicious.
-            bool posOk = IsFinite(pos) && (pos - transform.position).sqrMagnitude <= maxReleaseDrift * maxReleaseDrift;
-            if (posOk) transform.position = pos;
-            if (IsFinite(rot) && Mathf.Abs(Quaternion.Dot(rot, rot)) > 0.001f) transform.rotation = rot.normalized;
-            Body.linearVelocity = IsFinite(vel) ? Vector3.ClampMagnitude(vel, maxReleaseSpeed) : Vector3.zero;
-            Body.angularVelocity = IsFinite(angVel) ? Vector3.ClampMagnitude(angVel, maxReleaseSpeed) : Vector3.zero;
-            Body.WakeUp();
+            foreach (uint id in _toRemove) ServerRemoveHolder(id);
         }
 
         [Server]
-        private void ServerRelease()
+        private void ServerRemoveHolder(uint playerNetId)
         {
-            if (holderNetId == 0) return;
-            netIdentity.RemoveClientAuthority();
-            holderNetId = 0;
-            ServerHeld.Remove(this);
-            ApplyHolderState(); // after RemoveClientAuthority: direction flips to ServerToClient, body becomes server-simulated
+            for (int i = 0; i < holders.Count; i++)
+            {
+                if (holders[i].playerNetId != playerNetId) continue;
+                holders.RemoveAt(i);
+                break;
+            }
+            _serverHolds.Remove(playerNetId);
+            if (holders.Count == 0) ServerHeld.Remove(this);
         }
 
-        // Runs before NetworkManager.OnServerDisconnect destroys the connection's owned objects: hand the prop back first.
-        private void ServerOnClientDisconnecting(NetworkConnectionToClient conn)
+        // ---- commands (holder client -> server) ----
+
+        /// <summary>Ask to hold the prop at a point of its surface (anchor in the prop's local space).</summary>
+        [Command(requiresAuthority = false)]
+        public void CmdRequestGrab(Vector3 anchorLocal, NetworkConnectionToClient sender = null)
         {
-            if (holderNetId != 0 && connectionToClient == conn) ServerRelease();
+            if (!canBeGrabbed || sender == null || sender.identity == null || !IsFinite(anchorLocal)) return;
+            NetworkIdentity player = sender.identity;
+            uint id = player.netId;
+
+            if (holders.Count >= maxHolders || IsHeldBy(id)) return;
+            if (LastRequest.TryGetValue(id, out float last) && Time.time - last < MinRequestInterval) return;
+            LastRequest[id] = Time.time;
+            foreach (Grabbable other in ServerHeld) if (other.IsHeldBy(id)) return; // one prop per player
+
+            Vector3 anchorWorld = transform.TransformPoint(anchorLocal);
+            if ((player.transform.position - anchorWorld).sqrMagnitude > maxGrabRange * maxGrabRange) return;
+            if (!AnchorIsOnProp(anchorWorld)) return;
+
+            holders.Add(new Holder { playerNetId = id, anchorLocal = anchorLocal });
+            _serverHolds[id] = new ServerHold
+            {
+                target = anchorWorld, startTime = Time.time, lastUpdate = Time.time, lastCommand = Time.time,
+                playerBody = player.GetComponent<Rigidbody>(),
+            };
+            ServerHeld.Add(this);
+            Body.WakeUp();
+        }
+
+        /// <summary>Holder -> server, ~20x per second: where the holder wants the grab point to be (world space).</summary>
+        [Command(requiresAuthority = false, channel = Channels.Unreliable)]
+        public void CmdUpdateHold(Vector3 targetWorld, NetworkConnectionToClient sender = null)
+        {
+            if (sender == null || sender.identity == null || !IsFinite(targetWorld)) return;
+            if (!_serverHolds.TryGetValue(sender.identity.netId, out ServerHold hold)) return;
+            if (Time.time - hold.lastCommand < MinCommandInterval) return;
+            if ((targetWorld - sender.identity.transform.position).sqrMagnitude > maxGrabRange * maxGrabRange) return;
+
+            hold.lastCommand = Time.time;
+            hold.lastUpdate = Time.time;
+            hold.target = targetWorld;
+        }
+
+        /// <summary>Holder -> server: let go (also used for blocked player, UI layer, ...).</summary>
+        [Command(requiresAuthority = false)]
+        public void CmdRelease(NetworkConnectionToClient sender = null)
+        {
+            if (sender == null || sender.identity == null || !IsHeldBy(sender.identity.netId)) return;
+            ServerRemoveHolder(sender.identity.netId);
+        }
+
+        /// <summary>Holder -> server: let go and throw along direction. charge 0..1 (tap = small throw); heavy props fly slower.</summary>
+        [Command(requiresAuthority = false)]
+        public void CmdThrow(Vector3 direction, float charge, NetworkConnectionToClient sender = null)
+        {
+            if (sender == null || sender.identity == null || !IsHeldBy(sender.identity.netId)) return;
+            uint id = sender.identity.netId;
+            ServerRemoveHolder(id); // always let go, even when the data below is bad
+            if (!IsFinite(direction) || !float.IsFinite(charge) || direction.sqrMagnitude < 0.0001f) return;
+
+            charge = Mathf.Clamp01(charge);
+            float strengthScale = Mathf.Clamp(playerStrength * strengthMultiplier / Mathf.Max(Body.mass, 0.0001f), minThrowScale, 1f);
+            float speed = Mathf.Lerp(throwMinSpeed, throwMaxSpeed, charge) * strengthScale;
+            Body.AddForce(direction.normalized * speed, ForceMode.VelocityChange);
+            Body.WakeUp();
+        }
+
+        // Anchor must be on/near the prop so a client cannot grab a far point and drag it around like a lever.
+        private bool AnchorIsOnProp(Vector3 anchorWorld)
+        {
+            foreach (Collider col in _colliders)
+                if (col != null && (col.ClosestPoint(anchorWorld) - anchorWorld).sqrMagnitude < 0.25f * 0.25f) return true;
+            return false;
+        }
+
+        // ---- all copies: beams, ignored collisions, events ----
+
+        private void LateUpdate()
+        {
+            if (holders.Count == 0 && _views.Count == 0 && !_appliedHeld) return;
+            Reconcile();
+        }
+
+        private void Reconcile()
+        {
+            bool held = holders.Count > 0;
+            if (held != _appliedHeld)
+            {
+                _appliedHeld = held;
+                if (held) Grabbed?.Invoke(this);
+                else Released?.Invoke(this);
+            }
+
+            _staleViews.Clear();
+            foreach (KeyValuePair<uint, HolderView> pair in _views)
+                if (!IsHeldBy(pair.Key)) _staleViews.Add(pair.Key);
+            foreach (uint id in _staleViews) RemoveView(id);
+
+            Dictionary<uint, NetworkIdentity> spawned = NetworkServer.active ? NetworkServer.spawned : NetworkClient.spawned;
+            for (int i = 0; i < holders.Count; i++)
+            {
+                Holder h = holders[i];
+                if (!_views.TryGetValue(h.playerNetId, out HolderView view))
+                {
+                    // Holder's player may not be spawned on this copy yet (late join): retry next frame.
+                    if (!spawned.TryGetValue(h.playerNetId, out NetworkIdentity player) || player == null) continue;
+                    view = new HolderView { playerColliders = player.GetComponentsInChildren<Collider>(), viewPoint = FindViewPoint(player) };
+                    SetIgnore(view.playerColliders, true); // held prop must not push the player (any copy simulating one of them)
+                    _views[h.playerNetId] = view;
+                }
+                if (isClient) UpdateBeam(view, h);
+            }
+        }
+
+        private static Transform FindViewPoint(NetworkIdentity player)
+        {
+            var host = player.GetComponent<FriendSloppy.PlayerFeatures.PlayerFeatureHost>();
+            return host != null && host.Context.ViewPoint != null ? host.Context.ViewPoint : player.transform;
+        }
+
+        private void UpdateBeam(HolderView view, Holder h)
+        {
+            if (view.viewPoint == null) return;
+            if (view.beam == null) view.beam = CreateBeam();
+
+            Vector3 start = view.viewPoint.TransformPoint(beamOriginOffset);
+            Vector3 end = transform.TransformPoint(h.anchorLocal);
+            Vector3 control = (start + end) * 0.5f + Vector3.down * ((end - start).magnitude * beamSag);
+            for (int p = 0; p < BeamPoints; p++)
+            {
+                float t = p / (BeamPoints - 1f);
+                view.beam.SetPosition(p, Vector3.Lerp(Vector3.Lerp(start, control, t), Vector3.Lerp(control, end, t), t)); // quadratic curve
+            }
+        }
+
+        private LineRenderer CreateBeam()
+        {
+            var go = new GameObject("GrabBeam");
+            go.transform.SetParent(transform, false);
+            var line = go.AddComponent<LineRenderer>();
+            line.useWorldSpace = true;
+            line.positionCount = BeamPoints;
+            line.startWidth = line.endWidth = beamWidth;
+            line.numCapVertices = 2;
+            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.sharedMaterial = beamMaterial != null ? beamMaterial : new Material(Shader.Find("Sprites/Default"));
+            return line;
+        }
+
+        private void RemoveView(uint playerNetId)
+        {
+            if (!_views.TryGetValue(playerNetId, out HolderView view)) return;
+            _views.Remove(playerNetId);
+            SetIgnore(view.playerColliders, false);
+            if (view.beam != null) Destroy(view.beam.gameObject);
+        }
+
+        private void ClearViews()
+        {
+            _staleViews.Clear();
+            _staleViews.AddRange(_views.Keys);
+            foreach (uint id in _staleViews) RemoveView(id);
+        }
+
+        private void SetIgnore(Collider[] playerColliders, bool ignore)
+        {
+            foreach (Collider propCollider in _colliders)
+            {
+                if (propCollider == null) continue;
+                foreach (Collider playerCollider in playerColliders)
+                    if (playerCollider != null) Physics.IgnoreCollision(propCollider, playerCollider, ignore);
+            }
         }
 
         private static bool IsFinite(Vector3 v) => float.IsFinite(v.x) && float.IsFinite(v.y) && float.IsFinite(v.z);
-        private static bool IsFinite(Quaternion q) => float.IsFinite(q.x) && float.IsFinite(q.y) && float.IsFinite(q.z) && float.IsFinite(q.w);
     }
 }

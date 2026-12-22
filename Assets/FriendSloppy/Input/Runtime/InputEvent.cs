@@ -22,6 +22,7 @@ namespace FriendSloppy.Input
         private static bool _isInteractPressed;
         private static bool _isUseItemPressed;
         private static bool _isThrowItemPressed;
+        private static bool _isGrabPressed;
         private static bool _isZoomPressed;
         private static bool _isJumpPressed;
         private static bool _isCrouchPressed;
@@ -34,6 +35,7 @@ namespace FriendSloppy.Input
         public static bool IsInteractPressed => _isInteractPressed;
         public static bool IsUseItemPressed => _isUseItemPressed;
         public static bool IsThrowItemPressed => _isThrowItemPressed;
+        public static bool IsGrabPressed => _isGrabPressed;
         public static bool IsZoomPressed => _isZoomPressed;
         public static bool IsJumpPressed => _isJumpPressed;
         public static bool IsCrouchPressed => _isCrouchPressed;
@@ -52,6 +54,7 @@ namespace FriendSloppy.Input
         public static Action<bool> OnInteractEvent;
         public static Action<bool> OnThrowItemEvent;
         public static Action<bool> OnUseItemEvent;
+        public static Action<bool> OnGrabEvent;
         public static Action<bool> OnZoomEvent;
         public static Action<int> OnItemSelectEvent;
         public static Action<int> OnScrollEvent;
@@ -92,6 +95,12 @@ namespace FriendSloppy.Input
         {
             _isThrowItemPressed = isPressed;
             OnThrowItemEvent?.Invoke(isPressed);
+        }
+
+        public static void UpdateGrab(bool isPressed)
+        {
+            _isGrabPressed = isPressed;
+            OnGrabEvent?.Invoke(isPressed);
         }
 
         public static void UpdateZoom(bool isPressed)

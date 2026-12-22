@@ -1,7 +1,6 @@
-// Grab feature - player side. IPlayerFeature on the player prefab: left mouse = grab/carry/drop, Throw key = throw, scroll = distance.
-// Local player only: it looks for a Grabbable, asks the server (CmdRequestGrab) and, once the server hands over authority,
-// simulates the prop with a spring toward the hold point. To tune the feel change the serialized fields below.
-using System.Collections.Generic;
+// Grab feature - player side. IPlayerFeature on the player prefab: HOLD right mouse (Grab action) = carry, release = drop,
+// HOLD Throw key while carrying = charge, release = throw (tap = small throw), scroll = distance.
+// Local player only: it aims, asks the server (CmdRequestGrab), then streams the hold target (CmdUpdateHold). The server simulates the prop.
 using FriendSloppy.Input;
 using FriendSloppy.PlayerFeatures;
 using UnityEngine;
@@ -24,27 +23,11 @@ namespace FriendSloppy.Features.Grab
         [Tooltip("Meters added/removed per scroll notch.")]
         [SerializeField] private float scrollStep = 0.35f;
 
-        [Header("Spring (ForceMode.Acceleration)")]
-        [Tooltip("Pull strength toward the hold point (1/s^2). Higher = stiffer.")]
-        [SerializeField] private float spring = 80f;
-        [Tooltip("1 = no bounce, lower = bouncier.")]
-        [SerializeField] private float dampingRatio = 1f;
-        [Tooltip("Props this heavy (kg) or lighter get the full spring; heavier ones are weaker, so they lag and sag more.")]
-        [SerializeField] private float referenceMass = 2f;
-        [Tooltip("Heaviest props never get less than this fraction of the spring.")]
-        [SerializeField] private float minMassScale = 0.1f;
-        [Tooltip("Carried prop speed limit (m/s) relative to the world.")]
-        [SerializeField] private float maxSpeed = 12f;
-        [Tooltip("Spin damping per second while held (0 = none, 5 = strong).")]
-        [SerializeField] private float angularDamping = 6f;
-
-        [Header("Release")]
-        [Tooltip("Drop automatically when the prop is this far (meters) from the hold point (stuck behind a wall).")]
-        [SerializeField] private float breakDistance = 2.5f;
-        [Tooltip("Seconds after grabbing in which the break distance is ignored.")]
-        [SerializeField] private float breakGraceTime = 0.5f;
-        [Tooltip("Throw speed (m/s) for a prop of referenceMass; heavier props are thrown slower.")]
-        [SerializeField] private float throwSpeed = 12f;
+        [Header("Network + throw")]
+        [Tooltip("How many times per second the hold target is sent to the server.")]
+        [SerializeField] private float sendRate = 20f;
+        [Tooltip("Seconds of holding the throw key for a full-strength throw.")]
+        [SerializeField] private float chargeTime = 1.2f;
         [Tooltip("Seconds to wait before grabbing again after a drop.")]
         [SerializeField] private float regrabCooldown = 0.25f;
         [Tooltip("Seconds to wait for the server's answer before giving up on a grab request.")]
@@ -52,16 +35,27 @@ namespace FriendSloppy.Features.Grab
 
         private enum State { Idle, Pending, Holding }
 
+        /// <summary>The local player's grabber (null before it spawns). The HUD reads it.</summary>
+        public static PlayerGrabber Local { get; private set; }
+
+        public bool IsHolding => _state == State.Holding && _target != null;
+        public Grabbable HeldProp => IsHolding ? _target : null;
+        /// <summary>Throw charge 0..1 while the throw key is held, else 0.</summary>
+        public float Charge01 => _charging ? Mathf.Clamp01((Time.time - _chargeStart) / Mathf.Max(chargeTime, 0.01f)) : 0f;
+        public bool IsCharging => _charging;
+
         private PlayerContext _context;
         private State _state;
-        private Grabbable _target;       // pending or held prop
-        private Grabbable _lastRequested; // safety net: dropped if a late server grant arrives after we gave up
+        private Grabbable _target;        // pending or held prop
+        private Grabbable _lastRequested; // safety net: released if a late server grant arrives after we gave up
+        private float _lastRequestedUntil;
         private float _distance;
         private float _stateStartTime;
         private float _cooldownUntil;
         private float _pendingHitDistance;
-        private Collider[] _playerColliders;
-        private readonly List<Collider> _ignoredPropColliders = new List<Collider>();
+        private float _nextSend;
+        private bool _charging;
+        private float _chargeStart;
 
         // ---- IPlayerFeature ----
 
@@ -70,8 +64,8 @@ namespace FriendSloppy.Features.Grab
             _context = context;
             if (!context.IsLocal) return;
 
-            _playerColliders = context.Root.GetComponentsInChildren<Collider>();
-            InputEvents.OnUseItemEvent += OnUseItem;
+            Local = this;
+            InputEvents.OnGrabEvent += OnGrab;
             InputEvents.OnThrowItemEvent += OnThrow;
             InputEvents.OnScrollEvent += OnScroll;
             context.HandsChanged += OnHandsChanged;
@@ -83,13 +77,13 @@ namespace FriendSloppy.Features.Grab
             if (_context == null) return;
             if (_context.IsLocal)
             {
-                InputEvents.OnUseItemEvent -= OnUseItem;
+                if (Local == this) Local = null;
+                InputEvents.OnGrabEvent -= OnGrab;
                 InputEvents.OnThrowItemEvent -= OnThrow;
                 InputEvents.OnScrollEvent -= OnScroll;
                 _context.HandsChanged -= OnHandsChanged;
                 _context.BlockedChanged -= OnBlockedChanged;
-                if (_state == State.Holding) Drop(false);
-                else if (_state == State.Pending) EndRequest();
+                if (_state != State.Idle) Drop();
             }
             _context = null;
         }
@@ -98,16 +92,25 @@ namespace FriendSloppy.Features.Grab
 
         // ---- input ----
 
-        private void OnUseItem(bool pressed)
+        private void OnGrab(bool pressed)
         {
             if (pressed) TryGrab();
-            else if (_state == State.Holding) Drop(false);
-            else if (_state == State.Pending) EndRequest(); // late grant is dropped by the safety net in Update
+            else if (_state != State.Idle) Drop(); // Holding: let go. Pending: give up, a late grant is released by the safety net in Update
         }
 
+        // While grabbing, the throw key belongs to the grab (the inventory owns it only while an Item is in the hand: hands lock).
         private void OnThrow(bool pressed)
         {
-            if (pressed && _state == State.Holding) Drop(true);
+            if (pressed)
+            {
+                if (_state != State.Holding) return;
+                _charging = true;
+                _chargeStart = Time.time;
+            }
+            else if (_charging)
+            {
+                ThrowNow();
+            }
         }
 
         private void OnScroll(int direction)
@@ -118,12 +121,12 @@ namespace FriendSloppy.Features.Grab
 
         private void OnHandsChanged(object owner)
         {
-            if (_state != State.Idle && owner != (object)this) Drop(false);
+            if (_state != State.Idle && owner != (object)this) Drop();
         }
 
         private void OnBlockedChanged(bool blocked)
         {
-            if (blocked && _state != State.Idle) Drop(false);
+            if (blocked && _state != State.Idle) Drop();
         }
 
         // ---- grab flow ----
@@ -138,38 +141,41 @@ namespace FriendSloppy.Features.Grab
             if (!Physics.SphereCast(view.position, grabRadius, view.forward, out RaycastHit hit, grabRange, aimMask, QueryTriggerInteraction.Ignore)) return;
 
             Grabbable prop = hit.collider.GetComponentInParent<Grabbable>();
-            if (prop == null || !prop.CanBeGrabbed || prop.IsHeld) return;
+            if (prop == null || !prop.CanBeGrabbed) return;
             if (!_context.TryClaimHands(this)) return;
 
             _state = State.Pending;
             _target = prop;
             _lastRequested = prop;
+            _lastRequestedUntil = Time.time + requestTimeout + 1f;
             _stateStartTime = Time.time;
             _pendingHitDistance = hit.distance;
-            prop.CmdRequestGrab();
+            prop.CmdRequestGrab(prop.transform.InverseTransformPoint(hit.point));
         }
 
         private void Update()
         {
             if (_context == null || !_context.IsLocal) return;
+            uint me = _context.Identity.netId;
 
-            // Safety net: a grant that arrived after we cancelled/timed out must not leave the prop stuck in our hands.
-            if (_state == State.Idle && _lastRequested != null && _lastRequested.isOwned)
+            // Safety net: a grant that arrived after we cancelled/timed out must not leave us holding the prop.
+            if (_state == State.Idle && _lastRequested != null)
             {
-                ReleaseUnattended(_lastRequested);
-                _lastRequested = null;
+                if (_lastRequested.IsHeldBy(me)) { _lastRequested.CmdRelease(); _lastRequested = null; }
+                else if (Time.time > _lastRequestedUntil) _lastRequested = null;
             }
 
             switch (_state)
             {
                 case State.Pending:
-                    if (_target == null || Time.time - _stateStartTime > requestTimeout) EndRequest();
-                    else if (_target.isOwned) BeginHold();
+                    if (_target == null || Time.time - _stateStartTime > requestTimeout) Drop();
+                    else if (_target.IsHeldBy(me)) BeginHold();
                     break;
                 case State.Holding:
-                    // Server took the prop away (despawn, disconnect handling) or input layer changed (mouse-up may be lost).
-                    if (_target == null || !_target.isOwned) EndHold();
-                    else if (InputEvents.ActiveLayer != InputLayer.Default) Drop(false);
+                    // Server dropped us (too far, despawn, ...) or the input layer changed (the release event may be lost).
+                    if (_target == null || !_target.IsHeldBy(me)) EndHold();
+                    else if (InputEvents.ActiveLayer != InputLayer.Default) Drop();
+                    else SendTarget();
                     break;
             }
         }
@@ -178,90 +184,42 @@ namespace FriendSloppy.Features.Grab
         {
             _state = State.Holding;
             _stateStartTime = Time.time;
+            _charging = false;
             float preferred = _target.HoldDistanceOverride > 0f ? _target.HoldDistanceOverride : _pendingHitDistance;
             _distance = Mathf.Clamp(preferred, minDistance, maxDistance);
-
-            // Held prop must not push the player around.
-            foreach (Collider propCollider in _target.GetComponentsInChildren<Collider>())
-            {
-                foreach (Collider playerCollider in _playerColliders)
-                    if (playerCollider != null) Physics.IgnoreCollision(propCollider, playerCollider, true);
-                _ignoredPropColliders.Add(propCollider);
-            }
         }
 
-        private void FixedUpdate()
+        private void SendTarget()
         {
-            if (_state != State.Holding || _target == null || _context == null) return;
-            Rigidbody body = _target.Body;
-            if (body.isKinematic) return; // authority arrived but the prop has not switched to simulation yet
-
+            if (Time.unscaledTime < _nextSend) return;
+            _nextSend = Time.unscaledTime + 1f / Mathf.Max(sendRate, 1f);
             Transform view = _context.ViewPoint;
-            Vector3 error = view.position + view.forward * _distance - body.worldCenterOfMass;
-            if (Time.time - _stateStartTime > breakGraceTime && error.magnitude > breakDistance)
-            {
-                Drop(false);
-                return;
-            }
-
-            // Heavier props get a weaker spring: they lag behind and sag under gravity.
-            float massScale = Mathf.Clamp(referenceMass / Mathf.Max(body.mass, 0.0001f), minMassScale, 1f);
-            float k = spring * _target.CarryStrength * massScale;
-            float c = 2f * Mathf.Sqrt(k) * dampingRatio;
-
-            // Damp against the player's own velocity so carrying while running feels right.
-            Vector3 anchorVelocity = _context.Body != null ? _context.Body.linearVelocity : Vector3.zero;
-            Vector3 velocity = body.linearVelocity;
-            body.AddForce(k * error - c * (velocity - anchorVelocity), ForceMode.Acceleration);
-
-            Vector3 after = body.linearVelocity;
-            if (after.sqrMagnitude > maxSpeed * maxSpeed) body.linearVelocity = after.normalized * maxSpeed;
-            body.angularVelocity *= Mathf.Clamp01(1f - angularDamping * Time.fixedDeltaTime);
+            _target.CmdUpdateHold(view.position + view.forward * _distance);
         }
 
         // ---- releasing ----
 
-        // Hand the prop back to the server with the state we simulated; throwIt adds an impulse along the view.
-        private void Drop(bool throwIt)
+        private void ThrowNow()
         {
             Grabbable prop = _target;
-            if (prop != null && prop.isOwned)
-            {
-                Rigidbody body = prop.Body;
-                Vector3 velocity = body.linearVelocity;
-                if (throwIt && _context != null && _context.ViewPoint != null)
-                {
-                    float massScale = Mathf.Clamp(referenceMass / Mathf.Max(body.mass, 0.0001f), minMassScale, 1f);
-                    velocity += _context.ViewPoint.forward * (throwSpeed * massScale);
-                    body.linearVelocity = velocity;
-                }
-                prop.CmdRelease(body.position, body.rotation, velocity, body.angularVelocity);
-            }
+            float charge = Charge01;
+            _charging = false;
+            if (_state != State.Holding || prop == null || _context == null) return;
+            _lastRequested = null;
+            prop.CmdThrow(_context.ViewPoint.forward, charge);
             EndHold();
         }
 
-        // Prop arrived in our hands while we were not holding: give it straight back.
-        private void ReleaseUnattended(Grabbable prop)
+        // Let go (also cancels a pending request).
+        private void Drop()
         {
-            Rigidbody body = prop.Body;
-            prop.CmdRelease(body.position, body.rotation, body.linearVelocity, body.angularVelocity);
+            if (_state == State.Holding && _target != null) { _target.CmdRelease(); _lastRequested = null; }
+            EndHold();
         }
 
         private void EndHold()
         {
-            _lastRequested = null; // a normal drop is already handled; ownership message may still be in flight
-            foreach (Collider propCollider in _ignoredPropColliders)
-            {
-                if (propCollider == null) continue;
-                foreach (Collider playerCollider in _playerColliders)
-                    if (playerCollider != null) Physics.IgnoreCollision(propCollider, playerCollider, false);
-            }
-            _ignoredPropColliders.Clear();
-            EndRequest();
-        }
-
-        private void EndRequest()
-        {
+            _charging = false;
             _state = State.Idle;
             _target = null;
             _cooldownUntil = Time.time + regrabCooldown;

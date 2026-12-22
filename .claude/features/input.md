@@ -14,7 +14,7 @@ LocalPlayerInputActivator (NetworkBehaviour) enables PlayerInput + receiver only
 - Without a registered asset InputReader uses a clone of its serialized `defaultActions` (so Tooltip can show key names in menus).
 
 ## Actions (map `Player`) -> receiver method to wire
-Move->OnMove, Aim->OnAim, Jump->OnJump, Crouch->OnCrouch, Sprint->OnSprint, Interact->OnInteract, Zoom->OnZoom, ItemSelect->OnItemSelect (bindings 1/2/3, matched by control displayName), Scroll->OnScroll (axis, sign only), UseItem->OnUseItem, ThrowItem->OnThrowItem, Console->OnConsole, EscapeMenu->OnEscapeMenu, EmoteWheel->OnEmoteWheel, F1..F4->OnF1..OnF4 (dev only), Ping->OnPing, SkipUI->OnSkipUI, PushToTalk->OnPushToTalk.
+Move->OnMove, Aim->OnAim, Jump->OnJump, Crouch->OnCrouch, Sprint->OnSprint, Interact->OnInteract, Zoom->OnZoom (middle mouse / gamepad left trigger), Grab->OnGrab (right mouse / gamepad left trigger; `InputEvents.OnGrabEvent(bool)`, `InputButton.Grab`), ItemSelect->OnItemSelect (bindings 1/2/3, matched by control displayName), Scroll->OnScroll (axis, sign only), UseItem->OnUseItem, ThrowItem->OnThrowItem, Console->OnConsole, EscapeMenu->OnEscapeMenu, EmoteWheel->OnEmoteWheel, F1..F4->OnF1..OnF4 (dev only), Ping->OnPing, SkipUI->OnSkipUI, PushToTalk->OnPushToTalk.
 Each action event list in PlayerInput must contain the `Player Input Receiver` method of the same name (all of Started/Performed/Canceled go to the one Unity Event, the handlers filter by phase).
 Asset: `FriendSloppyInput.inputactions` (schemes Keyboard&Mouse, Gamepad; "Generate C# Class" OFF). Template `Assets/InputSystem_Actions.inputactions` is untouched/unused. `Interact` binding index 0 = keyboard (used by Tooltip).
 

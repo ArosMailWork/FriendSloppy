@@ -18,7 +18,8 @@ namespace FriendSloppy.Input
         EmoteWheel = 1 << 7,
         Ping = 1 << 8,
         SkipUI = 1 << 9,
-        PushToTalk = 1 << 10
+        PushToTalk = 1 << 10,
+        Grab = 1 << 11
     }
 
     /// <summary>Latest local input values (not sent over the network).</summary>
@@ -139,6 +140,16 @@ namespace FriendSloppy.Input
 
             if ((InputEvents.ActiveLayer == InputLayer.Default || InputEvents.ActiveLayer == InputLayer.SpawnBox) && (context.performed || context.canceled))
                 InputEvents.UpdateInteract(context.ReadValueAsButton());
+
+            InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
+        }
+
+        public void OnGrab(InputAction.CallbackContext context)
+        {
+            if (context.performed || context.canceled) SetButton(InputButton.Grab, context.ReadValueAsButton());
+
+            if (InputEvents.ActiveLayer == InputLayer.Default && (context.performed || context.canceled))
+                InputEvents.UpdateGrab(context.ReadValueAsButton());
 
             InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
         }

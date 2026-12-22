@@ -390,19 +390,12 @@ MonoBehaviour:
   grabRadius: 0.25
   aimMask:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 4294967035
   minDistance: 1
   maxDistance: 3.5
   scrollStep: 0.35
-  spring: 80
-  dampingRatio: 1
-  referenceMass: 2
-  minMassScale: 0.1
-  maxSpeed: 12
-  angularDamping: 6
-  breakDistance: 2.5
-  breakGraceTime: 0.5
-  throwSpeed: 12
+  sendRate: 20
+  chargeTime: 1.2
   regrabCooldown: 0.25
   requestTimeout: 2
 --- !u!114 &3687345077536318695
@@ -566,6 +559,22 @@ MonoBehaviour:
         m_CallState: 2
     m_ActionId: 0ca34099-9d8a-4e05-b193-8670000e231c
     m_ActionName: Player/Zoom
+  - m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 824082605642814997}
+        m_TargetAssemblyTypeName: FriendSloppy.Input.PlayerInputReceiver, FriendSloppy.Input
+        m_MethodName: OnGrab
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+    m_ActionId: 7b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d
+    m_ActionName: Player/Grab
   - m_PersistentCalls:
       m_Calls:
       - m_Target: {fileID: 824082605642814997}

@@ -154,7 +154,11 @@ namespace FriendSloppy.Voice
             foreach (FmodVoiceOutput o in outputs.Values) o.Dispose();
             outputs.Clear();
             try { Session?.Dispose(); } catch (Exception e) { Debug.LogException(e); }
-            try { AudioServer?.Dispose(); } catch (Exception e) { Debug.LogException(e); } // NetworkManager may already be gone
+            // When Play stops NetworkManager can be destroyed first. UniVoice's MirrorServer.Dispose removes its mode listener and
+            // message handler, then throws on NetworkManager.singleton.transport: the transport is gone too, so nothing is left to release.
+            try { AudioServer?.Dispose(); }
+            catch (NullReferenceException) when (NetworkManager.singleton == null) { }
+            catch (Exception e) { Debug.LogException(e); }
             Session = null; Client = null; AudioServer = null;
             FmodVoicePlayback.ReleaseGroup();
         }

@@ -79,6 +79,9 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 - `ConcentusEncodeFilter` encodes at `encodeFrequency` (default 24 kHz); the FMOD stream is created at the frame's frequency and re-created if it changes.
 - Not compiled/run in Unity when written (no editor available): check compile, UniVoice asmdef GUID warnings (FishNet/NGO refs), FMOD callback and latency on first run.
 
+## Teardown
+`VoiceChatManager.OnDestroy` disposes outputs, session, server. When Play stops `NetworkManager` may already be destroyed, and UniVoice's `MirrorServer.Dispose` then throws on `NetworkManager.singleton.transport` after it has removed its listeners; only that exact case is ignored.
+
 ## Settings seam
 `VoiceChatManager.Current` = existing instance or null (never creates). The Settings module writes `Settings` (mode/gain/volume), calls `ApplyInputSettings()` and feeds `InputEvents.OnPushToTalkEvent` into `PushToTalkHeld` ([settings.md](settings.md)).
 

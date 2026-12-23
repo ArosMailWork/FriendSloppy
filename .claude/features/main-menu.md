@@ -9,3 +9,12 @@ Code: `Game/Runtime/MainMenuController.cs` draws both screens at runtime with `U
 - Both screens live in a 1920x1080 box in the middle of the canvas, so taller screens keep them centred; the background and status line use the real edges.
 - Add a widget in `BuildMain` / `BuildLobby`, set its state in `Refresh` (runs every frame).
 - Steam's lobby search never returns friends-only lobbies, hence no code there.
+
+## Steam test build (for outside testers)
+1. Windows x64, `BuildOptions.None` (not a development build), scenes from Build Settings (MainMenu first). Player Settings already give a full-screen window at native resolution.
+2. Output `Builds/FriendSloppy-Test-<date>/FriendSloppy.exe` (`Builds/` is git-ignored; never overwrite an old one). Start the build via `EditorApplication.delayCall` when driving the Editor over MCP.
+3. A build adds the input actions to `preloadedAssets` in `ProjectSettings.asset`: back the file up first and put it back.
+4. Next to the exe: `steam_appid.txt` containing `480` (public "Spacewar" test app, no newline needed) and `README.txt` (Vietnamese, UTF-8 BOM). Check `FriendSloppy_Data/Plugins/x86_64/steam_api64.dll`.
+5. Zip without `*_BurstDebugInformation_DoNotShip` / `*_BackUpThisFolder*`; test the extracted zip.
+- Tester log: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\FriendSlopppp\Player.log`.
+- Known: Localization/Addressables errors in the log (no locales or string tables exist); screen text is the English fallback.

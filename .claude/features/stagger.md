@@ -53,7 +53,10 @@ Player: `PlayerStagger` (needs `PlayerController`, Rigidbody and the body `Netwo
 - Get-up at 60 fps (back, face down, side, upside down, tilted): at most 8 deg and 0.18 m per frame (was 173 deg, 0.9 m), final roll 0, yaw = nearest upright.
 - EditMode tests: all pass.
 
-## NOT tested: two machines (do with ParrelSync)
+## Tested over LAN on one PC (Editor + build, both host directions)
+Stagger by bat, held item knocked out, pocket kept, get-up, no view snap, grabbing a staggered player.
+
+## Old ParrelSync checklist
 1. Open `FPSTest` in the main editor (Host) and the ParrelSync clone (Client, address `localhost`), press Play in both.
 2. In the host editor Game view run (or a temporary button): `Mirror.NetworkServer.connections` -> the client player's `PlayerStagger.ServerStagger(new Vector3(4,3,0), 0)`. Expect on the client: camera tumbles with the body, WASD does nothing, `syncDirection` ServerToClient, then gets up and walks with no snap.
 3. Stagger the client player again and, as the host player, aim at the lying body and hold RMB: beam, body follows the hold point; hold 2 players (client cannot, it is down; use a third editor or the dummy) to lift. The client must stay down while held and get up ~1.2 s after release.
@@ -62,6 +65,5 @@ Player: `PlayerStagger` (needs `PlayerController`, Rigidbody and the body `Netwo
 ## Known risks
 - Remote-owner handoff uses `serverVelocity` (reported by the owner at its send rate), so the start velocity can lag slightly.
 - Impact trigger depends on the server seeing `OnCollisionEnter` with the kinematic server copy of a remote player.
-- Get-up on a remote client was not tested (needs two machines).
 - A tumbling body hitting resting heavy props can re-stagger after the cooldown ends (only when not already down).
 - Dummies live in their own asmdef because the Mirror weaver rejects cross-assembly writes to SyncVars in the FPSTest assembly.

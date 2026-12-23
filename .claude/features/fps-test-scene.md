@@ -54,4 +54,4 @@ Builder note: `SetMask` writes `m_Bits` with `uintValue` (intValue clamped the m
 - Unity was not run when this was written: report anything odd from the first Play to the next session.
 
 ## Player body (builder constants)
-Capsule height 1.15 m, radius 0.4; `ViewPoint` 0.45 above the pivot (0.15 crouched). Hands 0.25 m (see [hands.md](hands.md)). `Sunglasses` (cubes under `ViewPoint`, `BuildSunglasses`) show where a player looks; `FPSTestPlayerBody.hideForOwner` hides them for the owner. Change the constants and run Tools/FriendSloppy/Build FPS Test.
+Capsule height 1.15 m, radius 0.4; `ViewPoint` 0.45 above the pivot (0.15 crouched). Hands 0.25 m (see [hands.md](hands.md)). `Sunglasses` (cubes under `ViewPoint`, `BuildSunglasses`) show where a player looks; `FPSTestPlayerBody.hideForOwner` hides them for the owner. The two Stagger Dummies use the same size, sunglasses and (static) hands (`BuildDummyLook`); mass stays 60 kg. Change the constants and run Tools/FriendSloppy/Build FPS Test.

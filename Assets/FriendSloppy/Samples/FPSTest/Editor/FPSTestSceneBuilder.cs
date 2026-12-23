@@ -785,6 +785,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         }
 
         /// <summary>Two capsule NPCs that tumble when hit hard (stagger) and can be grabbed while down. Solo test for stagger + grab.</summary>
+        private const string HandMaterialPath = "Assets/FriendSloppy/Features/Hands/Runtime/Generated/HandMaterial.mat";
+
         private static void BuildStaggerDummies()
         {
             Transform parent = new GameObject("StaggerDummies").transform;
@@ -793,16 +795,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 GameObject go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
                 go.name = "Stagger Dummy " + (i + 1);
                 go.transform.SetParent(parent, false);
-                go.transform.SetPositionAndRotation(new Vector3(-2f + i * 4f, 0.91f, -9f), Quaternion.identity);
-                go.transform.localScale = new Vector3(0.8f, 0.9f, 0.8f);
+                go.transform.SetPositionAndRotation(new Vector3(-2f + i * 4f, PlayerHeight * 0.5f + 0.01f, -9f), Quaternion.identity);
+                go.transform.localScale = new Vector3(PlayerRadius * 2f, PlayerHeight * 0.5f, PlayerRadius * 2f);
                 go.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(GeneratedDir + "/Materials/Dummy.mat");
 
-                GameObject nose = GameObject.CreatePrimitive(PrimitiveType.Cube); // shows which way it faces while tumbling
-                nose.name = "Nose";
-                Object.DestroyImmediate(nose.GetComponent<Collider>());
-                nose.transform.SetParent(go.transform, false);
-                nose.transform.localPosition = new Vector3(0f, 0.55f, 0.5f);
-                nose.transform.localScale = new Vector3(0.3f, 0.2f, 0.3f);
+                BuildDummyLook(go.transform); // same sunglasses and hands as a player, so it also shows which way it faces
 
                 go.AddComponent<NetworkIdentity>();
                 var rb = go.AddComponent<Rigidbody>();
@@ -816,6 +813,29 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 go.AddComponent<Grabbable>();
             }
             Report.Add("Stagger dummies: 2 capsule NPCs at z=-9 (stagger on heavy hits, grabbable only while down)");
+        }
+
+        // Sunglasses + two static hands in meters, at the player's eye height (the dummy's pivot is its centre).
+        private static void BuildDummyLook(Transform dummy)
+        {
+            Vector3 scale = dummy.localScale;
+            Transform eye = NewChild(dummy, "Eye", Vector3.zero);
+            eye.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z); // children work in meters, no shear
+            float eyeAboveCentre = EyeHeight - (PlayerHeight * 0.5f - PlayerRadius);
+            eye.localPosition = new Vector3(0f, eyeAboveCentre / scale.y, 0f);
+            BuildSunglasses(eye);
+
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(HandMaterialPath);
+            foreach (Vector3 rest in new[] { HandsAssetBuilder.RestLeft, HandsAssetBuilder.RestRight })
+            {
+                GameObject hand = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                hand.name = "Hand";
+                Object.DestroyImmediate(hand.GetComponent<Collider>()); // visual only
+                hand.transform.SetParent(eye, false);
+                hand.transform.localPosition = new Vector3(rest.x * 1.4f, rest.y, PlayerRadius * 0.5f); // by its sides, not in front of a camera
+                hand.transform.localScale = Vector3.one * HandsAssetBuilder.HandSize;
+                hand.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            }
         }
 
         /// <summary>Co-op carry test props (1 / 5 / 20 / 120 kg) in a row near the spawn points.</summary>

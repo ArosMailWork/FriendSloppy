@@ -8,7 +8,7 @@ UniVoice does networking and per-peer routing. This module does capture, clean-u
 
 ```mermaid
 flowchart LR
-  MIC[Microphone.Start<br/>VoiceMicInput] --> CH[VoiceCaptureChain<br/>mono, 48 kHz, high-pass, phase rotator,<br/>noise suppressor, auto gain + compressor,<br/>presence, trim, limiter]
+  MIC[Microphone.Start<br/>VoiceMicInput] --> CH[VoiceCaptureChain<br/>mono, 48 kHz, high-pass, phase rotator,<br/>noise suppressor, RNNoise, auto gain + compressor,<br/>presence, trim, limiter]
   CH --> GATE[LevelGateFilter<br/>open mic only]
   GATE --> PROBE[SpeakingProbeFilter] --> ENC[VoiceCodec.EncodeFilter<br/>Opus CELT 64 kbit/s]
   ENC -- Mirror unreliable, server relays --> OUT[FmodVoiceOutput.Feed<br/>one per peer]
@@ -29,7 +29,7 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 | `MicLevelMeter` | pure maths: processed samples -> smoothed 0..1 loudness (-50..-4 dB) |
 | `LevelGate` / `LevelGateFilter` | open-mic gate: loudness >= threshold plus 500 ms hold; the filter runs one frame behind so word starts are kept |
 | `VoiceMicInput` | UniVoice input: records with Unity (UniMic 3.4 loses half of a stereo mic and clicks each second), runs the chain, 20 ms frames |
-| `Dsp/` | `VoiceCaptureChain` + `HighPassFilter`, `PhaseRotator` (all-pass, lowers peaks), `NoiseSuppressor` (FFT Wiener, -17 dB floor), `AutoGain` (-16.5 dBFS, -12..+30 dB, frozen without speech), `Compressor` (4:1 over -24 dB, +15 dB make-up, expander under -30 dB; off with auto volume), `PresenceBoost` (+3 dB at 3 kHz), `PeakLimiter` (soft knee 0.8, ceiling -1.4 dBFS), `Fft`. Constants at the top of each file |
+| `Dsp/` | `VoiceCaptureChain` + `HighPassFilter`, `PhaseRotator` (all-pass, lowers peaks), `NoiseSuppressor` (FFT Wiener, -17 dB floor), `Native/RnNoise` (neural suppressor + voice score, -14 dB between words), `AutoGain` (-16.5 dBFS, -12..+30 dB, frozen without speech), `Compressor` (4:1 over -24 dB, +15 dB make-up, expander under -30 dB; off with auto volume), `PresenceBoost` (+3 dB at 3 kHz), `PeakLimiter` (soft knee 0.8, ceiling -1.4 dBFS), `Fft`. Constants at the top of each file |
 | `Net/` | `VoiceCodec` (Opus settings, `EncodeFilter` with media-clock timestamps), `VoiceJitterBuffer` (40..240 ms delay, Opus concealment with fade, frame skip to catch up, limiter because the codec overshoots peaks) |
 | `VoiceSpatial` | pure distance and ear gains |
 | `FmodVoiceOutput` | `IAudioOutput` (UniVoice) + nested `Factory : IAudioOutputFactory`. One per remote peer |
@@ -64,11 +64,14 @@ Gains are computed by `VoiceSpatial` (not FMOD 3D): full level up to 4 m (`Voice
 
 Target loudness: `VoiceCaptureChain.TargetLoudness` = -8 LUFS (BS.1770), one constant to tune. After the chain, `Net` codec and receive limiter, speech at -40 / -30 / -20 dBFS input all measures -8.3 LUFS with true peaks <= -1 dBFS (build 23c: input level minus 3 dB). Cost, signal to distortion of saturation + limiter: -8 LUFS 5.8 dB (clearly coloured), -10 LUFS 11.8 dB, -12 LUFS 16.6 dB. Chain after auto gain: `Compressor`, `PresenceBoost`, `MultibandCompressor`, `LoudnessDriver` (slow gain loop, -24 dB in pauses), `PeakLimiter` (soft saturation, true peak). Noise alone at -40 dBFS comes out at -55 dBFS; pauses between words with noise 20 dB under speech: about -26 dBFS. Delay chain + codec + limiter 22.5 ms (LAN capture-to-output 120-160 ms measured before these stages). CPU: chain about 1.1 ms per 20 ms frame in the Editor (not re-measured in a build). Voice volume 200 % adds about 4 dB at the earlier -11 LUFS; not re-measured at -8. Test audio: `Builds/voice-samples/` (synthetic only; `compare_A-raw-mic.wav` / `compare_B-in-game.wav`).
 
+## Native libraries (`Voice/Plugins`, Windows x86_64, Git LFS)
+`rnnoise.dll` (BSD-3), `opus.dll` (libopus 1.6.1), `webrtc-apm.dll`; licences in `Voice/Plugins/Licenses`. A library that cannot load leaves the managed code running and logs one warning. `rnnoise.dll` and `opus.dll` need the Visual C++ 2015-2022 runtime (`VCRUNTIME140.dll`); the Unity player build does not ship it.
+
 ## Log lines (`[Voice]`, no voice content)
 `mic "name": rate, channels` / `sending mic audio to N peer(s)` (first frame of a burst, at most every 10 s) / `receiving audio from peer N` / `playing peer N: distance, volume` / warnings `audio from peer N cannot be heard: ...` and `cannot play a voice: FMOD ...`.
 
 ## Talk modes and microphone
-`settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic (the key mutes, starts unmuted). Open mic sends only frames whose PROCESSED loudness (same 0..1 scale as `MicLevel`) reaches `settings.openMicThreshold`, one frame early, then holds 500 ms. A mode change resets the toggle/mute.
+`settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic (the key mutes, starts unmuted). Open mic sends only frames whose PROCESSED loudness (same 0..1 scale as `MicLevel`) reaches `settings.openMicThreshold` AND RNNoise's voice score is >= 0.5, one frame early, then holds 500 ms. A mode change resets the toggle/mute.
 - `bool IsMicOpen`: the ONE place that decides if you may be heard (microphone present, not `muteSelf`, `TalkGate` open). Drives `Session.InputEnabled` and the HUD icon.
 - `float MicLevel` (0..1): smoothed loudness of the processed frames (what others hear), also while the mic is closed (menu mic test).
 - Device: `SetMicrophoneDevice(name)` restarts capture only if the effective device changes; an unplugged device falls back to the first one (checked every 1 s) and returns when plugged back. "Default" = first entry of `Microphone.devices`.

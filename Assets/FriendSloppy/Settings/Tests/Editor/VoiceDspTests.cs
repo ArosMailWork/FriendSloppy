@@ -68,7 +68,7 @@ namespace FriendSloppy.Settings.Tests
         [Test]
         public void GateSendsTheFrameBeforeTheWordStarts()
         {
-            var gate = new LevelGateFilter(() => 0.3f);
+            var gate = new LevelGateFilter(() => 0.3f, () => 1f);
             AudioFrame Frame(float value, long time)
             {
                 var bytes = new byte[960 * 4];

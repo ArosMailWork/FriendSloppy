@@ -1,5 +1,5 @@
 // Everything that happens to the microphone before encoding, in this order:
-// mono -> 48 kHz -> high-pass -> phase rotator -> noise suppression -> automatic gain + compressor -> presence -> multiband compressor -> loudness drive -> trim
+// mono -> 48 kHz -> high-pass -> phase rotator -> built-in suppressor (steady hiss) -> RNNoise -> automatic gain + compressor -> presence -> multiband compressor -> loudness drive -> trim
 // -> soft saturation + limiter.
 // Output is exactly FrameSize samples (20 ms) per block. New stage = a field and one line in ProcessFrame.
 using System;
@@ -18,7 +18,8 @@ namespace FriendSloppy.Voice
 
         readonly HighPassFilter highPass = new HighPassFilter(SampleRate);
         readonly PhaseRotator rotator = new PhaseRotator(SampleRate);
-        readonly NoiseSuppressor noise = new NoiseSuppressor();
+        readonly RnNoise rnNoise = RnNoise.TryCreate();
+        readonly NoiseSuppressor noise = new NoiseSuppressor(); // catches the steady hiss RNNoise leaves
         readonly AutoGain autoGain = new AutoGain();
         readonly Compressor compressor = new Compressor(SampleRate);
         readonly PresenceBoost presence = new PresenceBoost(SampleRate);
@@ -34,6 +35,8 @@ namespace FriendSloppy.Voice
         public bool NoiseSuppression = true, AutoVolume = true;
         /// <summary>Manual gain on top of the automatic one.</summary>
         public float Trim = 1f;
+        /// <summary>How sure the detector is that the last frame held a voice; 1 when there is no detector.</summary>
+        public float VoiceProbability => rnNoise?.VoiceProbability ?? 1f;
         public float GainDb => autoGain.GainDb;
 
         /// <summary>Takes raw interleaved microphone audio and calls <paramref name="output"/> once per finished 20 ms frame.
@@ -83,6 +86,7 @@ namespace FriendSloppy.Voice
             highPass.Process(frame, FrameSize);
             rotator.Process(frame, FrameSize);
             noise.Process(frame, FrameSize, NoiseSuppression);
+            rnNoise?.Process(frame, FrameSize, NoiseSuppression);
             autoGain.Process(frame, FrameSize, SampleRate, AutoVolume);
             if (AutoVolume) compressor.Process(frame, FrameSize);
             presence.Process(frame, FrameSize);

@@ -1,0 +1,11 @@
+Native libraries used by the voice chat (Windows x64, unmodified). Licence texts are in Licenses/.
+
+RNNoise (BSD-3-Clause) - rnnoise.dll
+  npm com.adrenak.rnnoise4unity 1.0.1, https://registry.npmjs.org/com.adrenak.rnnoise4unity/-/com.adrenak.rnnoise4unity-1.0.1.tgz
+  sha256 d9d45f82de54aa10cd3499db8cae636a96015e185824dbbf6021d2044360f466
+WebRTC Audio Processing Module (BSD-3-Clause, wrapper MIT) - webrtc-apm.dll
+  NuGet SoundFlow.Extensions.WebRtc.Apm 1.4.2, https://www.nuget.org/packages/SoundFlow.Extensions.WebRtc.Apm/1.4.2
+  sha256 30c90398dcb482280c3852111485567864d20c3d3feb1d26f8b37a244271c297
+Opus 1.6.1 (BSD) - opus.dll
+  NuGet OpusSharp.Natives 1.6.1.4, https://www.nuget.org/packages/OpusSharp.Natives/1.6.1.4
+  sha256 9d251c8f00377cc0a5f3532be29874b09d7daa07cf0a1850b212e403f5d768f1

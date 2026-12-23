@@ -358,7 +358,7 @@ namespace FriendSloppy.Voice
             List<IAudioFilter> filters = Session.InputFilters;
             filters.Clear();
             if (settings.inputMode == VoiceInputMode.VoiceActivation)
-                filters.Add(gate ??= new LevelGateFilter(() => settings.openMicThreshold));
+                filters.Add(gate ??= new LevelGateFilter(() => settings.openMicThreshold, () => chain.VoiceProbability));
             filters.Add(probe);
             filters.Add(encoder ??= new VoiceCodec.EncodeFilter());
         }

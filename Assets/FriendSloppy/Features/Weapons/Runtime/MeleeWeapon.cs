@@ -1,7 +1,7 @@
 // Weapons feature: MeleeWeapon = a hand Item (HandItems) swung with left mouse (a bat, club, frying pan...). The server checks the hit,
 // staggers IStaggerable targets (players) and knocks loose rigidbodies away. Add a weapon = a new item prefab with this component + other numbers.
-// The pose in the hand is Item.gripPoint/gripEuler; the swing arc (swing* fields) moves the holding hand (IHandSwing), or the Model child
-// when the holder has no hands; nothing here animates scale.
+// The pose in the hand is Item.gripPoint/gripEuler; the swing (HorizontalSwing) moves the holding hand (IHandSwing), or the Model child
+// when the holder has no hands; nothing here animates scale. An optional Animator on the Model gets the trigger "Swing" in parallel.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -23,10 +23,6 @@ namespace FriendSloppy.Features.Weapons
         public LayerMask hitMask = ~0;
 
         [Header("Timing")]
-        [Tooltip("Length of the swing animation (s).")]
-        public float swingTime = 0.4f;
-        [Tooltip("Moment inside the swing (s after the press) when the server checks the hit.")]
-        public float hitDelay = 0.18f;
         [Tooltip("Minimum time between two swings (s).")]
         public float cooldown = 0.7f;
 
@@ -40,14 +36,8 @@ namespace FriendSloppy.Features.Weapons
         [Tooltip("Impulse (N*s, ForceMode.Impulse: heavy props move less) applied to a loose rigidbody.")]
         public float propImpulse = 12f;
 
-        [Header("Swing visual (hand arc around the grip point; the model's +Y axis should run along the weapon)")]
-        [Tooltip("Extra rotation (euler, hand space) at the swing curve value 1.")]
-        public Vector3 swingEuler = new Vector3(100f, 0f, 35f);
-        [Tooltip("Extra position (m) at the swing curve value 1: the hand travels this far (the weapon goes with it).")]
-        public Vector3 swingOffset = new Vector3(-0.14f, 0.02f, 0.1f);
-        [Tooltip("0..1 over swingTime: how far the swing offset/rotation is applied (negative = wind-up).")]
-        public AnimationCurve swingCurve = new AnimationCurve(
-            new Keyframe(0f, 0f), new Keyframe(0.25f, -0.2f), new Keyframe(0.6f, 1f), new Keyframe(1f, 0f));
+        [Header("Swing visual (hand sweep around the grip point; the model's +Y axis should run along the weapon)")]
+        public HorizontalSwing swing = new HorizontalSwing();
 
         /// <summary>Client (every client): something was hit; argument = hit position. Hook sounds / VFX here.</summary>
         public event Action<Vector3> Hit;
@@ -63,12 +53,13 @@ namespace FriendSloppy.Features.Weapons
         private float _swingStart;
         private bool _swinging;
         private IHandSwing _swingHand; // the holder's hand while this weapon moves it
+        private Animator _modelAnimator; // optional, on the Model
+        private static readonly int SwingTrigger = Animator.StringToHash("Swing");
 
         protected override void OnHolderChanged(PlayerInventory oldHolder, PlayerInventory newHolder)
         {
             base.OnHolderChanged(oldHolder, newHolder);
-            _swinging = false;
-            EndHandSwing();
+            StopSwing();
         }
 
         // Runs on the holder only (the base class also calls it on other clients for the same press: they get the visual from RpcSwing).
@@ -87,49 +78,50 @@ namespace FriendSloppy.Features.Weapons
             _swingStart = Time.time;
             _swinging = true;
             _swingHand = Holder.Context?.Get<IHandSwing>();
+
+            if (modelTransform && !_modelAnimator) _modelAnimator = modelTransform.GetComponent<Animator>();
+            if (_modelAnimator && _modelAnimator.isActiveAndEnabled) _modelAnimator.SetTrigger(SwingTrigger);
         }
 
-        private void EndHandSwing()
+        private void StopSwing()
         {
+            if (!_swinging) return;
+            _swinging = false;
+
             _swingHand?.SetSwingOffset(Vector3.zero, Quaternion.identity);
             _swingHand = null;
+            if (modelTransform) modelTransform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
         }
 
         protected override void OnDisable()
         {
             base.OnDisable();
-            EndHandSwing();
+            StopSwing();
         }
 
-        // Swing arc while the item is in the hand, pivoting on the grip point. Update (not LateUpdate): HandMotion applies it in LateUpdate.
+        // Update (not LateUpdate): HandMotion applies the offset in LateUpdate.
         private void Update()
         {
-            if (!modelTransform || !Holder || isInPocket)
+            if (!_swinging) return;
+
+            float time = Time.time - _swingStart;
+            if (!modelTransform || !Holder || isInPocket || time >= swing.Duration)
             {
-                EndHandSwing();
+                StopSwing();
                 return;
             }
 
-            float c = 0f;
-            if (_swinging)
-            {
-                float t = (Time.time - _swingStart) / Mathf.Max(0.01f, swingTime);
-                if (t >= 1f) _swinging = false;
-                else c = swingCurve.Evaluate(t);
-            }
+            Vector3 rest = _swingHand?.SwingRestPosition ?? HorizontalSwing.DefaultRest;
+            swing.Evaluate(time, rest, gripEuler, out Vector3 offset, out Quaternion rotation);
 
-            // Hand available: it makes the arc and the weapon (its child) follows; the Model stays at rest.
-            if (_swingHand != null && _swingHand.SetSwingOffset(swingOffset * c, Quaternion.Euler(swingEuler * c)))
-            {
-                modelTransform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-                return;
-            }
+            // Hand available: it makes the sweep and the weapon (its child) follows.
+            if (_swingHand != null && _swingHand.SetSwingOffset(offset, rotation)) return;
 
-            // The item root already carries the grip rotation: express the hand-space swing in the root's space.
+            // No hand: the same motion on the Model. The item root already carries the grip rotation.
             Quaternion grip = Quaternion.Euler(gripEuler);
             Quaternion toRoot = Quaternion.Inverse(grip);
-            Quaternion swing = toRoot * Quaternion.Euler(swingEuler * c) * grip;
-            modelTransform.SetLocalPositionAndRotation(gripPoint - swing * gripPoint + toRoot * (swingOffset * c), swing);
+            Quaternion local = toRoot * rotation * grip;
+            modelTransform.SetLocalPositionAndRotation(gripPoint - local * gripPoint + toRoot * offset, local);
         }
 
         [Command(requiresAuthority = false)]
@@ -155,7 +147,7 @@ namespace FriendSloppy.Features.Weapons
         // Server only (started from CmdSwing).
         private IEnumerator ServerHitRoutine(PlayerInventory swinger)
         {
-            yield return new WaitForSeconds(hitDelay);
+            yield return new WaitForSeconds(swing.HitTime(HorizontalSwing.DefaultRest, gripEuler));
             if (Holder != swinger || isInPocket) yield break;
 
             Transform view = swinger.Context != null && swinger.Context.ViewPoint ? swinger.Context.ViewPoint : swinger.transform;

@@ -28,6 +28,7 @@ using kcp2k;
 using Mirror;
 using TMPro;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -242,6 +243,45 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             s.ragdollDuration = 2f;
             EditorUtility.SetDirty(s);
             Report.Add("PlayerSettings: Generated/Resources/PlayerSettings.asset (Resources.Load path 'PlayerSettings')");
+        }
+
+        /// <summary>Idle + Swing states with EMPTY clips (no curves, nothing moves). Created once, so an artist's edits survive rebuilds.</summary>
+        private static AnimatorController BuildBatAnimator()
+        {
+            string dir = GeneratedDir + "/Animations";
+            string path = dir + "/Bat.controller";
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+            if (controller != null) return controller;
+
+            EnsureFolder(dir);
+            controller = AnimatorController.CreateAnimatorControllerAtPath(path);
+            controller.AddParameter("Swing", AnimatorControllerParameterType.Trigger);
+            AnimatorStateMachine machine = controller.layers[0].stateMachine;
+            AnimatorState idle = machine.AddState("Idle");
+            AnimatorState swing = machine.AddState("Swing");
+            idle.motion = EmptyClip(dir + "/BatIdle.anim", 1f);
+            swing.motion = EmptyClip(dir + "/BatSwing.anim", new HorizontalSwing().Duration);
+            idle.writeDefaultValues = swing.writeDefaultValues = false; // the hand moves the bat: never write transforms
+            machine.defaultState = idle;
+
+            AnimatorStateTransition start = machine.AddAnyStateTransition(swing);
+            start.AddCondition(AnimatorConditionMode.If, 0f, "Swing");
+            start.duration = 0f;
+            AnimatorStateTransition back = swing.AddTransition(idle);
+            back.hasExitTime = true;
+            back.exitTime = 1f;
+            back.duration = 0f;
+            return controller;
+        }
+
+        private static AnimationClip EmptyClip(string path, float length)
+        {
+            var clip = new AnimationClip();
+            AnimationClipSettings settings = AnimationUtility.GetAnimationClipSettings(clip);
+            settings.stopTime = length;
+            AnimationUtility.SetAnimationClipSettings(clip, settings);
+            AssetDatabase.CreateAsset(clip, path);
+            return clip;
         }
 
         private static ItemThrowSettings BuildThrowSettings()
@@ -895,6 +935,9 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             Transform model = NewChild(go.transform, "Model", Vector3.zero);
             AddBatPart(model, "Handle", new Vector3(0f, 0.35f, 0f), new Vector3(0.07f, 0.35f, 0.07f)); // cylinder is 2 tall: 0.7 m
             AddBatPart(model, "Head", new Vector3(0f, 0.82f, 0f), new Vector3(0.13f, 0.2f, 0.13f));    // thicker end, 0.4 m
+
+            // Parallel weapon animation slot (empty clips today), triggered with every swing.
+            model.gameObject.AddComponent<Animator>().runtimeAnimatorController = BuildBatAnimator();
 
             var nrb = go.AddComponent<NetworkRigidbodyUnreliable>();
             nrb.target = go.transform;

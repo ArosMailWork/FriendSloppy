@@ -29,6 +29,7 @@ namespace FriendSloppy.Features.Hands
         private bool _seenGesture;     // the Gesture state was entered since PlayGesture
         private float _gestureTimeout; // Time.time after which the gesture counts as finished even if never seen (animator off/culled)
 
+        public Vector3 SwingRestPosition { get; private set; }
         public Transform LeftHand => leftHand;
         public Transform RightHand => rightHand;
         public bool IsGesturePlaying { get; private set; }
@@ -37,6 +38,7 @@ namespace FriendSloppy.Features.Hands
         public void Init(PlayerContext context)
         {
             _ctx = context;
+            SwingRestPosition = rightHand.localPosition; // authored pose, before any motion layer runs
             _animator = GetComponent<Animator>();
 
             // The override controller lets PlayGesture swap the placeholder clip without touching the shared controller asset.

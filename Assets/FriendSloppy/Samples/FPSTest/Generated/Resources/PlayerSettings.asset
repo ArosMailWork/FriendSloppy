@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: FriendSloppy.Player::FriendSloppy.Player.PlayerSettings
   playerRadius: 0.4
   playerHeadRadius: 0.4
-  headHeight: 1.2
-  headHeightCrouch: 0.6
+  headHeight: 0.45
+  headHeightCrouch: 0.15
   headMoveDuration: 0.2
   maxSpeed: 5
   acceleration: 15

@@ -17,9 +17,9 @@ namespace FriendSloppy.Features.Hands.Editor
         public const string PrefabPath = GeneratedDir + "/Hands.prefab";
 
         // ---- Rig tunables (local to the ViewPoint, camera looks along +Z); public: the Emotes builder starts/ends its clips at this rest pose ----
-        public const float HandSize = 0.12f;                                      // sphere diameter (m)
-        public static readonly Vector3 RestLeft = new Vector3(-0.22f, -0.22f, 0.4f);  // low-left in front of the camera
-        public static readonly Vector3 RestRight = new Vector3(0.22f, -0.22f, 0.4f);  // low-right in front of the camera
+        public const float HandSize = 0.25f;                                      // sphere diameter (m)
+        public static readonly Vector3 RestLeft = new Vector3(-0.4f, -0.3f, 0.72f);  // low-left in front of the camera
+        public static readonly Vector3 RestRight = new Vector3(0.4f, -0.3f, 0.72f);  // low-right in front of the camera
         public const string LeftName = "Hand_L";
         public const string RightName = "Hand_R";
         public const string GripName = "GripSocket";                             // child of Hand_R: parent for held objects

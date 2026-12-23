@@ -43,7 +43,7 @@ namespace FriendSloppy.Features.Hands
 
     [Serializable] public class AirSettings
     {
-        public float groundCheck = 2.4f;   // ray length from the view point; eye is ~2.1 m above the ground (1.5 m crouched)
+        public float groundCheck = 1.15f;  // ray length from the view point; eye is ~0.85 m above the ground (0.55 m crouched)
         public float lift = 0.03f;         // hands float up this much while airborne (m)
         public float landKick = 0.08f;    // downward spring speed per m/s of fall speed (m/s)
         public float minFall = 2f;         // slower falls give no landing dip (m/s)

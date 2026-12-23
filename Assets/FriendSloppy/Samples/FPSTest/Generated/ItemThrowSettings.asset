@@ -20,3 +20,5 @@ MonoBehaviour:
   chargeThreshold: 0.2
   constantMass: 1
   maxInheritedVelocity: 50
+  knockOutForce: 6
+  knockOutMaxVelocity: 4.5

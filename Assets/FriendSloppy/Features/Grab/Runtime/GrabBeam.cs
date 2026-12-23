@@ -21,7 +21,7 @@ namespace FriendSloppy.Features.Grab
             [Tooltip("Width at the object as a fraction of the width at the hand.")]
             public float endWidthScale = 0.55f;
             [Tooltip("Where the beam starts, relative to the holder's view point (right, up, forward) in meters: roughly the right hand.")]
-            public Vector3 originOffset = new Vector3(0.25f, -0.25f, 0.35f);
+            public Vector3 originOffset = new Vector3(0.4f, -0.3f, 0.7f);
             [Tooltip("Gravity sag in the middle as a fraction of the beam length when the holders are at full load (prop mass = lift capacity).")]
             public float sag = 0.08f;
             [Tooltip("How far the control points are pushed along the holder's view direction, as a fraction of the beam length (bend toward the pull).")]

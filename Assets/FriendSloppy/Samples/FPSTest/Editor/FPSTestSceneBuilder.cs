@@ -53,10 +53,10 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
         // ---- Player tunables (pivot = centre of the capsule's lower sphere, like the controller expects) ----
         private const float PlayerRadius = 0.4f;     // capsule radius (also PlayerSettings.playerRadius / headRadius)
-        private const float PlayerHeight = 1.8f;     // capsule total height
+        private const float PlayerHeight = 1.15f;    // capsule total height
         private const float PlayerMass = 70f;        // rigidbody mass (kg)
-        private const float EyeHeight = 1.2f;        // ViewPoint height above the pivot (PlayerSettings.headHeight)
-        private const float CrouchEyeHeight = 0.6f;  // ViewPoint height while crouching
+        private const float EyeHeight = 0.45f;       // ViewPoint height above the pivot (PlayerSettings.headHeight)
+        private const float CrouchEyeHeight = 0.15f; // ViewPoint height while crouching
         private const int InventorySlots = 3;        // pocket slots (keys 1..3)
 
         // ---- PlayerSettings asset values (movement feel) ----
@@ -331,13 +331,14 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             Transform throwPoint = NewChild(viewPoint, "ThrowPoint", new Vector3(0f, 0f, 0.5f));
             Transform pocket = NewChild(root.transform, "Pocket", Vector3.zero);
             BuildBodyVisual(root.transform);
+            GameObject glasses = BuildSunglasses(viewPoint); // shows where a player looks (follows yaw and pitch)
 
             // Glue + controller.
             var host = root.AddComponent<PlayerFeatureHost>();
             SetObject(host, "viewPoint", viewPoint);
             SetObject(host, "body", rb);
             root.AddComponent<PlayerController>();
-            root.AddComponent<FPSTestPlayerBody>();
+            SetObject(root.AddComponent<FPSTestPlayerBody>(), "hideForOwner", glasses); // the owner's camera sits behind them
 
             // Stagger (tumbling ragdoll, server simulated) + the heavy-hit trigger + "grabbable only while staggered" (the Grabbable asks PlayerStagger).
             root.AddComponent<PlayerStagger>();
@@ -412,6 +413,30 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             body.transform.localPosition = new Vector3(0f, PlayerHeight * 0.5f - PlayerRadius, 0f);
             body.transform.localScale = new Vector3(PlayerRadius * 2f, PlayerHeight * 0.5f, PlayerRadius * 2f); // primitive capsule is 1 wide, 2 tall
             body.GetComponent<MeshRenderer>().sharedMaterial = _playerMat;
+        }
+
+        // Two wrapped lenses, a bridge and two arms in ViewPoint space (eye = origin), just outside the capsule surface.
+        private static GameObject BuildSunglasses(Transform viewPoint)
+        {
+            Material mat = MakeMaterial("Sunglasses", new Color(0.03f, 0.03f, 0.04f));
+            Transform root = NewChild(viewPoint, "Sunglasses", Vector3.zero);
+            void Part(string name, Vector3 position, Vector3 size, float yaw)
+            {
+                GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                part.name = name;
+                Object.DestroyImmediate(part.GetComponent<Collider>());
+                part.transform.SetParent(root, false);
+                part.transform.localPosition = position;
+                part.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+                part.transform.localScale = size;
+                part.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            }
+            Part("LensL", new Vector3(-0.14f, 0f, 0.385f), new Vector3(0.24f, 0.13f, 0.05f), -20f);
+            Part("LensR", new Vector3(0.14f, 0f, 0.385f), new Vector3(0.24f, 0.13f, 0.05f), 20f);
+            Part("Bridge", new Vector3(0f, 0.035f, 0.415f), new Vector3(0.07f, 0.03f, 0.04f), 0f);
+            Part("ArmL", new Vector3(-0.29f, 0.035f, 0.24f), new Vector3(0.03f, 0.03f, 0.24f), 0f);
+            Part("ArmR", new Vector3(0.29f, 0.035f, 0.24f), new Vector3(0.03f, 0.03f, 0.24f), 0f);
+            return root.gameObject;
         }
 
         /// <summary>PlayerInput (Unity Events) + receiver + local activator, every action wired to its receiver method (see input.md).</summary>

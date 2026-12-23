@@ -25,7 +25,7 @@ namespace FriendSloppy.Features.Weapons
         }
 
         /// <summary>Right hand rest position assumed when the holder has no hand rig.</summary>
-        public static readonly Vector3 DefaultRest = new Vector3(0.22f, -0.22f, 0.4f);
+        public static readonly Vector3 DefaultRest = new Vector3(0.4f, -0.3f, 0.72f);
 
         [Header("Orbit")]
         [Tooltip("Virtual shoulder the hand circles around (view space, m).")]

@@ -13,7 +13,7 @@ Emotes feature ([emotes.md](emotes.md)): plays any `AnimationClip` one-shot.
 
 ## Rig
 `HandsRoot` (Animator + PlayerHands) under the player's `ViewPoint` (follows pitch/yaw on every copy) with `Hand_L`, `Hand_R`
-(sphere 0.12 m, no collider, at +-0.22, -0.22, 0.4). Clips animate `localPosition` + `localRotation` of paths `Hand_L` / `Hand_R`. **Scale is NEVER keyed or changed** (no squash/stretch/swell/pop): hands only move and rotate.
+(sphere 0.25 m, no collider, at +-0.4, -0.3, 0.72). Clips animate `localPosition` + `localRotation` of paths `Hand_L` / `Hand_R`. **Scale is NEVER keyed or changed** (no squash/stretch/swell/pop): hands only move and rotate.
 
 ## Animator
 Base layer: `Locomotion` (static `Hands_Rest` clip, no parameters) and `Gesture` (placeholder clip).
@@ -45,7 +45,7 @@ Animator rewrites the pose each frame (base differs from what we wrote, used as 
 3. **Sway** (`gain`, `max`, `settleTime`, `rotation`): yaw/pitch change pushes the hands the opposite way, critically damped spring returns.
 4. **Tilt** (`gain`, `roll`, `maxAccel`, `follow`): hands trail strafe/forward acceleration (offset + roll).
 5. **Air** (`groundCheck`, `lift`, `landKick`, `minFall`, `stiffness`, `damping`): grounded = ray down from the view point
-   (`PlayerController` exposes no grounded flag; length must exceed eye height ~2.1 m, 1.5 m crouched). Airborne: hands float up `lift`;
+   (`PlayerController` exposes no grounded flag; length must exceed eye height ~0.85 m, 0.55 m crouched; `groundCheck` 1.15). Airborne: hands float up `lift`;
    landing kicks an underdamped spring down by fall speed (ignored below `minFall`).
 Damping is frame-rate independent (`1 - exp(-k dt)`, SmoothDamp, spring step capped at 33 ms). Add a layer = add its offset in `Evaluate`.
 
@@ -62,7 +62,7 @@ every property you touch for the whole clip; never add scale curves) -> `hands.P
 - The Animator rewrites the hand transforms every frame, so it fights scripts that move them (e.g. `PlayerHandButtonAnimation` with
   DOTween). That component is not on the FPS test player; if used with these hands set `handBones` = `Hand_R`/`Hand_L` and wrap the press
   in `SetAnimating(false)` / `SetAnimating(true)`.
-- HandItems/Interact do not reference this module. A held item is a child of `Hand_R/GripSocket` (localScale = 1/`HandSize`, so unit world scale under the 0.12 sphere; the hand scale is uniform, so no shear). The builder sets `inventory.handTransform` to it.
+- HandItems/Interact do not reference this module. A held item is a child of `Hand_R/GripSocket` (localScale = 1/`HandSize`, so unit world scale under the 0.25 sphere; the hand scale is uniform, so no shear). The builder sets `inventory.handTransform` to it.
 - `PlayerHands` implements `IHandSwing` (`PlayerFeatures`): `SwingRestPosition` is the authored right hand pose and `SetSwingOffset(position, rotation)` adds an extra pose to the right hand on top of `HandMotion` until set to zero/identity again (used by `MeleeWeapon`). Position and rotation only, never scale.
 - Not run in Unity when written: verify by running the builder. After pulling this change run `FriendSloppy/Hands/Build Assets` (it deletes
   the old `Hands_Idle`/`Hands_Walk` clips, adds `Hands_Rest` and `HandMotion` to the prefab), then the FPS test builder.

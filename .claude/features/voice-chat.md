@@ -89,6 +89,9 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 - `ConcentusEncodeFilter` encodes at `encodeFrequency` (default 24 kHz); the FMOD stream is created at the frame's frequency and re-created if it changes.
 - Not compiled/run in Unity when written (no editor available): check compile, UniVoice asmdef GUID warnings (FishNet/NGO refs), FMOD callback and latency on first run.
 
+## Host greeting
+UniVoice greets the host's own voice client 100 ms after hosting starts. Hosting from the menu loads the online scene first, so the greeting was dropped and the host never had a voice id (could not talk). `VoiceChatManager.GreetHostClient` sends it again while the id is still -1.
+
 ## Teardown
 `VoiceChatManager.OnDestroy` disposes outputs, session, server. When Play stops `NetworkManager` may already be destroyed, and UniVoice's `MirrorServer.Dispose` then throws on `NetworkManager.singleton.transport` after it has removed its listeners; only that exact case is ignored.
 

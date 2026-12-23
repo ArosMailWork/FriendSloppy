@@ -4,6 +4,7 @@
     "references": [
         "Adrenak.UniVoice.Runtime",
         "Adrenak.UniMic.Runtime",
+        "Adrenak.BRW",
         "Mirror",
         "FMODUnity"
     ],

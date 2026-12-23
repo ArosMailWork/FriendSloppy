@@ -1,6 +1,8 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using Adrenak.BRW;
 using Adrenak.UniMic;
 using Adrenak.UniVoice;
 using Adrenak.UniVoice.Filters;
@@ -102,6 +104,9 @@ namespace FriendSloppy.Voice
 
         // ---- lifecycle -----------------------------------------------------------------------------------------
 
+        const float HostGreetDelay = 0.5f; // seconds before the host client is greeted again
+        float hostGreetAt;
+
         void Awake()
         {
             if (instance != null && instance != this) { Destroy(gameObject); return; }
@@ -119,6 +124,7 @@ namespace FriendSloppy.Voice
             }
 
             if (Time.unscaledTime >= nextMicCheck) RefreshMicrophone(); // selected device unplugged / plugged back
+            GreetHostClient();
             talk.Mode = settings.inputMode;
             Session.InputEnabled = IsMicOpen;
             // No frames for a while (device gone): let the meter fall to zero.
@@ -134,6 +140,29 @@ namespace FriendSloppy.Voice
                 wasLocalSpeaking = localSpeaking;
                 SpeakingChanged?.Invoke(LocalPeerId, localSpeaking);
             }
+        }
+
+        // UniVoice greets the host's own client once, 100 ms after hosting starts. Hosting from the menu loads the online
+        // scene first, so that client does not exist yet, the greeting is dropped and the host has no voice id: it never sends.
+        void GreetHostClient()
+        {
+            NetworkConnectionToClient host = NetworkServer.localConnection;
+            if (host == null || !NetworkClient.isConnected || Client.ID != -1 || !AudioServer.ClientIDs.Contains(host.connectionId))
+            {
+                hostGreetAt = 0f;
+                return;
+            }
+
+            // Give UniVoice's own greeting time to arrive first: two greetings would add every peer twice.
+            if (hostGreetAt > 0f && Time.unscaledTime >= hostGreetAt)
+            {
+                int[] others = AudioServer.ClientIDs.Where(id => id != host.connectionId).ToArray();
+                var greeting = new BytesWriter().WriteString(MirrorMessageTags.PEER_INIT).WriteInt(host.connectionId).WriteIntArray(others);
+                host.Send(new MirrorMessage { data = greeting.Bytes });
+                hostGreetAt = 0f;
+            }
+
+            if (hostGreetAt <= 0f) hostGreetAt = Time.unscaledTime + HostGreetDelay;
         }
 
         void TickOutput(int peerId, FmodVoiceOutput output)

@@ -81,3 +81,6 @@ See [emotes.md](emotes.md), [interact.md](interact.md), [hand-items.md](hand-ite
 
 ## LookSettings
 `FriendSloppy.PlayerFeatures.LookSettings` (static: `Sensitivity` multiplier, `InvertY`, `Fov` (0 = leave camera), event `Changed`). `PlayerController` multiplies `lookSensitivity`, flips pitch and sets the view camera FOV from it; written by the Settings module ([settings.md](settings.md)).
+
+## Crouch on other machines
+Crouch lowers only the `ViewPoint` (the capsule does not change). `PlayerController` syncs it (`_syncedCrouch`), so hands, held item and the server's hit / throw origin follow on every copy. Remote bodies show no crouch pose yet.

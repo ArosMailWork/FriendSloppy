@@ -53,6 +53,8 @@ namespace FriendSloppy.Player
         [SyncVar] public Vector3 serverVelocity;
         // Look pitch of the owner (degrees), written by the server so remote copies see where the player looks.
         [SyncVar] private float _syncedPitch;
+        // Crouch of the owner, so remote copies lower the view point (hands, held item, server-side hit and throw origin).
+        [SyncVar(hook = nameof(OnSyncedCrouchChanged))] private bool _syncedCrouch;
 
         // Owner-only data (never read by other machines).
         private PlayerState _localState;
@@ -243,7 +245,7 @@ namespace FriendSloppy.Player
         public override void OnStartClient()
         {
             base.OnStartClient();
-            ViewPoint.DOLocalMoveY(_ps.headHeight, _ps.headMoveDuration, false).SetEase(Ease.InOutSine);
+            MoveHead(!isLocalPlayer && _syncedCrouch);
         }
 
         public override void OnStartLocalPlayer()
@@ -593,10 +595,26 @@ namespace FriendSloppy.Player
                 return;
             }
 
-            ViewPoint.DOLocalMoveY(isPressed ? _ps.headHeightCrouch : _ps.headHeight, _ps.headMoveDuration, false)
-                .SetEase(Ease.InOutSine);
+            MoveHead(isPressed);
+            if (isLocalPlayer)
+            {
+                if (isServer) _syncedCrouch = isPressed;
+                else CmdSetCrouch(isPressed);
+            }
 
             OnClientCrouched?.Invoke(isPressed);
+        }
+
+        private void MoveHead(bool crouched) =>
+            ViewPoint.DOLocalMoveY(crouched ? _ps.headHeightCrouch : _ps.headHeight, _ps.headMoveDuration, false)
+                .SetEase(Ease.InOutSine);
+
+        [Command]
+        private void CmdSetCrouch(bool crouched) => _syncedCrouch = crouched;
+
+        private void OnSyncedCrouchChanged(bool oldValue, bool newValue)
+        {
+            if (!isLocalPlayer) MoveHead(newValue);
         }
 
         private void StepClimb()

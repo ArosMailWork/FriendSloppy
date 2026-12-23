@@ -66,6 +66,58 @@ namespace FriendSloppy.Settings.Tests
             return 10f * (float)Math.Log10(sum / (to - from));
         }
 
+        /// <summary>What a listener gets: Opus encode, decode and the receive limiter.</summary>
+        public static float[] ThroughCodec(float[] x)
+        {
+            var encoder = FriendSloppy.Voice.VoiceCodec.CreateEncoder();
+            var decoder = FriendSloppy.Voice.VoiceCodec.CreateDecoder();
+            var limiter = new FriendSloppy.Voice.PeakLimiter();
+            var heard = new float[x.Length / 960 * 960];
+            var frame = new float[960];
+            var packet = new byte[1000];
+            for (int f = 0; f < heard.Length / 960; f++)
+            {
+                int bytes = encoder.Encode(new ReadOnlySpan<float>(x, f * 960, 960), 960, packet, packet.Length);
+                decoder.Decode(new ReadOnlySpan<byte>(packet, 0, bytes), frame, 960, false);
+                limiter.Process(frame, 960);
+                Array.Copy(frame, 0, heard, f * 960, 960);
+            }
+            return heard;
+        }
+
+        /// <summary>Integrated loudness, ITU-R BS.1770: weighted like the ear hears, silence gated out.</summary>
+        public static float Lufs(float[] x, int from = 0)
+        {
+            float[] k = Filter(Filter(x, 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585),
+                               1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621);
+            var blocks = new System.Collections.Generic.List<double>();
+            for (int s = from; s + 19200 <= k.Length; s += 4800)
+            {
+                double power = Math.Pow(10, Db(k, s, s + 19200) / 10);
+                if (-0.691 + 10 * Math.Log10(power) > -70) blocks.Add(power);
+            }
+            double mean = 0, gated = 0;
+            foreach (double b in blocks) mean += b / blocks.Count;
+            int n = 0;
+            foreach (double b in blocks)
+                if (b > mean / 10) { gated += b; n++; }
+            return (float)(-0.691 + 10 * Math.Log10(gated / n));
+        }
+
+        static float[] Filter(float[] x, double b0, double b1, double b2, double a1, double a2)
+        {
+            var y = new float[x.Length];
+            double z1 = 0, z2 = 0;
+            for (int i = 0; i < x.Length; i++)
+            {
+                double v = x[i], o = b0 * v + z1;
+                z1 = b1 * v - a1 * o + z2;
+                z2 = b2 * v - a2 * o;
+                y[i] = (float)o;
+            }
+            return y;
+        }
+
         /// <summary>Loudness while talking: 20 ms frames within 10 dB of the clip's average (pauses left out).</summary>
         public static float SpeechDb(float[] x, int from = 0)
         {

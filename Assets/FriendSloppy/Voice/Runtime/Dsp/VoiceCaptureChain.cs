@@ -1,5 +1,6 @@
 // Everything that happens to the microphone before encoding, in this order:
-// mono -> 48 kHz -> high-pass -> phase rotator -> noise suppression -> automatic gain + compressor -> presence -> trim -> limiter.
+// mono -> 48 kHz -> high-pass -> phase rotator -> noise suppression -> automatic gain + compressor -> presence -> multiband compressor -> loudness drive -> trim
+// -> soft saturation + limiter.
 // Output is exactly FrameSize samples (20 ms) per block. New stage = a field and one line in ProcessFrame.
 using System;
 using Concentus;
@@ -9,6 +10,10 @@ namespace FriendSloppy.Voice
     public sealed class VoiceCaptureChain
     {
         public const int SampleRate = 48000, FrameSize = 960;
+        /// <summary>How loud processed speech should be, in LUFS. Higher (closer to 0) = louder and more distorted.</summary>
+        public const float TargetLoudness = -8f;
+        const float SaturationKnee = 0.45f;
+        const float CodecLossDb = 1.9f; // the codec and the receive limiter take this much off the loudness again
         const int ResamplerQuality = 8; // 0..10, the library default of 2 loses treble
 
         readonly HighPassFilter highPass = new HighPassFilter(SampleRate);
@@ -17,7 +22,9 @@ namespace FriendSloppy.Voice
         readonly AutoGain autoGain = new AutoGain();
         readonly Compressor compressor = new Compressor(SampleRate);
         readonly PresenceBoost presence = new PresenceBoost(SampleRate);
-        readonly PeakLimiter limiter = new PeakLimiter();
+        readonly MultibandCompressor bands = new MultibandCompressor(SampleRate);
+        readonly LoudnessDriver loudness = new LoudnessDriver(TargetLoudness + CodecLossDb);
+        readonly PeakLimiter limiter = new PeakLimiter(0.8f, SaturationKnee); // below the receive ceiling: room for the codec
         readonly float[] frame = new float[FrameSize];
         float[] mono = new float[FrameSize], resampled = new float[FrameSize * 2];
         readonly float[] fifo = new float[FrameSize * 16];
@@ -79,8 +86,14 @@ namespace FriendSloppy.Voice
             autoGain.Process(frame, FrameSize, SampleRate, AutoVolume);
             if (AutoVolume) compressor.Process(frame, FrameSize);
             presence.Process(frame, FrameSize);
+            if (AutoVolume)
+            {
+                bands.Process(frame, FrameSize);
+                loudness.Drive(frame, FrameSize, SampleRate, autoGain.Speaking);
+            }
             for (int i = 0; i < FrameSize; i++) frame[i] *= Trim;
             limiter.Process(frame, FrameSize);
+            if (AutoVolume) loudness.Measure(frame, FrameSize, SampleRate, autoGain.Speaking);
         }
     }
 }

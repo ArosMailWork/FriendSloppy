@@ -18,6 +18,8 @@ namespace FriendSloppy.Voice
 
         /// <summary>Current gain in dB.</summary>
         public float GainDb => gainDb;
+        /// <summary>The last block stood clearly above the background.</summary>
+        public bool Speaking { get; private set; }
 
         public void Process(float[] samples, int count, int sampleRate, bool enabled = true)
         {
@@ -27,7 +29,8 @@ namespace FriendSloppy.Voice
             float dt = (float)count / sampleRate;
             floorDb = db < floorDb ? Math.Max(db, -90f) : floorDb + 1.5f * dt;
 
-            if (db > floorDb + SpeechAboveNoiseDb && db > QuietestSpeechDb)
+            Speaking = db > floorDb + SpeechAboveNoiseDb && db > QuietestSpeechDb;
+            if (Speaking)
             {
                 speechTime += dt;
                 speechPower += (power - speechPower) * Math.Max(dt / Math.Min(speechTime, LevelTime), 0f);

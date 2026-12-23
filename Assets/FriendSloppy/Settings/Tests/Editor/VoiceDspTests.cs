@@ -29,8 +29,9 @@ namespace FriendSloppy.Settings.Tests
         public void SpeechOfAnyLevelComesOutAtTheSameLoudness(float inputDb)
         {
             float[] output = Run(new VoiceCaptureChain(), VoiceSignals.Speech(12f, Mathf.Pow(10, inputDb / 20)));
-            Assert.That(VoiceSignals.SpeechDb(output, 6 * 48000), Is.InRange(-12f, -10f));
-            Assert.That(output.Max(Math.Abs), Is.LessThanOrEqualTo(0.8913f));
+            float[] heard = VoiceSignals.ThroughCodec(output);
+            Assert.That(VoiceSignals.Lufs(heard, 6 * 48000), Is.InRange(-8.5f, -7f), "as the others hear it");
+            Assert.That(heard.Max(Math.Abs), Is.LessThanOrEqualTo(0.8301f));
         }
 
         [TestCase(false)]
@@ -61,7 +62,7 @@ namespace FriendSloppy.Settings.Tests
             var x = new float[9600];
             for (int i = 0; i < x.Length; i++) x[i] = (i / 1000 % 3 == 0 ? 4f : 0.3f) * (float)Math.Sin(i * 0.13);
             limiter.Process(x, x.Length);
-            Assert.That(x.Max(Math.Abs), Is.InRange(0.8f, 0.8901f));
+            Assert.That(x.Max(Math.Abs), Is.InRange(0.7f, 0.8301f));
         }
 
         [Test]

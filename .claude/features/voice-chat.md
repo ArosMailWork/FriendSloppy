@@ -8,7 +8,7 @@ UniVoice does networking and per-peer routing. This module does capture, clean-u
 
 ```mermaid
 flowchart LR
-  MIC[Microphone.Start<br/>VoiceMicInput] --> CH[VoiceCaptureChain<br/>mono, 48 kHz, high-pass, phase rotator,<br/>noise suppressor, RNNoise, auto gain + compressor,<br/>presence, trim, limiter]
+  MIC[Microphone.Start<br/>VoiceMicInput] --> CH[VoiceCaptureChain<br/>mono, 48 kHz, high-pass, echo canceller, phase rotator,<br/>noise suppressor, RNNoise, auto gain + compressor,<br/>presence, trim, limiter]
   CH --> GATE[LevelGateFilter<br/>open mic only]
   GATE --> PROBE[SpeakingProbeFilter] --> ENC[VoiceCodec.EncodeFilter<br/>Opus 64 kbit/s + FEC]
   ENC -- Mirror unreliable, server relays --> OUT[FmodVoiceOutput.Feed<br/>one per peer]
@@ -29,14 +29,14 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 | `MicLevelMeter` | pure maths: processed samples -> smoothed 0..1 loudness (-50..-4 dB) |
 | `LevelGate` / `LevelGateFilter` | open-mic gate: loudness >= threshold plus 500 ms hold; the filter runs one frame behind so word starts are kept |
 | `VoiceMicInput` | UniVoice input: records with Unity (UniMic 3.4 loses half of a stereo mic and clicks each second), runs the chain, 20 ms frames |
-| `Dsp/` | `VoiceCaptureChain` + `HighPassFilter`, `PhaseRotator` (all-pass, lowers peaks), `NoiseSuppressor` (FFT Wiener, -17 dB floor), `Native/RnNoise` (neural suppressor + voice score, -14 dB between words), `AutoGain` (-16.5 dBFS, -12..+30 dB, frozen without speech), `Compressor` (4:1 over -24 dB, +15 dB make-up, expander under -30 dB; off with auto volume), `PresenceBoost` (+3 dB at 3 kHz), `PeakLimiter` (soft knee 0.8, ceiling -1.4 dBFS), `Fft`. Constants at the top of each file |
+| `Dsp/` | `VoiceCaptureChain` + `HighPassFilter`, `Native/EchoCanceller` (WebRTC AEC3; reference from `VoiceReference`), `PhaseRotator` (all-pass, lowers peaks), `NoiseSuppressor` (FFT Wiener, -17 dB floor), `Native/RnNoise` (neural suppressor + voice score, -14 dB between words), `AutoGain` (-16.5 dBFS, -12..+30 dB, frozen without speech), `Compressor` (4:1 over -24 dB, +15 dB make-up, expander under -30 dB; off with auto volume), `PresenceBoost` (+3 dB at 3 kHz), `PeakLimiter` (soft knee 0.8, ceiling -1.4 dBFS), `Fft`. Constants at the top of each file |
 | `Net/` | `VoiceCodec` (`IVoiceEncoder`/`IVoiceDecoder`: native `Native/LibOpus`, managed Concentus fallback; `EncodeFilter` with media-clock timestamps), `VoiceJitterBuffer` (40..240 ms delay, lost packet rebuilt from the next one by FEC, concealment with fade, frame skip to catch up, `PeakLimiter.ForReceive` because the codec overshoots peaks) |
 | `VoiceSpatial` | pure distance and ear gains |
 | `FmodVoiceOutput` | `IAudioOutput` (UniVoice) + nested `Factory : IAudioOutputFactory`. One per remote peer |
 | `FmodVoicePlayback` | FMOD user stream per peer (2D), shared `Voice` group with limiter, applies `VoiceSpatial` every frame |
 | `VoicePlayer` | `NetworkBehaviour` on the player prefab: server-set `voicePeerId` SyncVar, FX preset SyncVar, global flag, `CmdRequestFx` |
 | `VoiceFxPreset` / `VoiceFxChain` | DSP preset ScriptableObject / applies DSPs to a channel |
-| `VoiceSettings` | serialised settings (input mode, mic, gain trim, noise suppression, auto volume, gate threshold, voice volume, mute self) |
+| `VoiceSettings` | serialised settings (input mode, mic, gain trim, noise suppression, echo cancellation, auto volume, gate threshold, voice volume, mute self) |
 
 ## Setup
 
@@ -86,7 +86,7 @@ Target loudness: `VoiceCaptureChain.TargetLoudness` = -8 LUFS (BS.1770), one con
 ## Limitations / notes
 
 - **Codec**: native libopus, "audio" application, voice signal, 64 kbit/s VBR, in-band FEC (10 % expected loss), which makes it run in hybrid mode; packets about 115 bytes, buffer limit 1100. Fallback when `opus.dll` cannot load: Concentus, CELT only (its SILK *encoder* distorts speech), no FEC to send; its decoder reads native packets and FEC correctly, so both kinds of player hear each other (`VoiceCodecTests`). Builds older than this one have not been tested against it: everyone uses the same build.
-- No echo cancellation: use headphones (open mic with speakers echoes).
+- Echo cancellation (on by default) removes only the voices of other players: `VoiceReference` taps the FMOD `Voice` group after its limiter. Game sounds from the speakers are not removed. Tested with synthetic echo only, not with real speakers in a room. WebRTC's noise suppressor is off (measured worse after it than RNNoise alone).
 - LAN tests: a client that joins in the same instant the host starts is missed by UniVoice's server (it subscribes one frame after hosting). Not reachable by a person; join a few seconds later in scripts.
 - UniVoice's server relays to all clients (mute/deafen/tag filtering only, no distance culling) and trusts the sender id written by the client in the message (spoofable by a malicious client). Fix would need an embedded package change.
 - "Hear my voice" (`VoiceChatManager.HearSelf`): second `FmodVoicePlayback`, 2D, processed frames through its own encoder and jitter buffer; any talk mode, no lobby needed, never sends.

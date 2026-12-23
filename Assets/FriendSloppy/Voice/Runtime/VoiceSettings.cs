@@ -28,6 +28,9 @@ namespace FriendSloppy.Voice
         [Tooltip("Remove steady background noise (fans, hiss, hum).")]
         public bool noiseSuppression = true;
 
+        [Tooltip("Keep the other players' voices from your speakers out of your microphone.")]
+        public bool echoCancellation = true;
+
         [Tooltip("Bring every microphone to the same loudness.")]
         public bool autoVolume = true;
 

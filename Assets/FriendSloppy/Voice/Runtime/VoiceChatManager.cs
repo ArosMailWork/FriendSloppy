@@ -303,7 +303,7 @@ namespace FriendSloppy.Voice
             micInput.Processed += OnMicFrame; // also while the session input is closed
             ApplyChainSettings();
             Debug.Log($"[Voice] mic \"{wanted}\": {micInput.Frequency} Hz, {micInput.Channels} channel(s); send {VoiceCodec.SampleRate} Hz " +
-                      $"{VoiceCodec.Bitrate / 1000} kbit/s, noise suppression {OnOff(settings.noiseSuppression)}, auto volume {OnOff(settings.autoVolume)}");
+                      $"{VoiceCodec.Bitrate / 1000} kbit/s, noise suppression {OnOff(settings.noiseSuppression)}, echo cancellation {OnOff(settings.echoCancellation)}, auto volume {OnOff(settings.autoVolume)}");
             probe.LogNextSend();
             return micInput;
         }
@@ -314,6 +314,7 @@ namespace FriendSloppy.Voice
         {
             chain.NoiseSuppression = settings.noiseSuppression;
             chain.AutoVolume = settings.autoVolume;
+            chain.EchoCancellation = settings.echoCancellation;
             chain.Trim = settings.inputGain;
         }
 

@@ -34,6 +34,7 @@ namespace FriendSloppy.Voice
                     RuntimeManager.CoreSystem.createChannelGroup("Voice", out voiceGroup);
                     voiceGroup.setVolume(groupVolume);
                     AddLimiter();
+                    VoiceReference.Attach(voiceGroup); // after the limiter: exactly what is played
                 }
                 return voiceGroup;
             }
@@ -58,6 +59,7 @@ namespace FriendSloppy.Voice
         {
             if (voiceGroup.hasHandle())
             {
+                VoiceReference.Detach(voiceGroup);
                 if (limiter.hasHandle()) { voiceGroup.removeDSP(limiter); limiter.release(); }
                 voiceGroup.release();
             }

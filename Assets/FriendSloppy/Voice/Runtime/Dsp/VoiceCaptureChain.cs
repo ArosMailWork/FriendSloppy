@@ -1,5 +1,5 @@
 // Everything that happens to the microphone before encoding, in this order:
-// mono -> 48 kHz -> high-pass -> phase rotator -> built-in suppressor (steady hiss) -> RNNoise -> automatic gain + compressor -> presence -> multiband compressor -> loudness drive -> trim
+// mono -> 48 kHz -> high-pass -> WebRTC echo cancel -> phase rotator -> built-in suppressor (steady hiss) -> RNNoise -> automatic gain + compressor -> presence -> multiband compressor -> loudness drive -> trim
 // -> soft saturation + limiter.
 // Output is exactly FrameSize samples (20 ms) per block. New stage = a field and one line in ProcessFrame.
 using System;
@@ -17,6 +17,7 @@ namespace FriendSloppy.Voice
         const int ResamplerQuality = 8; // 0..10, the library default of 2 loses treble
 
         readonly HighPassFilter highPass = new HighPassFilter(SampleRate);
+        readonly EchoCanceller echo = EchoCanceller.TryCreate();
         readonly PhaseRotator rotator = new PhaseRotator(SampleRate);
         readonly RnNoise rnNoise = RnNoise.TryCreate();
         readonly NoiseSuppressor noise = new NoiseSuppressor(); // catches the steady hiss RNNoise leaves
@@ -32,7 +33,9 @@ namespace FriendSloppy.Voice
         IResampler resampler;
         int resamplerRate, fifoCount;
 
-        public bool NoiseSuppression = true, AutoVolume = true;
+        public bool NoiseSuppression = true, AutoVolume = true, EchoCancellation = true;
+        /// <summary>Fills 10 ms of what the speakers play: the echo to remove.</summary>
+        public Action<float[]> Playback = VoiceReference.Read;
         /// <summary>Manual gain on top of the automatic one.</summary>
         public float Trim = 1f;
         /// <summary>How sure the detector is that the last frame held a voice; 1 when there is no detector.</summary>
@@ -84,6 +87,7 @@ namespace FriendSloppy.Voice
         void ProcessFrame()
         {
             highPass.Process(frame, FrameSize);
+            if (EchoCancellation) echo?.Process(frame, FrameSize, Playback);
             rotator.Process(frame, FrameSize);
             noise.Process(frame, FrameSize, NoiseSuppression);
             rnNoise?.Process(frame, FrameSize, NoiseSuppression);

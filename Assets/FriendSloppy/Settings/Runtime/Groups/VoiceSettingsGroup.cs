@@ -1,4 +1,4 @@
-// Voice tab: talk mode, microphone, noise suppression, auto volume, gain trim, voice volume -> the existing VoiceChatManager settings.
+// Voice tab: talk mode, microphone, noise suppression, echo cancellation, auto volume, gain trim, voice volume -> the existing VoiceChatManager settings.
 // Values are pushed whenever a VoiceChatManager exists (it may be created after the saved values were loaded). Also feeds the voice
 // key (InputEvents.OnPushToTalkEvent) into VoiceChatManager.PushToTalkHeld. Delete this file to remove the group.
 using System;
@@ -13,7 +13,7 @@ namespace FriendSloppy.Settings
     {
         private const string ModeId = "voice.talkMode", MicId = "voice.microphone", GainId = "voice.inputGain", VolumeId = "voice.volume";
         private const string MeterId = "voice.micMeter", SensitivityId = "voice.openMicSensitivity", HearId = "voice.hearMyVoice";
-        private const string NoiseId = "voice.noiseSuppression", AutoId = "voice.autoVolume";
+        private const string NoiseId = "voice.noiseSuppression", AutoId = "voice.autoVolume", EchoId = "voice.echoCancellation";
         private const string LevelsResetKey = "settings.voice.autoVolumeMigrated";
         private const float DefaultSensitivity = 0.7f; // threshold of about 0.3
         private const string OldPttKey = "settings.voice.pushToTalk"; // replaced by the talk mode
@@ -65,13 +65,13 @@ namespace FriendSloppy.Settings
             });
             SettingsService.Register(new SettingDef
             {
-                Id = GainId, Category = c, Label = "Microphone gain", Order = 7, Type = SettingType.Slider,
+                Id = GainId, Category = c, Label = "Microphone gain", Order = 8, Type = SettingType.Slider,
                 Tooltip = "Fine tuning on top of auto volume.",
                 Default = 1f, Min = 0f, Max = 4f, Step = 0.1f, Format = v => v.ToString("0.0") + "x", Apply = _ => Push(),
             });
             SettingsService.Register(new SettingDef
             {
-                Id = VolumeId, Category = c, Label = "Voice volume", Order = 8, Type = SettingType.Slider,
+                Id = VolumeId, Category = c, Label = "Voice volume", Order = 9, Type = SettingType.Slider,
                 Default = 1f, Min = 0f, Max = 2f, Step = 0.05f, Format = SettingDef.Percent, Apply = _ => Push(),
             });
 
@@ -82,7 +82,12 @@ namespace FriendSloppy.Settings
             });
             SettingsService.Register(new SettingDef
             {
-                Id = AutoId, Category = c, Label = "Auto volume", Order = 6, Type = SettingType.Toggle, Default = 1f,
+                Id = EchoId, Category = c, Label = "Echo cancellation", Order = 6, Type = SettingType.Toggle, Default = 1f,
+                Tooltip = "Keeps the other players' voices from your speakers out of your microphone.", Apply = _ => Push(),
+            });
+            SettingsService.Register(new SettingDef
+            {
+                Id = AutoId, Category = c, Label = "Auto volume", Order = 7, Type = SettingType.Toggle, Default = 1f,
                 Tooltip = "Keeps your voice equally loud whatever your microphone level is.", Apply = _ => Push(),
             });
 
@@ -162,6 +167,7 @@ namespace FriendSloppy.Settings
             s.masterVoiceVolume = SettingsService.Get(VolumeId);
             s.noiseSuppression = Saved(NoiseId, 1f) >= 0.5f;
             s.autoVolume = Saved(AutoId, 1f) >= 0.5f;
+            s.echoCancellation = Saved(EchoId, 1f) >= 0.5f;
             // Not registered yet while the earlier rows are applied during Install.
             s.openMicThreshold = LevelGate.Threshold(Saved(SensitivityId, DefaultSensitivity));
             manager.SetMicrophoneDevice(SavedMic);

@@ -1,0 +1,13 @@
+{
+    "name": "FriendSloppy.Features.Wardrobe",
+    "rootNamespace": "FriendSloppy.Features.Wardrobe",
+    "references": [
+        "FriendSloppy.Features.Cosmetics",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.VFX",
+        "Mirror",
+        "Unity.TextMeshPro"
+    ],
+    "autoReferenced": true
+}

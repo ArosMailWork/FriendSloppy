@@ -233,25 +233,30 @@ namespace FriendSloppy.Features.Cosmetics.Editor
         }
 
         // Hand space in metres: origin = hand centre (hand radius 0.125), -Z is the wrist. Symmetric: used for both hands.
+        // Wrist items are thin rings of beads hugging the hand: a solid disc would face the owner and cover the view.
         private static void BuildHandItems(CosmeticCatalog c)
         {
             Item(c, "hands.gloves", "White Gloves", CosmeticSlot.Hands, CosmeticAnchor.Hands, t =>
             {
-                Ball(t, Vector3.zero, Vector3.one * 0.265f, White);
-                Disc(t, new Vector3(0f, 0f, -0.125f), 0.15f, 0.07f, White, new Vector3(90f, 0f, 0f));
-                Disc(t, new Vector3(0f, 0f, -0.155f), 0.165f, 0.025f, Red, new Vector3(90f, 0f, 0f));
+                Ball(t, Vector3.zero, Vector3.one * 0.258f, White);
+                WristRing(t, -0.1f, 0.08f, 0.028f, Red, Red);
             });
             Item(c, "hands.ring", "Gem Ring", CosmeticSlot.Hands, CosmeticAnchor.Hands, t =>
             {
-                Disc(t, Vector3.zero, 0.262f, 0.025f, Gold);
-                Ball(t, new Vector3(0f, 0.02f, -0.13f), Vector3.one * 0.06f, Red);
+                Disc(t, Vector3.zero, 0.256f, 0.014f, Gold);
+                Ball(t, new Vector3(0f, 0.012f, -0.127f), Vector3.one * 0.035f, Red);
             });
-            Item(c, "hands.bracelet", "Bracelet", CosmeticSlot.Hands, CosmeticAnchor.Hands, t =>
-            {
-                Disc(t, new Vector3(0f, 0f, -0.095f), 0.215f, 0.045f, Teal, new Vector3(90f, 0f, 0f));
-                for (int i = 0; i < 6; i++)
-                    Ball(t, Quaternion.Euler(0f, 0f, i * 60f) * new Vector3(0f, 0.11f, -0.095f), Vector3.one * 0.04f, Gold);
-            });
+            Item(c, "hands.bracelet", "Bracelet", CosmeticSlot.Hands, CosmeticAnchor.Hands,
+                t => WristRing(t, -0.095f, 0.085f, 0.022f, Teal, Gold));
+        }
+
+        // A ring of small balls around the wrist axis (Z), in two alternating colours.
+        private static void WristRing(Transform t, float z, float radius, float bead, Color first, Color second)
+        {
+            const int Count = 18;
+            for (int i = 0; i < Count; i++)
+                Ball(t, Quaternion.Euler(0f, 0f, i * 360f / Count) * new Vector3(0f, radius, z), Vector3.one * bead,
+                    i % 2 == 0 ? first : second);
         }
 
         // Face items stay below or behind the glasses (eyes end at z 0.40, the lenses are in front of that).

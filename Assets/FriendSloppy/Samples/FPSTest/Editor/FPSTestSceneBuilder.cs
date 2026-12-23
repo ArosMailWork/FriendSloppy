@@ -10,6 +10,7 @@ using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.Features.Cosmetics.Editor;
 using FriendSloppy.Features.PaintTub.Editor;
 using FriendSloppy.Features.PlanarMirror.Editor;
+using FriendSloppy.Features.Wardrobe.Editor;
 using FriendSloppy.Features.Emotes;
 using FriendSloppy.Features.Emotes.Editor;
 using FriendSloppy.Features.Grab;
@@ -107,11 +108,14 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         };
         private const float CarryPropsZ = -12.5f;
 
-        // Bathroom corner (south-west): tub + colour panel, mirror on the west wall. Keep x < -16.8, z -12..-8 clear (wardrobe).
+        // Bathroom corner (south-west): tub + colour panel, mirror on the west wall, wardrobe angled beside it so that the
+        // player in front of the wardrobe sees themselves in the mirror on their left.
         private static readonly Vector3 TubPosition = new Vector3(-17.7f, 0f, -18.5f);
         private static readonly Vector3 PaintPanelPosition = new Vector3(-19.8f, 0f, -16.4f); // on the west wall face
-        private static readonly Vector3 MirrorPosition = new Vector3(-19.75f, 1.07f, -13.5f); // centre of the glass
-        private static readonly Vector2 MirrorSize = new Vector2(3f, 2f);
+        private static readonly Vector3 MirrorPosition = new Vector3(-19.75f, 1.07f, -13f); // centre of the glass
+        private static readonly Vector2 MirrorSize = new Vector2(4f, 2f);
+        private static readonly Vector3 WardrobePosition = new Vector3(-18.6f, 0f, -10.5f);
+        private const float WardrobeYaw = 123f;   // degrees; its front faces east-south-east
 
         private static readonly List<string> Report = new List<string>();
         private static int _playerLayer;
@@ -547,7 +551,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var glassMat = SaveMaterial(GeneratedDir + "/Materials/MirrorGlass.mat",
                 Shader.Find("Universal Render Pipeline/Unlit"), Color.white);
             PlanarMirrorBuilder.Build(MirrorPosition, Vector3.right, MirrorSize, MakeMaterial("MirrorFrame", new Color(0.8f, 0.62f, 0.25f)), glassMat);
-            Report.Add("Bathroom: paint tub + colour panel + mirror in the south-west corner");
+            WardrobeBuilder.Build(WardrobePosition, Quaternion.Euler(0f, WardrobeYaw, 0f), catalog,
+                MakeMaterial("WardrobeWood", new Color(0.45f, 0.26f, 0.14f)), MakeMaterial("WardrobeBack", new Color(0.2f, 0.12f, 0.09f)),
+                MakeMaterial("WardrobeWorn", new Color(0.15f, 0.6f, 0.25f)), MakeMaterial("WardrobeHand", new Color(0.85f, 0.65f, 0.55f)),
+                LoadFont("Rolade-Bold"));
+            Report.Add("Bathroom: paint tub + colour panel + mirror + wardrobe in the south-west corner");
         }
 
         /// <summary>Screen-space canvas: crosshair dot + target name/prompt label (InteractLabel module).</summary>

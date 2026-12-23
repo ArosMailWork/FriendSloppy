@@ -25,6 +25,7 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Hands | [hands.md](hands.md) | Round floating hands (`Features/Hands`): `PlayerHands` feature + Animator (idle/walk blend, `PlayGesture(clip)` one-shot); builder `FriendSloppy/Hands/Build Assets`. |
 | Cosmetics | [cosmetics.md](cosmetics.md) | Synced and saved body colour + 7 outfit slots (`Features/Cosmetics`): `PlayerCosmetics`, data catalogue, placeholder builder `FriendSloppy/Cosmetics/Build Assets`. |
 | Paint tub | [paint-tub.md](paint-tub.md) | Tub of paint + colour panel (`Features/PaintTub`): synced paint colour, jumping in dyes your own player. |
+| Wardrobe | [wardrobe.md](wardrobe.md) | Clothes shop corner (`Features/Wardrobe`): page per slot, local try-on in the mirror, E to wear / take off, free. |
 | Planar mirror | [planar-mirror.md](planar-mirror.md) | Real reflection for URP scenes (`Features/PlanarMirror`), renders only when a viewer is near and looking. |
 | Emotes | [emotes.md](emotes.md) | Radial emote wheel (hold G) playing networked gesture clips on the round hands (`Features/Emotes`): `PlayerEmotes`, `EmoteWheelUI`, `EmoteSO`/`EmoteLibrarySO`, builder `FriendSloppy/Emotes/Build Assets`. |
 | Ping | [ping.md](ping.md) | Apex-style ping on middle mouse (`Features/Ping`): tap = contextual, double tap = danger, hold = wheel; `PlayerPing` + `PingHud` markers + `PingWheelUI`; data table `PingTypes`. |

@@ -1,0 +1,13 @@
+{
+    "name": "FriendSloppy.Features.Wardrobe.Editor",
+    "rootNamespace": "FriendSloppy.Features.Wardrobe.Editor",
+    "references": [
+        "FriendSloppy.Features.Wardrobe",
+        "FriendSloppy.Features.Cosmetics",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false
+}

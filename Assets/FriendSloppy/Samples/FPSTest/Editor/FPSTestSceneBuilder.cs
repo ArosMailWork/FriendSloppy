@@ -563,9 +563,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         {
             var canvasGo = new GameObject("InteractHUD", typeof(Canvas), typeof(CanvasScaler));
             canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            UiKit.ScaleCanvas(canvasGo);
 
             var dot = new GameObject("Crosshair", typeof(Image));
             dot.transform.SetParent(canvasGo.transform, false);
@@ -631,9 +629,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 100; // HUD canvas is 0
-            var scaler = go.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            UiKit.ScaleCanvas(go);
 
             var style = go.AddComponent<MenuStyle>();
             style.boldFont = LoadFont("Rolade-Bold");

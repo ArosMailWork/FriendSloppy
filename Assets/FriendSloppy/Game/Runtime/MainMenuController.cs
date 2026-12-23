@@ -246,8 +246,9 @@ namespace FriendSloppy.Game
 
         private RectTransform Screen(string name)
         {
+            // A fixed reference-sized column in the middle: on taller screens (4:3, 16:10) it stays centred.
             RectTransform r = UiKit.NewRect(name, _root);
-            UiKit.Stretch(r);
+            UiKit.Center(r, UiKit.ReferenceResolution);
             return r;
         }
 

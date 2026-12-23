@@ -53,6 +53,19 @@ namespace FriendSloppy.UI.Settings
         public static readonly Color Muted = new Color(0.65f, 0.7f, 0.78f, 1f);
         public static readonly Color Warning = new Color(1f, 0.7f, 0.3f, 1f);
 
+        /// <summary>Size every canvas is designed for.</summary>
+        public static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
+
+        /// <summary>The one scaling rule for game canvases: the whole reference area always fits, wider or taller screens get extra room.</summary>
+        public static void ScaleCanvas(GameObject canvas)
+        {
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            if (scaler == null) scaler = canvas.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = ReferenceResolution;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+        }
+
         public static RectTransform NewRect(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));

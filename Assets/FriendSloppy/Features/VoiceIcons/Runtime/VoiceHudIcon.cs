@@ -1,6 +1,7 @@
 // VoiceIcons: your own microphone in the bottom-left corner: red slash + faded = closed, solid = open, green rising from the bottom = how loud
 // you are, plus a key cap with the voice key. Hidden until the voice system is ready. Builds its own overlay canvas; add the component to any object.
 using FriendSloppy.Input;
+using FriendSloppy.UI.Settings;
 using FriendSloppy.Voice;
 using TMPro;
 using UnityEngine;
@@ -48,9 +49,7 @@ namespace FriendSloppy.Features.VoiceIcons
             var canvas = _canvas.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 20;
-            var scaler = _canvas.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            UiKit.ScaleCanvas(_canvas);
 
             RectTransform root = NewRect("Mic", _canvas.transform, margin, new Vector2(size, size));
             Sprite mic = micSprite != null ? micSprite : VoiceIconSprites.Mic;

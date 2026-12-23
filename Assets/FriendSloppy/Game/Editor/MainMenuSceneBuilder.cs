@@ -117,7 +117,7 @@ namespace FriendSloppy.Game.Editor
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 1000;
-            Scale(go);
+            UiKit.ScaleCanvas(go);
 
             Image cover = UiKit.Box(go.transform, "Cover", new Color(0.05f, 0.06f, 0.09f, 1f));
             UiKit.Stretch(cover.rectTransform);
@@ -142,21 +142,13 @@ namespace FriendSloppy.Game.Editor
         {
             var go = new GameObject("MainMenu", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             go.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            Scale(go);
+            UiKit.ScaleCanvas(go);
             var style = go.AddComponent<MenuStyle>();
             style.boldFont = Font("Rolade-Bold");
             style.mediumFont = Font("Rolade-Medium");
             go.AddComponent<ConfirmDialog>();
             go.AddComponent<SettingsMenu>();
             go.AddComponent<MainMenuController>();
-        }
-
-        private static void Scale(GameObject canvas)
-        {
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 1f; // height decides: the menu is one centred column
         }
 
         private static TMP_FontAsset Font(string name) => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontDir + name + " SDF.asset");

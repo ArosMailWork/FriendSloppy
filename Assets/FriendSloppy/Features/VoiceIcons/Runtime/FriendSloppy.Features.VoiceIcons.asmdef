@@ -4,6 +4,7 @@
     "references": [
         "FriendSloppy.Voice",
         "FriendSloppy.Input",
+        "FriendSloppy.UI.Settings",
         "Unity.TextMeshPro",
         "Adrenak.UniVoice.Runtime",
         "Adrenak.UniMic.Runtime",

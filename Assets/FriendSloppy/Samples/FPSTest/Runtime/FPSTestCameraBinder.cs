@@ -21,10 +21,10 @@ namespace FriendSloppy.Samples.FPSTest
             "1/2/3 inventory slots | LMB use held item (bat: swing, hits stagger players)";
 
         private static readonly GUIContent HelpContent = new GUIContent(Help);
-        private const float HelpMargin = 10f;      // distance from the screen edges and from the mic icon (pixels)
+        private const float HelpMargin = 10f;      // distance from the screen edges and from the mic icon
         private const float HelpMaxWidth = 900f;   // wraps beyond this
-        private const float MicIconTop = 80f;      // VoiceHudIcon margin.y + size, in its reference pixels
-        private const float MicReferenceWidth = 1920f; // VoiceHudIcon canvas scales with screen width
+        private const float MicIconTop = 80f;      // VoiceHudIcon margin.y + size
+        private static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f); // same as the game canvases
 
         private void OnEnable() => PlayerFeatureHost.LocalPlayerReady += OnLocalPlayerReady;
 
@@ -41,11 +41,15 @@ namespace FriendSloppy.Samples.FPSTest
             if (!_hasLocalPlayer) return;
 
             _helpStyle ??= new GUIStyle(GUI.skin.label) { wordWrap = true };
-            float width = Mathf.Min(HelpMaxWidth, Screen.width - 2f * HelpMargin);
+            // Lay out in reference pixels and scale like the canvases (Expand), so it matches the HUD on every screen.
+            float scale = Mathf.Min(Screen.width / ReferenceResolution.x, Screen.height / ReferenceResolution.y);
+            Matrix4x4 previous = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            float width = Mathf.Min(HelpMaxWidth, Screen.width / scale - 2f * HelpMargin);
             float height = _helpStyle.CalcHeight(HelpContent, width);
-            float bottom = MicIconTop * Screen.width / MicReferenceWidth + HelpMargin; // stay above the mic icon
-            float y = Mathf.Max(0f, Screen.height - bottom - height);
+            float y = Mathf.Max(0f, Screen.height / scale - MicIconTop - HelpMargin - height); // stay above the mic icon
             GUI.Label(new Rect(HelpMargin, y, width, height), HelpContent, _helpStyle);
+            GUI.matrix = previous;
         }
     }
 }

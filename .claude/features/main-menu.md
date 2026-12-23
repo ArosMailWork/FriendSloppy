@@ -6,5 +6,6 @@ Code: `Game/Runtime/MainMenuController.cs` draws both screens at runtime with `U
 - **Main screen:** title, Steam name or "Steam is not running" (Steam buttons disabled), Create lobby ("Anyone with the code" = default, or "Friends only"), join by code / lobby id with Paste, Settings (the `SettingsMenu`), Quit, small LAN row.
 - **Lobby screen:** lobby name, code + Copy (hidden for friends-only), 4 member slots with HOST / (you), Invite friends, Start (host) or "Waiting for the host...", Leave.
 - **Status line** at the bottom (orange = problem). Buttons are locked while a request is pending. Esc: dialog -> settings -> "Leave the lobby?".
+- Both screens live in a 1920x1080 box in the middle of the canvas, so taller screens keep them centred; the background and status line use the real edges.
 - Add a widget in `BuildMain` / `BuildLobby`, set its state in `Refresh` (runs every frame).
 - Steam's lobby search never returns friends-only lobbies, hence no code there.

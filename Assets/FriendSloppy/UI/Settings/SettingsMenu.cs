@@ -239,7 +239,11 @@ namespace FriendSloppy.UI.Settings
             TMP_Text value = UiKit.Label(row, "", _style.mediumFont, 26f, UiKit.TextColor, TextAlignmentOptions.Center);
             Button right = UiKit.MakeButton(row, ">", _style.boldFont, 28f, UiKit.ButtonColor, null, out _);
             UiKit.Size(left, 48f, 48f);
-            UiKit.Size(value, 280f, -1f);
+            UiKit.Size(value, 360f, 48f);
+            value.textWrappingMode = TextWrappingModes.NoWrap; // long device names shrink, then end with "..."
+            value.enableAutoSizing = true;
+            value.fontSizeMin = 18f;
+            value.fontSizeMax = 26f;
             UiKit.Size(right, 48f, 48f);
 
             void Show() => value.text = options.Length == 0 ? "-" : options[Mathf.Clamp(Mathf.RoundToInt(SettingsService.Get(def.Id)), 0, options.Length - 1)];

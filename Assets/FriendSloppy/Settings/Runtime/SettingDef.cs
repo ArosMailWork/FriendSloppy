@@ -29,6 +29,8 @@ namespace FriendSloppy.Settings
         public Func<float, string> Format;
         /// <summary>Pushes the value into the game.</summary>
         public Action<float> Apply;
+        /// <summary>Optional: the value lives elsewhere (e.g. saved by name, the option index can change); read instead of the stored number.</summary>
+        public Func<float> Load;
         /// <summary>UI shows a keep/revert countdown after changing it (e.g. resolution).</summary>
         public bool NeedsConfirm;
         /// <summary>KeyBind only: the UI uses InputReader directly with these.</summary>

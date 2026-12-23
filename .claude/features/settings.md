@@ -3,7 +3,7 @@
 Code: `Assets/FriendSloppy/Settings/Runtime/` (asmdef `FriendSloppy.Settings`, namespace `FriendSloppy.Settings`), tests `Settings/Tests/Editor`. Plan: `docs/plans/2026-12-22-settings-ui-plan.md` (waves 1-4 done). The menu UI is documented in [settings-ui.md](settings-ui.md) and builds itself from the registry.
 
 ## API
-- `SettingDef` (`Id, Category, Label, Tooltip, Type, Order, Default/Min/Max/Step, Options | OptionsProvider, Format, Apply, NeedsConfirm, ActionName/BindingIndex`), `SettingType {Slider, Toggle, Choice, KeyBind}`, `SettingCategories` (+ `Order` = tab order).
+- `SettingDef` (`Id, Category, Label, Tooltip, Type, Order, Default/Min/Max/Step, Options | OptionsProvider, Format, Apply, Load (value stored elsewhere, e.g. by name), NeedsConfirm, ActionName/BindingIndex`), `SettingType {Slider, Toggle, Choice, KeyBind}`, `SettingCategories` (+ `Order` = tab order).
 - `SettingsService` (static): `All`, `InCategory(cat)`, `Register(def)` (loads saved value or Default, clamps, calls `Apply`, raises `Registered`), `Unregister(id)`, `Get(id)`, `Set(id, value, save=true)` (clamp, Apply, `Changed`), `Reset(id)`, `ResetCategory(cat)` (Controls also calls `InputReader.ResetAllBindingOverrides()`), `ResetAll()`, `Save()`, events `Changed(def)`, `Registered`.
 - Toggle = 0/1, Choice = option index (float), Slider honours `Step` (0 = continuous). KeyBind defs store nothing here (InputReader owns bindings); `Reset(id)` resets that binding.
 - `HudSettings.ShowCrosshair` + `ShowCrosshairChanged` (read by `CrosshairBinding` in the UI module). `PlayerFeatures.LookSettings` (Sensitivity multiplier, InvertY, Fov, `Changed`) read by `PlayerController`.
@@ -16,7 +16,7 @@ Code: `Assets/FriendSloppy/Settings/Runtime/` (asmdef `FriendSloppy.Settings`, n
 | `GraphicsSettingsGroup` | `graphics.renderScale`, `graphics.aa` (Off/FXAA/SMAA on all Game cameras, re-applied on scene load), `graphics.msaa`, `graphics.shadowDistance`. Works on a runtime COPY of the active URP asset assigned to `QualitySettings.renderPipeline`; original restored on quit. |
 | `PostProcessingSettingsGroup` | `post.bloom/motionBlur/vignette/filmGrain/depthOfField/chromaticAberration` toggles, `post.brightness` (postExposure offset). Persistent global Volume (priority 1000): effect off = override forced to 0 (override active), on = override inactive (scene values apply). |
 | `AudioSettingsGroup` | `audio.bus.<name>` per FMOD bus discovered at runtime (Master first), `audio.muteUnfocused`. Re-applied after `DynamicAudioManager.BusesDiscovered`. |
-| `VoiceSettingsGroup` | `voice.pushToTalk`, `voice.inputGain`, `voice.volume`. Writes `VoiceChatManager.Current.Settings` + `ApplyInputSettings()`, sets `InputEvents.SetProximityVoiceChatMode`, feeds `OnPushToTalkEvent` into `PushToTalkHeld`. |
+| `VoiceSettingsGroup` | `voice.talkMode` (Hold to talk = default / Toggle / Open mic; old `voice.pushToTalk` migrated), `voice.microphone` (saved by NAME in PlayerPrefs `voice.microphoneName`, resolved through `SettingDef.Load`; unplugged = shows Default, name kept), `voice.inputGain`, `voice.volume`. Writes `VoiceChatManager.Current`, feeds `OnPushToTalkEvent` into `PushToTalkHeld`. |
 | `GameplaySettingsGroup` | `gameplay.crosshair`, `gameplay.language` (only when Localization is initialised and has locales) |
 
 `SettingsRunner` (internal) = hidden persistent MonoBehaviour giving groups a `Tick` (polling "is X ready?") and `FocusChanged`.

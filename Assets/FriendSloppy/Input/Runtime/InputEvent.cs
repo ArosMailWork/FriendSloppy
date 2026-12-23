@@ -8,16 +8,10 @@ namespace FriendSloppy.Input
         Default, Cutscene, SpawnBox, UI
     }
 
-    public enum VoiceChatInputMode
-    {
-        PushToTalk, VoiceActivation
-    }
-
     public static class InputEvents
     {
         public static InputLayer ActiveLayer;
         public static bool IsDev { get; private set; }
-        public static VoiceChatInputMode ProximityVoiceChatMode { get; private set; } = VoiceChatInputMode.VoiceActivation;
 
         private static bool _isInteractPressed;
         private static bool _isUseItemPressed;
@@ -41,8 +35,7 @@ namespace FriendSloppy.Input
         public static bool IsEmoteWheelPressed => _isEmoteWheelPressed;
         public static bool IsPingPressed => _isPingPressed;
         public static bool IsSkipUIPressed => _isSkipUIPressed;
-        public static bool IsPushToTalkPressed =>
-            ProximityVoiceChatMode != VoiceChatInputMode.PushToTalk || _isPushToTalkInputPressed;
+        public static bool IsPushToTalkPressed => _isPushToTalkInputPressed; // raw key; the talk mode lives in Voice
 
         public static Action<Vector2> OnMoveEvent;
         public static Action<Vector2> OnAimEvent;
@@ -72,7 +65,6 @@ namespace FriendSloppy.Input
         {
             ActiveLayer = InputLayer.Default;
             IsDev = false;
-            ProximityVoiceChatMode = VoiceChatInputMode.VoiceActivation;
             _isPushToTalkInputPressed = false;
             // Domain reload is off: a button held when Play stopped must not look held in the next session.
             _isInteractPressed = _isUseItemPressed = _isThrowItemPressed = _isGrabPressed = _isJumpPressed = false;
@@ -143,25 +135,6 @@ namespace FriendSloppy.Input
         {
             _isPushToTalkInputPressed = isPressed;
             OnPushToTalkEvent?.Invoke(IsPushToTalkPressed);
-        }
-
-        public static void SetProximityVoiceChatMode(VoiceChatInputMode mode)
-        {
-            if (ProximityVoiceChatMode == mode) return;
-
-            ProximityVoiceChatMode = mode;
-            OnPushToTalkEvent?.Invoke(IsPushToTalkPressed);
-        }
-
-        public static void SetProximityVoiceChatMode(string selectedOption)
-        {
-            if (string.IsNullOrWhiteSpace(selectedOption)) return;
-
-            VoiceChatInputMode mode = selectedOption.Trim().ToLowerInvariant().StartsWith("push")
-                ? VoiceChatInputMode.PushToTalk
-                : VoiceChatInputMode.VoiceActivation;
-
-            SetProximityVoiceChatMode(mode);
         }
 
         public static void SetDevMode(bool isDev) => IsDev = isDev;

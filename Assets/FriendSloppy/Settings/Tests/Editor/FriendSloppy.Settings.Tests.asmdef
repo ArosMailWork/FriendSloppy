@@ -3,6 +3,7 @@
     "rootNamespace": "FriendSloppy.Settings.Tests",
     "references": [
         "FriendSloppy.Settings",
+        "FriendSloppy.Voice",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

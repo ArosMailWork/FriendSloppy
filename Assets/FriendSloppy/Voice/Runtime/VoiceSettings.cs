@@ -8,8 +8,10 @@ namespace FriendSloppy.Voice
     {
         /// <summary>UniVoice's SimpleVadFilter decides when you are speaking.</summary>
         VoiceActivation,
-        /// <summary>Transmit only while <see cref="VoiceChatManager.PushToTalkHeld"/> is true.</summary>
+        /// <summary>"Hold to talk": transmit only while <see cref="VoiceChatManager.PushToTalkHeld"/> is true.</summary>
         PushToTalk,
+        /// <summary>Every voice key press opens / closes the mic.</summary>
+        Toggle,
     }
 
     /// <summary>User-tweakable settings. Lives on <see cref="VoiceChatManager"/>.</summary>

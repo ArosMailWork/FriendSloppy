@@ -60,6 +60,8 @@ namespace FriendSloppy.Voice
         VoiceFxPreset[] builtIns;
         UniMicInput micInput;
         bool wasLocalSpeaking;
+        readonly TalkGate talk = new TalkGate();
+        float micTarget, lastMicFrame = -999f, nextMicCheck;
 
         public VoiceSettings Settings => settings;
         public float ClientRequestedFxDuration => clientRequestedFxDuration;
@@ -73,8 +75,18 @@ namespace FriendSloppy.Voice
         /// <summary>This client's UniVoice peer id (Mirror connection id), -1 when not joined.</summary>
         public int LocalPeerId => Client != null ? Client.ID : -1;
 
-        /// <summary>Set from your input code while the push-to-talk key is held (only used in PushToTalk mode).</summary>
-        public bool PushToTalkHeld { get; set; }
+        /// <summary>Set from your input code: is the voice key held. What a press does depends on the talk mode.</summary>
+        public bool PushToTalkHeld
+        {
+            get => talk.KeyHeld;
+            set { talk.Mode = settings.inputMode; talk.KeyHeld = value; }
+        }
+
+        /// <summary>True when your voice may be sent: a microphone is recording, not muted, and the talk mode says open.</summary>
+        public bool IsMicOpen => micInput != null && !settings.muteSelf && talk.IsOpen;
+
+        /// <summary>Smoothed loudness (0..1) of the local microphone after gain. Updates even while the mic is closed.</summary>
+        public float MicLevel { get; private set; }
 
         /// <summary>(peerId, isSpeaking). Raised for remote peers and for the local peer (id = <see cref="LocalPeerId"/>).</summary>
         public event Action<int, bool> SpeakingChanged;
@@ -104,8 +116,12 @@ namespace FriendSloppy.Voice
                 return;
             }
 
-            Session.InputEnabled = !settings.muteSelf &&
-                (settings.inputMode == VoiceInputMode.VoiceActivation || PushToTalkHeld);
+            if (Time.unscaledTime >= nextMicCheck) RefreshMicrophone(); // selected device unplugged / plugged back
+            talk.Mode = settings.inputMode;
+            Session.InputEnabled = IsMicOpen;
+            // No frames for a while (device gone): let the meter fall to zero.
+            float target = Time.unscaledTime - lastMicFrame < 0.2f ? micTarget : 0f;
+            MicLevel = MicLevelMeter.Smooth(MicLevel, target, Time.unscaledDeltaTime);
             FmodVoicePlayback.SetGroupVolume(settings.masterVoiceVolume);
 
             foreach (KeyValuePair<int, FmodVoiceOutput> kv in outputs) TickOutput(kv.Key, kv.Value);
@@ -153,6 +169,7 @@ namespace FriendSloppy.Voice
             instance = null;
             foreach (FmodVoiceOutput o in outputs.Values) o.Dispose();
             outputs.Clear();
+            UnhookMeter(); // UniMic keeps its Device objects between Play sessions
             try { Session?.Dispose(); } catch (Exception e) { Debug.LogException(e); }
             // When Play stops NetworkManager can be destroyed first. UniVoice's MirrorServer.Dispose removes its mode listener and
             // message handler, then throws on NetworkManager.singleton.transport: the transport is gone too, so nothing is left to release.
@@ -189,21 +206,62 @@ namespace FriendSloppy.Voice
         IAudioInput CreateInput()
         {
             micInput = null;
-            List<Mic.Device> devices = Mic.AvailableDevices;
-            if (devices.Count == 0)
+            string wanted = EffectiveDeviceName();
+            Mic.Device device = wanted.Length > 0 ? AvailableDevices().Find(d => d.Name == wanted) : null;
+            if (device == null)
             {
                 Debug.LogWarning($"{TAG} No microphone found: you can hear others but not talk.");
                 return new EmptyAudioInput();
             }
-            Mic.Device device = devices.Find(d => d.Name == settings.microphoneDevice) ?? devices[0];
             device.VolumeMultiplier = settings.inputGain;
             device.StartRecording(MicFrameMs);
+            device.OnFrameCollected += OnMicFrame; // raw frames after gain, also while the session input is closed
             return micInput = new UniMicInput(device);
+        }
+
+        /// <summary>The selected device if it is plugged in, else the first one; "" without any microphone.</summary>
+        string EffectiveDeviceName()
+        {
+            string[] names = Microphone.devices;
+            if (names.Length == 0) return "";
+            return Array.IndexOf(names, settings.microphoneDevice) >= 0 ? settings.microphoneDevice : names[0];
+        }
+
+        static List<Mic.Device> AvailableDevices()
+        {
+            // UniMic 3.4.0 removes unplugged devices while enumerating its map, which can throw once per removed device.
+            while (true)
+            {
+                try { return Mic.AvailableDevices; }
+                catch (InvalidOperationException) { }
+            }
+        }
+
+        /// <summary>Restarts capture only when the device that should be recording is not the current one.</summary>
+        void RefreshMicrophone()
+        {
+            nextMicCheck = Time.unscaledTime + 1f;
+            if (Session == null || EffectiveDeviceName() == (micInput != null ? micInput.Device.Name : "")) return;
+            UnhookMeter();
+            if (micInput != null) micInput.Device.StopRecording();
+            Session.Input = CreateInput(); // disposes the old input, hooks the new one
+        }
+
+        void UnhookMeter()
+        {
+            if (micInput != null) micInput.Device.OnFrameCollected -= OnMicFrame;
+        }
+
+        void OnMicFrame(int frequency, int channels, float[] samples)
+        {
+            micTarget = MicLevelMeter.Loudness(samples);
+            lastMicFrame = Time.unscaledTime;
         }
 
         /// <summary>Rebuilds the capture filter chain: [VAD] -> speaking probe -> Opus encode. Call after changing settings.</summary>
         public void ApplyInputSettings()
         {
+            talk.Mode = settings.inputMode;
             if (Session == null) return;
             if (micInput != null) micInput.Device.VolumeMultiplier = settings.inputGain;
 
@@ -273,9 +331,7 @@ namespace FriendSloppy.Voice
         public void SetMicrophoneDevice(string device)
         {
             settings.microphoneDevice = device ?? "";
-            if (Session == null) return;
-            if (micInput != null) micInput.Device.StopRecording();
-            Session.Input = CreateInput(); // disposes the old input, hooks the new one
+            RefreshMicrophone();
         }
 
         // ---- capture probe -----------------------------------------------------------------------------------

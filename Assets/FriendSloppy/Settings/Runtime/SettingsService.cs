@@ -43,7 +43,7 @@ namespace FriendSloppy.Settings
 
             if (def.Type != SettingType.KeyBind)
             {
-                float value = PlayerPrefs.GetFloat(KeyPrefix + def.Id, def.Default);
+                float value = def.Load != null ? def.Load() : PlayerPrefs.GetFloat(KeyPrefix + def.Id, def.Default);
                 Values[def.Id] = Clamp(def, value);
                 ApplyValue(def);
             }
@@ -65,6 +65,7 @@ namespace FriendSloppy.Settings
 
         public static float Get(string id)
         {
+            if (ById.TryGetValue(id, out SettingDef live) && live.Load != null) return Clamp(live, live.Load());
             if (Values.TryGetValue(id, out float value)) return value;
             return ById.TryGetValue(id, out SettingDef def) ? def.Default : 0f;
         }

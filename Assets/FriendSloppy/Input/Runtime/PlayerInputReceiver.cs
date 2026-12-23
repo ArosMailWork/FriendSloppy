@@ -69,6 +69,7 @@ namespace FriendSloppy.Input
                 InputReader.Instance.UnregisterActions(_registeredActions);
 
             _registeredActions = null;
+            if (InputEvents.IsPushToTalkPressed) InputEvents.UpdatePushToTalk(false); // no release event once disabled
             State = default;
             _previousButtons = InputButton.None;
         }
@@ -262,8 +263,11 @@ namespace FriendSloppy.Input
         {
             if (context.performed || context.canceled) SetButton(InputButton.PushToTalk, context.ReadValueAsButton());
 
+            // The release is forwarded on any layer, so opening a menu while holding cannot leave the mic stuck open.
+            bool released = context.canceled || (context.performed && !context.ReadValueAsButton());
+            if (released) InputEvents.UpdatePushToTalk(false);
             if (InputEvents.ActiveLayer != InputLayer.Default) return;
-            if (context.performed || context.canceled) InputEvents.UpdatePushToTalk(context.ReadValueAsButton());
+            if (context.performed && !released) InputEvents.UpdatePushToTalk(true);
 
             InputEvents.OnAnyInputEvent?.Invoke(context.ReadValueAsButton());
         }

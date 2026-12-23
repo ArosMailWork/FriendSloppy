@@ -8,11 +8,11 @@ UniVoice does networking and per-peer routing. This module does capture, clean-u
 
 ```mermaid
 flowchart LR
-  MIC[Microphone.Start<br/>VoiceMicInput] --> CH[VoiceCaptureChain<br/>mono, 48 kHz, high-pass,<br/>noise suppressor, auto gain,<br/>trim, limiter]
+  MIC[Microphone.Start<br/>VoiceMicInput] --> CH[VoiceCaptureChain<br/>mono, 48 kHz, high-pass, phase rotator,<br/>noise suppressor, auto gain + compressor,<br/>presence, trim, limiter]
   CH --> GATE[LevelGateFilter<br/>open mic only]
   GATE --> PROBE[SpeakingProbeFilter] --> ENC[VoiceCodec.EncodeFilter<br/>Opus CELT 64 kbit/s]
   ENC -- Mirror unreliable, server relays --> OUT[FmodVoiceOutput.Feed<br/>one per peer]
-  OUT --> JB[VoiceJitterBuffer<br/>reorder, decode, conceal]
+  OUT --> JB[VoiceJitterBuffer<br/>reorder, decode, conceal, limit]
   JB -- FMOD thread --> STREAM[2D mono stream<br/>pan + distance: VoiceSpatial]
   STREAM --> GRP[ChannelGroup 'Voice'<br/>FMOD limiter -1 dB]
 ```
@@ -26,11 +26,11 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 |---|---|
 | `VoiceChatManager` | Singleton. Creates `MirrorServer`, `MirrorClient`, `UniMicInput`, `ClientSession<int>` (with `FmodVoiceOutput.Factory`), filters. API: talk modes, mic level, mute, per-peer volume/mute, presets, mic device, speaking events |
 | `TalkGate` | pure state: talk mode + voice key -> mic open? |
-| `MicLevelMeter` | pure maths: processed samples -> smoothed 0..1 loudness (-50..-10 dB) |
+| `MicLevelMeter` | pure maths: processed samples -> smoothed 0..1 loudness (-50..-4 dB) |
 | `LevelGate` / `LevelGateFilter` | open-mic gate: loudness >= threshold plus 500 ms hold; the filter runs one frame behind so word starts are kept |
 | `VoiceMicInput` | UniVoice input: records with Unity (UniMic 3.4 loses half of a stereo mic and clicks each second), runs the chain, 20 ms frames |
-| `Dsp/` | `VoiceCaptureChain` + `HighPassFilter`, `NoiseSuppressor` (FFT Wiener, -17 dB floor), `AutoGain` (target -16.5 dBFS, -12..+30 dB, frozen without speech), `PeakLimiter`, `Fft`. Constants at the top of each file |
-| `Net/` | `VoiceCodec` (Opus settings, `EncodeFilter` with media-clock timestamps), `VoiceJitterBuffer` (40..240 ms delay, Opus concealment with fade, frame skip to catch up) |
+| `Dsp/` | `VoiceCaptureChain` + `HighPassFilter`, `PhaseRotator` (all-pass, lowers peaks), `NoiseSuppressor` (FFT Wiener, -17 dB floor), `AutoGain` (-16.5 dBFS, -12..+30 dB, frozen without speech), `Compressor` (4:1 over -24 dB, +15 dB make-up, expander under -30 dB; off with auto volume), `PresenceBoost` (+3 dB at 3 kHz), `PeakLimiter` (soft knee 0.8, ceiling -1.4 dBFS), `Fft`. Constants at the top of each file |
+| `Net/` | `VoiceCodec` (Opus settings, `EncodeFilter` with media-clock timestamps), `VoiceJitterBuffer` (40..240 ms delay, Opus concealment with fade, frame skip to catch up, limiter because the codec overshoots peaks) |
 | `VoiceSpatial` | pure distance and ear gains |
 | `FmodVoiceOutput` | `IAudioOutput` (UniVoice) + nested `Factory : IAudioOutputFactory`. One per remote peer |
 | `FmodVoicePlayback` | FMOD user stream per peer (2D), shared `Voice` group with limiter, applies `VoiceSpatial` every frame |
@@ -62,7 +62,7 @@ Gains are computed by `VoiceSpatial` (not FMOD 3D): full level up to 4 m (`Voice
 |---|---|---|---|---|---|---|---|
 | dB | 0 | -2.5 | -5.6 | -8.0 | -9.8 | -16.2 | silent |
 
-Talking level of the process output at 2 m: about -17 to -18 dBFS RMS, peaks -1 dBFS, the same for input speech at -40, -30 and -20 dBFS (build 23c gave -40, -30, -20). Steady noise: -17 dB. Delay: capture-to-peer-output 120-160 ms on LAN (first sentence about 300 ms), plus sound card buffers. CPU per 20 ms frame in a Mono build: chain 0.5 ms, encode 0.5 ms, decode per speaker 0.1 ms. Test audio: `Builds/voice-samples/` (synthetic only).
+Talking level of the process output within 4 m: about -11 dBFS RMS, peaks under -1 dBFS, the same for input speech at -40, -30 and -20 dBFS (build 23c gave -40, -30, -20). Voice volume 200 % adds about 4 dB (FMOD limiter on the group). Steady noise: -16..-17 dB with auto volume off; -40 dBFS noise alone comes out at -45 dBFS with it on. Delay: capture-to-peer-output about 120-160 ms on LAN (first sentence about 300 ms; +5 ms receive limiter since that measurement), plus sound card buffers. CPU per 20 ms frame in a Mono build: chain 0.5-0.7 ms, encode 0.5 ms, decode per speaker 0.1-0.2 ms. Test audio: `Builds/voice-samples/` (synthetic only).
 
 ## Log lines (`[Voice]`, no voice content)
 `mic "name": rate, channels` / `sending mic audio to N peer(s)` (first frame of a burst, at most every 10 s) / `receiving audio from peer N` / `playing peer N: distance, volume` / warnings `audio from peer N cannot be heard: ...` and `cannot play a voice: FMOD ...`.

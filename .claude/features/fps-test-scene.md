@@ -24,6 +24,8 @@ All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
 
 `Managers` (NetworkIdentity + `PlayerSpawnManager` + `GameManager`): used when the main menu loads this scene as the online map ([game-flow.md](game-flow.md)), idle when playing the scene directly. `VoiceHudIcon` is its own object because the scene's `VoiceChatManager` destroys itself when the menu already made one.
 
+**Bathroom corner** (`BuildBathroom`, south-west): paint tub at (-17.7, -18.5), colour panel on the west wall beside it (z = -16.4), 3 x 2 m mirror on the west wall (z = -13.5), see [paint-tub.md](paint-tub.md), [planar-mirror.md](planar-mirror.md). Keep x < -16.8, z -12..-8 free for the wardrobe (part 3).
+
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)
 NetworkIdentity, Rigidbody (interpolate, freeze X/Z rotation, gravity off: the controller has its own), CapsuleCollider (zero friction),
 `NetworkRigidbodyUnreliable` (ClientToServer: the owner simulates, copies without authority become kinematic), `PlayerFeatureHost`

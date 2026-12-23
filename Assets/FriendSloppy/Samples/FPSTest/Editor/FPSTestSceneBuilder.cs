@@ -6,7 +6,10 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
+using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.Features.Cosmetics.Editor;
+using FriendSloppy.Features.PaintTub.Editor;
+using FriendSloppy.Features.PlanarMirror.Editor;
 using FriendSloppy.Features.Emotes;
 using FriendSloppy.Features.Emotes.Editor;
 using FriendSloppy.Features.Grab;
@@ -103,6 +106,12 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             ("Heavy Block", PrimitiveType.Cube, new Vector3(1.2f, 0.8f, 1.2f), 120f, new Color(0.35f, 0.3f, 0.45f)),
         };
         private const float CarryPropsZ = -12.5f;
+
+        // Bathroom corner (south-west): tub + colour panel, mirror on the west wall. Keep x < -16.8, z -12..-8 clear (wardrobe).
+        private static readonly Vector3 TubPosition = new Vector3(-17.7f, 0f, -18.5f);
+        private static readonly Vector3 PaintPanelPosition = new Vector3(-19.8f, 0f, -16.4f); // on the west wall face
+        private static readonly Vector3 MirrorPosition = new Vector3(-19.75f, 1.07f, -13.5f); // centre of the glass
+        private static readonly Vector2 MirrorSize = new Vector2(3f, 2f);
 
         private static readonly List<string> Report = new List<string>();
         private static int _playerLayer;
@@ -510,6 +519,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildPressButton(doorB);
             BuildHandBall();
             BuildBat();
+            BuildBathroom(playerPrefab.GetComponent<PlayerCosmetics>().Catalog);
             BuildNetworkManager(playerPrefab);
             BuildSessionManagers();
             BuildVoice(cam);
@@ -524,6 +534,20 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddToBuildSettings();
             Report.Add("Scene: " + ScenePath + " (open; press Play, click Host)");
+        }
+
+        /// <summary>Paint tub with its colour panel (PaintTub module) and a wall mirror (PlanarMirror module).</summary>
+        private static void BuildBathroom(CosmeticCatalog catalog)
+        {
+            var splashMat = SaveMaterial(GeneratedDir + "/Materials/PaintSplash.mat",
+                Shader.Find("Universal Render Pipeline/Particles/Unlit"), Color.white);
+            PaintTubBuilder.Build(TubPosition, PaintPanelPosition, Vector3.right, catalog,
+                MakeMaterial("TubRim", new Color(0.92f, 0.93f, 0.95f)), MakeMaterial("Paint", Color.white), splashMat);
+
+            var glassMat = SaveMaterial(GeneratedDir + "/Materials/MirrorGlass.mat",
+                Shader.Find("Universal Render Pipeline/Unlit"), Color.white);
+            PlanarMirrorBuilder.Build(MirrorPosition, Vector3.right, MirrorSize, MakeMaterial("MirrorFrame", new Color(0.8f, 0.62f, 0.25f)), glassMat);
+            Report.Add("Bathroom: paint tub + colour panel + mirror in the south-west corner");
         }
 
         /// <summary>Screen-space canvas: crosshair dot + target name/prompt label (InteractLabel module).</summary>

@@ -1,0 +1,10 @@
+{
+    "name": "FriendSloppy.Features.PaintTub",
+    "rootNamespace": "FriendSloppy.Features.PaintTub",
+    "references": [
+        "FriendSloppy.Features.Cosmetics",
+        "FriendSloppy.Features.Interact",
+        "Mirror"
+    ],
+    "autoReferenced": true
+}

@@ -1,0 +1,11 @@
+{
+    "name": "FriendSloppy.Features.PlanarMirror.Editor",
+    "rootNamespace": "FriendSloppy.Features.PlanarMirror.Editor",
+    "references": [
+        "FriendSloppy.Features.PlanarMirror"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false
+}

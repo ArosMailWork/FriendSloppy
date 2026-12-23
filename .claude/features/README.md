@@ -24,6 +24,8 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Voice icons | [voice-chat.md](voice-chat.md) | Mic icon above a speaking player + your own mic state icon on the HUD (`Features/VoiceIcons`, sprites drawn in code). |
 | Hands | [hands.md](hands.md) | Round floating hands (`Features/Hands`): `PlayerHands` feature + Animator (idle/walk blend, `PlayGesture(clip)` one-shot); builder `FriendSloppy/Hands/Build Assets`. |
 | Cosmetics | [cosmetics.md](cosmetics.md) | Synced and saved body colour + 7 outfit slots (`Features/Cosmetics`): `PlayerCosmetics`, data catalogue, placeholder builder `FriendSloppy/Cosmetics/Build Assets`. |
+| Paint tub | [paint-tub.md](paint-tub.md) | Tub of paint + colour panel (`Features/PaintTub`): synced paint colour, jumping in dyes your own player. |
+| Planar mirror | [planar-mirror.md](planar-mirror.md) | Real reflection for URP scenes (`Features/PlanarMirror`), renders only when a viewer is near and looking. |
 | Emotes | [emotes.md](emotes.md) | Radial emote wheel (hold G) playing networked gesture clips on the round hands (`Features/Emotes`): `PlayerEmotes`, `EmoteWheelUI`, `EmoteSO`/`EmoteLibrarySO`, builder `FriendSloppy/Emotes/Build Assets`. |
 | Ping | [ping.md](ping.md) | Apex-style ping on middle mouse (`Features/Ping`): tap = contextual, double tap = danger, hold = wheel; `PlayerPing` + `PingHud` markers + `PingWheelUI`; data table `PingTypes`. |
 | FPS test scene | [fps-test-scene.md](fps-test-scene.md) | Editor builder `Tools/FriendSloppy/Build FPS Test`: FPSPlayer prefab + FPSTest scene (host/client, crates, doors, button, hand ball) under `Samples/FPSTest`. |

@@ -16,7 +16,7 @@ namespace FriendSloppy.Player
     /// Ragdoll/roll states live here as well (State). Needs a PlayerFeatureHost on the same object (ViewPoint is set there).
     /// </summary>
     [RequireComponent(typeof(PlayerFeatureHost))]
-    public class PlayerController : NetworkBehaviour
+    public class PlayerController : NetworkBehaviour, IOwnerVelocity
     {
         public enum PlayerState
         {
@@ -678,6 +678,8 @@ namespace FriendSloppy.Player
 
             _previousVelocity = _rb.linearVelocity;
         }
+
+        Vector3 IOwnerVelocity.OwnerVelocity => isLocalPlayer ? _rb.linearVelocity : serverVelocity;
 
         private void SendVelocity()
         {

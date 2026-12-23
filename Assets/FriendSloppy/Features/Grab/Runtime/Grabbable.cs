@@ -66,6 +66,7 @@ namespace FriendSloppy.Features.Grab
         private const float MinCommandInterval = 0.02f;   // server rate limit for CmdUpdateHold per player
         private const float MinRequestInterval = 0.1f;    // server rate limit for grab requests per player
         private const float StaleTargetSeconds = 1.5f;    // no update from the holder for this long -> let go
+        private const float MaxHolderSpeed = 12f;         // a remote holder reports its own speed: trust it only this far
 
         private readonly SyncList<Holder> holders = new SyncList<Holder>();
 
@@ -100,7 +101,7 @@ namespace FriendSloppy.Features.Grab
         {
             public Vector3 target;
             public float startTime, lastUpdate, lastCommand;
-            public Rigidbody playerBody;
+            public IOwnerVelocity player;
         }
 
         // No static state here: domain reload is disabled, so statics would leak Time.time values and netIds into the next Play session.
@@ -203,7 +204,7 @@ namespace FriendSloppy.Features.Grab
                     continue;
                 }
 
-                Vector3 holderVelocity = hold.playerBody != null ? hold.playerBody.linearVelocity : Vector3.zero;
+                Vector3 holderVelocity = hold.player != null ? Vector3.ClampMagnitude(hold.player.OwnerVelocity, MaxHolderSpeed) : Vector3.zero;
                 Vector3 springForce = Vector3.ClampMagnitude(k * error, maxSpringForce);
                 Vector3 damping = -c * (Body.GetPointVelocity(anchor) - holderVelocity);
                 Body.AddForceAtPosition(springForce + damping, anchor, ForceMode.Force);
@@ -253,7 +254,7 @@ namespace FriendSloppy.Features.Grab
             _serverHolds[id] = new ServerHold
             {
                 target = anchorWorld, startTime = Time.time, lastUpdate = Time.time, lastCommand = Time.time,
-                playerBody = player.GetComponent<Rigidbody>(),
+                player = player.GetComponent<IOwnerVelocity>(),
             };
             if (holders.Count == 1) _gate?.ServerHeldChanged(true);
             Body.WakeUp();

@@ -33,7 +33,7 @@ while holding, ~sendRate Hz:
 Server alone: holder's player gone/disconnected, silent > 1.5 s, or grab point farther than breakDistance from its target (after breakGraceTime) -> holder removed.
 Prop transform: NetworkTransformUnreliable ServerToClient; clients' Rigidbody is kinematic (server simulates always).
 ```
-Simulation per holder (n holders): spring `k = (mass/n) * spring`, damping against the holder player's velocity; the SPRING force is capped at `playerStrength * strengthMultiplier * 9.81` N, damping is added on top. Gravity stays on. Angular velocity damped and clamped. Throw speed = `Lerp(throwMinSpeed, throwMaxSpeed, charge) * clamp(strength*mult / mass, minThrowScale, 1)`.
+Simulation per holder (n holders): spring `k = (mass/n) * spring`, damping against the holder player's velocity (`IOwnerVelocity`: a remote holder's server copy is kinematic, so the owner-reported speed is used, capped at 12 m/s); the SPRING force is capped at `playerStrength * strengthMultiplier * 9.81` N, damping is added on top. Gravity stays on. Angular velocity damped and clamped. Throw speed = `Lerp(throwMinSpeed, throwMaxSpeed, charge) * clamp(strength*mult / mass, minThrowScale, 1)`.
 `IsTooHeavy` / `LiftCapacity` = `mass > holders * playerStrength * strengthMultiplier`, computed on every copy from the SyncList.
 
 ## No statics for server state (domain reload is OFF)

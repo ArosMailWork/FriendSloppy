@@ -8,7 +8,7 @@ namespace FriendSloppy.Voice
     {
         public const int Block = 48;
         const int Ahead = 5;              // blocks of look-ahead
-        const float Ceiling = 0.89f;      // -1 dBFS
+        const float Ceiling = 0.85f;      // -1.4 dBFS: the codec overshoots a little, output stays under -1
         const float Release = 0.02f;      // share of the way back to unity per block (about 50 ms)
 
         readonly float[] delay = new float[Block * Ahead];

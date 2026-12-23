@@ -10,10 +10,10 @@ namespace FriendSloppy.Voice
         public const int Hop = 480;
         const int Window = Hop * 2, Size = 1024, Bins = Size / 2 + 1;
         const float MinGain = 0.14f;       // deepest cut (-17 dB): leaves a little natural room tone
-        const float OverSubtract = 1.5f;   // noise is assumed this much louder than measured
+        const float OverSubtract = 1.2f;   // noise is assumed this much louder than measured
         const float PriorSmooth = 0.98f;   // decision-directed weight of the previous frame
         const float NoiseRise = 1.007f;    // noise floor climbs about 3 dB/s while the bin holds more than noise
-        const float SpeechRatio = 4f;      // a bin this far above the floor is treated as speech, not noise
+        const float SpeechRatio = 2.5f;      // a bin this far above the floor is treated as speech, not noise
 
         static readonly float[] Shape = MakeWindow();
         readonly float[] input = new float[Window], overlap = new float[Hop], re = new float[Size], im = new float[Size];
@@ -48,7 +48,7 @@ namespace FriendSloppy.Voice
                 // Floor: follows drops quickly, follows rises only slowly, so speech does not raise it.
                 if (frames <= 10) noise[k] = frames == 1 ? power : noise[k] + (power - noise[k]) / frames;
                 else if (smoothed[k] < noise[k]) noise[k] += 0.2f * (smoothed[k] - noise[k]);
-                else if (smoothed[k] < noise[k] * SpeechRatio) noise[k] += 0.05f * (smoothed[k] - noise[k]);
+                else if (smoothed[k] < noise[k] * SpeechRatio) noise[k] += 0.02f * (smoothed[k] - noise[k]);
                 else noise[k] *= NoiseRise;
 
                 float n = noise[k] * OverSubtract;

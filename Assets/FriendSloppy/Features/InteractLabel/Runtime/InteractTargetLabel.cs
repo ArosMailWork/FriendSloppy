@@ -70,7 +70,8 @@ namespace FriendSloppy.Features.InteractLabel
             if (promptText != null)
             {
                 string tip = string.IsNullOrEmpty(target.TooltipMessage) ? fallbackPrompt : target.TooltipMessage;
-                promptText.text = string.Format(promptFormat, tip);
+                // Tooltips are usually full prompts already ("[E] Pick Up", also localised ones): never add a second key hint.
+                promptText.text = tip.Contains("[E]") ? tip : string.Format(promptFormat, tip);
             }
 
             SetVisible(true);

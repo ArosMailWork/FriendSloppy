@@ -42,7 +42,7 @@ by `_OutlineWidth/1000` of view depth, only where stencil != 1, colour `_Outline
 
 ## Target name label (`Features/InteractLabel`, asmdef `FriendSloppy.Features.InteractLabel`)
 `InteractTargetLabel` (on a screen-space canvas object) subscribes to `PlayerFeatureHost.LocalPlayerReady`, gets the local `PlayerInteract` and shows
-`InteractableName` + `[E] <TooltipMessage or "Interact">` in two TMP texts (child `root` toggled; hidden when no target / not `IsInteractable`). Texts, format, offset are serialized fields.
+`InteractableName` + the tooltip in two TMP texts (`[E] ` is added by `promptFormat` only when the tooltip has no "[E]" yet; tooltips are full prompts for the other HUD) (child `root` toggled; hidden when no target / not `IsInteractable`). Texts, format, offset are serialized fields.
 Hold progress is not shown here (use `OnHoldProgressChanged` in the HUD). Remove: delete `Features/InteractLabel/` and the component in the scene (the test scene builder references it: drop `BuildInteractHud` + asmdef entry).
 
 ## Add your own interactable

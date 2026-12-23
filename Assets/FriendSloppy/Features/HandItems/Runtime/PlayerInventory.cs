@@ -4,11 +4,13 @@
 // The server validates slot index and throw numbers. Extend: derive Item for new item behaviour; tune throws in ItemThrowSettings.
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using FriendSloppy.Audio;
 using Mirror;
 using UnityEngine;
 using FriendSloppy.Core;
 using FriendSloppy.Input;
+using FriendSloppy.Networking;
 using FriendSloppy.PlayerFeatures;
 
 namespace FriendSloppy.Features.HandItems
@@ -134,6 +136,23 @@ namespace FriendSloppy.Features.HandItems
         {
             base.OnStartServer();
             for (int i = 0; i < inventorySlotCount; i++) Pockets.Add(null);
+            FriendSloppyNetworkManager.ServerClientDisconnecting += OnServerClientDisconnecting;
+        }
+
+        public override void OnStopServer()
+        {
+            base.OnStopServer();
+            FriendSloppyNetworkManager.ServerClientDisconnecting -= OnServerClientDisconnecting;
+        }
+
+        // Held and pocketed items are children of the player, which is destroyed with its connection: drop them first.
+        private void OnServerClientDisconnecting(NetworkConnectionToClient conn)
+        {
+            if (conn != connectionToClient) return;
+
+            ServerDropHoldingItem();
+            foreach (Item item in new List<Item>(Pockets))
+                if (item) ServerRemoveItemFromPocket(item);
         }
 
         public override void OnStartClient()

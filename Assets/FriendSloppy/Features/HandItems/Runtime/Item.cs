@@ -14,7 +14,6 @@ using UnityEngine.Serialization;
 using FriendSloppy.Core;
 using FriendSloppy.Features.Interact;
 using FriendSloppy.Input;
-using FriendSloppy.Networking;
 using FriendSloppy.PlayerFeatures;
 
 namespace FriendSloppy.Features.HandItems
@@ -294,38 +293,6 @@ namespace FriendSloppy.Features.HandItems
             }
 
             InputEvents.OnUseItemEvent -= TryUseItem;
-        }
-
-        public override void OnStartServer()
-        {
-            base.OnStartServer();
-            PlayerSpawnManager spawnManager = NetworkSingleton<PlayerSpawnManager>.Instance;
-            if (spawnManager != null) spawnManager.OnPlayerLateJoined += ServerOnPlayerLateJoined;
-        }
-
-        public override void OnStopServer()
-        {
-            base.OnStopServer();
-            PlayerSpawnManager spawnManager = NetworkSingleton<PlayerSpawnManager>.Instance;
-            if (spawnManager != null) spawnManager.OnPlayerLateJoined -= ServerOnPlayerLateJoined;
-        }
-
-        [Server]
-        private void ServerOnPlayerLateJoined()
-        {
-            if (!NetworkServer.active)
-            {
-                Debug.LogWarning("[Server] function 'System.Void Item::ServerOnPlayerLateJoined()' called when server was not active");
-                return;
-            }
-
-            if (!Holder) return;
-
-            bool wasInPocket = isInPocket;
-            SetPickedUp(Holder);
-            RpcPickup(Holder);
-            OnPickedUp(Holder);
-            if (!wasInPocket) ServerHandEnter(Holder);
         }
 
         /// <summary>Client that joined after the pick-up (no Rpc is replayed): put the item back in the hand or pocket.</summary>

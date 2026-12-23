@@ -43,7 +43,8 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 E on item -> Item.OnInteract (needs inventory.CanPickUp) -> CmdOnInteract -> Item.ServerOnInteract -> ServerPickup
    Holder SyncVar, inventory.ServerAddItem (holdingItem SyncVar) -> RpcPickup (parent to hand, kinematic, colliders off)
    client hook OnHoldingItemChanged -> TryClaimHands + speed multiplier + HUD events
-late join (client OnStartClient of PlayerInventory) -> Item.ClientRestoreHeld for the held and pocketed items (Rpcs are not replayed)
+late join (client OnStartClient of PlayerInventory) -> Item.ClientRestoreHeld for the held and pocketed items (Rpcs are not replayed; the server does nothing)
+holder's client leaves or dies -> PlayerInventory (FriendSloppyNetworkManager.ServerClientDisconnecting) drops held + pocketed items before the player is destroyed
 1/2/3 or scroll -> CmdSelectSlot(slot) -> server swaps hand/pocket, ServerHandEnter/Exit
 left mouse -> Item.TryUseItem -> OnUseItem locally + CmdUseItem -> RpcUseItem (other clients)
 Throw release -> CmdThrowItem(vel, dir, force, torque) -> clamps -> Item.ServerThrow ; CmdOnItemThrown -> RpcOnItemThrown (SFX)

@@ -41,6 +41,10 @@ namespace FriendSloppy.Networking
 
         private bool _holdSceneActivation;
 
+        // Domain reload is disabled in Play mode.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => ServerClientDisconnecting = null;
+
         /// <summary>
         /// While true, the scene load started by Mirror stays at 90% (allowSceneActivation = false) so the old scene stays
         /// visible. Set it to true inside a <see cref="SceneChangeStarted"/> handler, back to false once the screen is covered.

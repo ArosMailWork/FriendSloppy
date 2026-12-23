@@ -28,6 +28,10 @@ namespace FriendSloppy.Networking
 
         /// <summary>Raised when a scene load that should be covered by a loading screen starts (server/host or client). Argument = scene name.</summary>
         public event Action<string> SceneChangeStarted;
+        /// <summary>Raised on the client (also the host) once it is connected.</summary>
+        public event Action ClientConnected;
+        /// <summary>Raised whenever the client (also the host's) stops: leave, shutdown, failed or lost connection.</summary>
+        public event Action ClientStopped;
         /// <summary>Raised on the client when the connection to the server ended.</summary>
         public event Action ClientDisconnected;
         /// <summary>Server only: raised just BEFORE Mirror destroys the objects owned by a disconnecting client, so features can hand owned props back to the server.</summary>
@@ -152,6 +156,18 @@ namespace FriendSloppy.Networking
         }
 
         // ---- connection hooks (client) ----
+
+        public override void OnClientConnect()
+        {
+            base.OnClientConnect();
+            ClientConnected?.Invoke();
+        }
+
+        public override void OnStopClient()
+        {
+            base.OnStopClient();
+            ClientStopped?.Invoke();
+        }
 
         public override void OnClientDisconnect()
         {

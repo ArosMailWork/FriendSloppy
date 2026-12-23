@@ -6,7 +6,12 @@
         "FriendSloppy.Lobby",
         "FriendSloppy.SceneFlow",
         "Mirror",
-        "UniTask"
+        "UniTask",
+        "FriendSloppy.Input",
+        "FriendSloppy.UI.Settings",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

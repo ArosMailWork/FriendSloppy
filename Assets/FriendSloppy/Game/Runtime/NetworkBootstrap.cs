@@ -1,34 +1,57 @@
 using System;
 using FriendSloppy.Lobby;
 using FriendSloppy.Networking;
+using FriendSloppy.UI.Settings;
 using Mirror;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace FriendSloppy.Game
 {
     /// <summary>
     /// Entry point for starting / joining / leaving a session. Lives on the NetworkManager object (Menu scene) next to
-    /// <see cref="SteamLobbyService"/>. KCP = direct IP (LAN, ParrelSync). Steam = lobby, then FizzySteamworks with the
-    /// host SteamID64 as address. The online scene is loaded by Mirror (NetworkManager.onlineScene).
+    /// <see cref="SteamLobbyService"/>. KCP = direct IP (LAN, ParrelSync). Steam = lobby first; the host presses Start,
+    /// members connect over FizzySteamworks with the host SteamID64 as address. The online scene is loaded by Mirror.
+    /// The NetworkManager object is recreated on every return to the menu, so <see cref="Status"/> and a pending
+    /// invite are static.
     /// </summary>
     public class NetworkBootstrap : MonoBehaviour
     {
-        private enum Pending { None, HostSteam, JoinSteam }
-
         public static NetworkBootstrap Instance { get; private set; }
+
+        /// <summary>Progress / error text for the menu.</summary>
+        public static string Status { get; private set; } = "";
+        public static bool StatusIsError { get; private set; }
+
+        private static ulong s_pendingJoin; // invite accepted while it could not be followed yet
+        private static bool s_launchArgumentsRead;
+
+        // Domain reload is disabled in Play mode.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+            Status = "";
+            StatusIsError = false;
+            s_pendingJoin = 0;
+            s_launchArgumentsRead = false;
+        }
 
         [SerializeField] private FriendSloppyNetworkManager manager;
         [SerializeField] private SteamLobbyService lobby;
 
-        /// <summary>Human readable progress / error text for a UI label.</summary>
-        public event Action<string> StatusChanged;
+        private bool _connecting, _connected, _leaving;
+        private string _error;
 
-        private Pending _pending;
-
+        public SteamLobbyService Lobby => lobby;
         public bool IsRunning => NetworkServer.active || NetworkClient.active;
+        public bool IsBusy => _connecting || s_pendingJoin != 0 || (lobby != null && lobby.IsBusy);
 
         private void Awake()
         {
+            // A duplicate Network object (its NetworkManager destroys itself) must not take over.
+            if (NetworkManager.singleton != null && NetworkManager.singleton.gameObject != gameObject) return;
+
             Instance = this;
             if (manager == null) manager = GetComponent<FriendSloppyNetworkManager>();
             if (lobby == null) lobby = GetComponent<SteamLobbyService>();
@@ -36,167 +59,227 @@ namespace FriendSloppy.Game
 
         private void OnEnable()
         {
+            EscapeMenu.LeaveConfirmed += OnLeaveConfirmed;
             if (lobby != null)
             {
                 lobby.LobbyEntered += OnLobbyEntered;
+                lobby.LobbyChanged += OnLobbyChanged;
                 lobby.LobbyFailed += OnLobbyFailed;
+                lobby.InviteAccepted += OnInviteAccepted;
             }
 
             if (manager != null)
             {
-                manager.ClientDisconnected += OnClientDisconnected;
+                manager.ClientConnected += OnClientConnected;
+                manager.ClientStopped += OnClientStopped;
                 manager.ClientErrored += OnClientErrored;
             }
         }
 
         private void OnDisable()
         {
+            EscapeMenu.LeaveConfirmed -= OnLeaveConfirmed;
             if (lobby != null)
             {
                 lobby.LobbyEntered -= OnLobbyEntered;
+                lobby.LobbyChanged -= OnLobbyChanged;
                 lobby.LobbyFailed -= OnLobbyFailed;
+                lobby.InviteAccepted -= OnInviteAccepted;
             }
 
             if (manager != null)
             {
-                manager.ClientDisconnected -= OnClientDisconnected;
+                manager.ClientConnected -= OnClientConnected;
+                manager.ClientStopped -= OnClientStopped;
                 manager.ClientErrored -= OnClientErrored;
             }
         }
+
+        private void Start()
+        {
+            if (s_launchArgumentsRead) return;
+            s_launchArgumentsRead = true;
+            s_pendingJoin = LobbyCode.FromLaunchArguments(Environment.GetCommandLineArgs());
+        }
+
+        private void Update() => FollowPendingJoin();
 
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
         }
 
-        // ---- public API (uGUI buttons go through MainMenuController) ----
+        // ---- public API (the menu) ----
 
         public void HostLan()
         {
             if (!CanStart() || !manager.SelectTransport(NetworkTransportKind.Kcp)) return;
+
+            lobby.LeaveLobby();
             SetStatus("Hosting (LAN)...");
-            manager.StartHost();
+            try
+            {
+                manager.StartHost();
+            }
+            catch (System.Net.Sockets.SocketException e)
+            {
+                Debug.LogWarning($"[NetworkBootstrap] {e.Message}");
+                manager.StopHost();
+                SetStatus("Could not host on LAN: the port is already in use.", true);
+            }
         }
 
         public void JoinLan(string ip)
         {
+            if (!CanStart() || !manager.SelectTransport(NetworkTransportKind.Kcp)) return;
+
+            lobby.LeaveLobby();
+            ip = string.IsNullOrWhiteSpace(ip) ? "localhost" : ip.Trim();
+            SetStatus($"Connecting to {ip}...");
+            Connect(ip);
+        }
+
+        /// <summary>Creates a Steam lobby; the game starts later with <see cref="StartGame"/>.</summary>
+        public void CreateLobby(bool friendsOnly)
+        {
             if (!CanStart()) return;
 
-            ip = string.IsNullOrWhiteSpace(ip) ? "localhost" : ip.Trim();
-            if (!manager.SelectTransport(NetworkTransportKind.Kcp)) return;
-
-            manager.networkAddress = ip;
-            SetStatus($"Connecting to {ip}...");
-            manager.StartClient();
+            SetStatus("Creating lobby...");
+            lobby.CreateLobby(friendsOnly);
         }
 
-        public void HostSteam()
+        /// <summary>Join code or numeric lobby id.</summary>
+        public void Join(string codeOrId)
         {
-            if (!CanStart() || !CanUseSteam()) return;
+            if (!CanStart()) return;
 
-            _pending = Pending.HostSteam;
-            SetStatus("Creating Steam lobby...");
-            lobby.CreateLobby();
+            if (!LobbyCode.TryParse(codeOrId, out string code, out ulong id))
+            {
+                SetStatus($"Enter a {LobbyCode.Length}-character code or a numeric lobby id.", true);
+                return;
+            }
+
+            SetStatus("Joining lobby...");
+            if (code != null) lobby.JoinByCode(code);
+            else lobby.JoinLobby(id);
         }
 
-        public void JoinSteam(ulong lobbyId)
+        /// <summary>Host of the lobby: start the server, then tell the members to connect.</summary>
+        public void StartGame()
         {
-            if (!CanStart() || !CanUseSteam()) return;
+            if (!CanStart() || !lobby.IsHost || !manager.SelectTransport(NetworkTransportKind.Steam)) return;
 
-            _pending = Pending.JoinSteam;
-            SetStatus("Joining Steam lobby...");
-            lobby.JoinLobby(lobbyId);
+            SetStatus("Starting...");
+            manager.StartHost();
+            if (NetworkServer.active && manager.transport.ServerActive())
+            {
+                lobby.MarkStarted();
+                return;
+            }
+
+            _leaving = true;
+            manager.StopHost();
+            SetStatus("Could not start the Steam server. See the log.", true);
         }
 
-        /// <summary>Opens the Steam overlay to invite friends to the current lobby (host).</summary>
-        public void InviteFriends()
-        {
-            if (lobby != null) lobby.OpenInviteDialog();
-        }
+        /// <summary>Opens the Steam overlay to invite friends to the current lobby.</summary>
+        public void InviteFriends() => lobby.OpenInviteDialog();
 
         /// <summary>Stops host / client / server and leaves the Steam lobby. Mirror returns to NetworkManager.offlineScene.</summary>
         public void Leave()
         {
-            _pending = Pending.None;
-            if (lobby != null) lobby.LeaveLobby();
+            _leaving = IsRunning;
+            _connecting = false;
+            lobby.LeaveLobby();
+            SetStatus("");
 
-            if (manager == null) return;
-            if (NetworkServer.active && NetworkClient.isConnected) manager.StopHost();
+            if (NetworkServer.active && NetworkClient.active) manager.StopHost();
             else if (NetworkServer.active) manager.StopServer();
             else if (NetworkClient.active) manager.StopClient();
         }
 
         // ---- internals ----
 
-        private bool CanStart()
+        private bool CanStart() => manager != null && lobby != null && !IsRunning && !IsBusy;
+
+        private void Connect(string address)
         {
-            if (manager == null)
-            {
-                SetStatus("No FriendSloppyNetworkManager assigned.");
-                return false;
-            }
-
-            if (IsRunning || _pending != Pending.None)
-            {
-                SetStatus("Already starting or running a session.");
-                return false;
-            }
-
-            return true;
+            _connecting = true;
+            manager.networkAddress = address;
+            manager.StartClient();
         }
 
-        private bool CanUseSteam()
+        private void FollowPendingJoin()
         {
-            if (lobby == null || !SteamManager.Initialized)
-            {
-                SetStatus("Steam is not available (is the Steam client running?).");
-                return false;
-            }
+            if (s_pendingJoin == 0 || manager == null || IsRunning || _connecting || lobby.IsBusy) return;
+            // Wait until Mirror is back in the menu scene.
+            if (NetworkManager.loadingSceneAsync != null || SceneManager.GetActiveScene().path != manager.offlineScene) return;
 
-            return true;
+            ulong id = s_pendingJoin;
+            s_pendingJoin = 0;
+            SetStatus("Joining lobby...");
+            lobby.JoinLobby(id);
         }
 
-        // Fires for the creator (isLocalHost) and for joiners, including invites accepted from the Steam overlay.
-        private void OnLobbyEntered(ulong lobbyId, ulong hostSteamId, bool isLocalHost)
+        private void OnInviteAccepted(ulong lobbyId)
         {
-            if (IsRunning) return;
-            if (manager == null || !manager.SelectTransport(NetworkTransportKind.Steam)) return;
+            if (lobby.CurrentLobbyId == lobbyId) return;
 
-            if (isLocalHost)
+            if (IsRunning) Leave();
+            s_pendingJoin = lobbyId;
+        }
+
+        private void OnLeaveConfirmed() => _leaving = true;
+
+        private void OnLobbyEntered(ulong lobbyId, ulong hostSteamId, bool isLocalHost) => SetStatus("");
+
+        // Members: follow the host into the game, or go back when the host left before starting.
+        private void OnLobbyChanged()
+        {
+            if (!lobby.InLobby || lobby.IsHost || IsRunning) return;
+
+            if (!lobby.HostPresent)
             {
-                if (_pending != Pending.HostSteam) return;
-                _pending = Pending.None;
-                SetStatus($"Lobby {lobbyId} created. Hosting...");
-                manager.StartHost();
+                lobby.LeaveLobby();
+                SetStatus("The host left the lobby.", true);
             }
-            else
+            else if (lobby.Started && manager.SelectTransport(NetworkTransportKind.Steam))
             {
-                _pending = Pending.None;
-                SetStatus($"Connecting to host {hostSteamId}...");
-                manager.networkAddress = hostSteamId.ToString();
-                manager.StartClient();
+                SetStatus("Connecting to the host...");
+                Connect(lobby.HostSteamId.ToString());
             }
         }
 
-        private void OnLobbyFailed(string message)
+        private void OnLobbyFailed(string message) => SetStatus(message, true);
+
+        private void OnClientConnected()
         {
-            _pending = Pending.None;
-            SetStatus(message);
+            _connecting = false;
+            _connected = true;
+            SetStatus("");
         }
 
-        private void OnClientDisconnected()
+        private void OnClientStopped()
         {
-            _pending = Pending.None;
+            bool hosting = NetworkServer.active;
+            string reason = _leaving || (hosting && _connected) ? "You left the game."
+                : _connected ? "The host closed the game or the connection was lost."
+                : "Could not connect to the host." + (_error != null ? $" ({_error})" : "");
+            bool isError = !_leaving && !hosting;
+
+            _connecting = _connected = _leaving = false;
+            _error = null;
             if (lobby != null) lobby.LeaveLobby();
-            SetStatus("Disconnected.");
+            SetStatus(reason, isError);
         }
 
-        private void OnClientErrored(string message) => SetStatus($"Network error: {message}");
+        private void OnClientErrored(string message) => _error = message;
 
-        private void SetStatus(string text)
+        private static void SetStatus(string text, bool isError = false)
         {
-            Debug.Log($"[NetworkBootstrap] {text}");
-            StatusChanged?.Invoke(text);
+            if (text.Length > 0) Debug.Log($"[NetworkBootstrap] {text}");
+            Status = text;
+            StatusIsError = isError;
         }
     }
 }

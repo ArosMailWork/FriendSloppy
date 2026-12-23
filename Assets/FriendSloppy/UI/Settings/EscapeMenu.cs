@@ -14,6 +14,9 @@ namespace FriendSloppy.UI.Settings
     [RequireComponent(typeof(MenuStyle), typeof(ConfirmDialog), typeof(SettingsMenu))]
     public class EscapeMenu : MonoBehaviour
     {
+        /// <summary>Raised when the player confirmed "Leave", before the session is stopped.</summary>
+        public static event System.Action LeaveConfirmed;
+
         private MenuStyle _style;
         private ConfirmDialog _confirm;
         private SettingsMenu _settings;
@@ -98,6 +101,7 @@ namespace FriendSloppy.UI.Settings
             _confirm.Show("Leave the game and go back to the start?", "Leave", "Cancel", () =>
             {
                 Close();
+                LeaveConfirmed?.Invoke();
                 if (NetworkServer.active && NetworkClient.isConnected) NetworkManager.singleton.StopHost();
                 else if (NetworkClient.isConnected || NetworkClient.active) NetworkManager.singleton.StopClient();
                 else if (NetworkServer.active) NetworkManager.singleton.StopServer();

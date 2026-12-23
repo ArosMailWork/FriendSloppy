@@ -1,0 +1,30 @@
+{
+    "name": "FriendSloppy.Game.Editor",
+    "rootNamespace": "FriendSloppy.Game.Editor",
+    "references": [
+        "FriendSloppy.Game",
+        "FriendSloppy.Lobby",
+        "FriendSloppy.Networking",
+        "FriendSloppy.SceneFlow",
+        "FriendSloppy.UI.Settings",
+        "FriendSloppy.Voice",
+        "FMODUnity",
+        "Mirror",
+        "Mirror.Transports",
+        "FizzySteamworks",
+        "Unity.InputSystem",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

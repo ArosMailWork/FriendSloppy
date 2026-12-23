@@ -17,6 +17,7 @@ using FriendSloppy.Features.ThrowChargeHud;
 using FriendSloppy.Features.InteractLabel;
 using FriendSloppy.Features.Ping;
 using FriendSloppy.Features.VoiceIcons;
+using FriendSloppy.Game;
 using FriendSloppy.Features.Weapons;
 using FriendSloppy.Input;
 using FriendSloppy.Networking;
@@ -492,6 +493,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildHandBall();
             BuildBat();
             BuildNetworkManager(playerPrefab);
+            BuildSessionManagers();
             BuildVoice(cam);
             BuildInteractHud();
             BuildMenus();
@@ -960,8 +962,22 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             cam.gameObject.AddComponent<FMODUnity.StudioListener>(); // 3D voice is heard from the camera
             var manager = new GameObject("VoiceChatManager");
             manager.AddComponent<VoiceChatManager>();
-            SetObject(manager.AddComponent<VoiceHudIcon>(), "font", LoadFont("Rolade-Bold"));
+            // Own object: after the main menu a VoiceChatManager already exists and this scene's one destroys itself.
+            var icon = new GameObject("VoiceHudIcon");
+            SetObject(icon.AddComponent<VoiceHudIcon>(), "font", LoadFont("Rolade-Bold"));
             Report.Add("Voice: VoiceChatManager + VoiceHudIcon + StudioListener; VoicePlayer + VoiceSpeakingIcon on FPSPlayer (hold the voice key to talk)");
+        }
+
+        /// <summary>
+        /// Server objects of the online session. Under the main menu (FriendSloppyNetworkManager) they spawn the players and run
+        /// the game state; under this scene's plain NetworkManager nothing calls the spawn manager, so they stay idle.
+        /// </summary>
+        private static void BuildSessionManagers()
+        {
+            var go = new GameObject("Managers");
+            go.AddComponent<NetworkIdentity>();
+            go.AddComponent<PlayerSpawnManager>();
+            go.AddComponent<GameManager>();
         }
 
         private static void BuildNetworkManager(GameObject playerPrefab)

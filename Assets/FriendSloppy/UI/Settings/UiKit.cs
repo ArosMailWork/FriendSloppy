@@ -10,7 +10,7 @@ namespace FriendSloppy.UI.Settings
 {
     /// <summary>Fades a panel (CanvasGroup) in/out with unscaled time and deactivates it at the end.</summary>
     [RequireComponent(typeof(CanvasGroup))]
-    internal class FadePanel : MonoBehaviour
+    public class FadePanel : MonoBehaviour
     {
         private const float Speed = 8f; // alpha per second
         private CanvasGroup _group;
@@ -40,7 +40,7 @@ namespace FriendSloppy.UI.Settings
         }
     }
 
-    internal static class UiKit
+    public static class UiKit
     {
         public static readonly Color Dim = new Color(0f, 0f, 0f, 0.6f);
         public static readonly Color Panel = new Color(0.07f, 0.08f, 0.11f, 0.94f);
@@ -155,6 +155,35 @@ namespace FriendSloppy.UI.Settings
             b.colors = c;
             c.fadeDuration = 0.08f; // soft hover / pressed transitions from here on
             b.colors = c;
+        }
+
+        /// <summary>One-line text field with a dimmed placeholder.</summary>
+        public static TMP_InputField MakeInput(Transform parent, string placeholder, TMP_FontAsset font, float fontSize)
+        {
+            Image bg = Box(parent, "Input", new Color(1f, 1f, 1f, 0.1f));
+            bg.gameObject.SetActive(false); // TMP_InputField must find its texts when it is first enabled
+            var input = bg.gameObject.AddComponent<TMP_InputField>();
+            input.targetGraphic = bg;
+
+            RectTransform area = NewRect("Text Area", bg.transform);
+            Place(area, Vector2.zero, Vector2.one, new Vector2(18f, 4f), new Vector2(-18f, -4f));
+            area.gameObject.AddComponent<RectMask2D>();
+            var hint = (TextMeshProUGUI)Label(area, placeholder, font, fontSize, Muted);
+            var text = (TextMeshProUGUI)Label(area, "", font, fontSize, TextColor);
+            foreach (TextMeshProUGUI t in new[] { hint, text })
+            {
+                t.textWrappingMode = TextWrappingModes.NoWrap;
+                t.overflowMode = TextOverflowModes.Overflow;
+                Stretch(t.rectTransform);
+            }
+
+            input.textViewport = area;
+            input.textComponent = text;
+            input.placeholder = hint;
+            input.fontAsset = font != null ? font : text.font;
+            input.pointSize = fontSize;
+            bg.gameObject.SetActive(true);
+            return input;
         }
 
         public static Slider MakeSlider(Transform parent, float min, float max)

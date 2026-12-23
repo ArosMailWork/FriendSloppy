@@ -8,6 +8,7 @@
         "FriendSloppy.PlayerFeatures",
         "FriendSloppy.Input",
         "FriendSloppy.Networking",
+        "FriendSloppy.Game",
         "FriendSloppy.Features.Interact",
         "FriendSloppy.Features.InteractLabel",
         "FriendSloppy.Features.Ping",

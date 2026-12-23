@@ -12,13 +12,16 @@ namespace FriendSloppy.Game
     /// Mirror loads the scene in Single mode, which would unload a loading *scene*, so this uses a
     /// <see cref="LoadingUIController"/> that lives under the NetworkManager object (persistent) instead of a SceneTransitionPlan.
     /// Order: cover screen -> let Mirror's load finish (held at 90% until covered) -> wait for the local player to spawn -> fade out.
-    /// Requires <see cref="SceneDirector.Instance"/> (created by the Bootstrap stage); without it scenes load uncovered.
+    /// Uses <see cref="SceneDirector.Instance"/> (Bootstrap stage), or loads <c>director</c> when the game starts in the menu.
+    /// The loading UI object is only active while loading: an invisible cover would still swallow every click.
     /// </summary>
     public class NetworkLoadingBridge : MonoBehaviour
     {
         [SerializeField] private FriendSloppyNetworkManager manager;
         [Tooltip("Must be a child of the NetworkManager object so it survives the scene change.")]
         [SerializeField] private LoadingUIController loadingUI;
+        [Tooltip("Used when no Bootstrap stage created SceneDirector.Instance.")]
+        [SerializeField] private SceneDirector director;
         [Tooltip("Max seconds to wait for the scene to load / the local player to spawn before the screen is revealed anyway.")]
         [SerializeField] private float revealTimeout = 30f;
 
@@ -29,6 +32,8 @@ namespace FriendSloppy.Game
             if (manager == null) manager = GetComponent<FriendSloppyNetworkManager>();
             if (loadingUI != null && loadingUI.transform.root != transform.root)
                 Debug.LogWarning("[NetworkLoadingBridge] LoadingUIController is not under the NetworkManager root; it will be destroyed by the scene change.", this);
+            if (loadingUI != null) loadingUI.gameObject.SetActive(false);
+            if (SceneDirector.Instance == null && director != null) director.Load().Forget();
         }
 
         private void OnEnable()
@@ -65,6 +70,7 @@ namespace FriendSloppy.Game
             try
             {
                 // LoadingUIController subscribes to the progress in OnEnable, which may have run before SceneDirector existed.
+                loadingUI.gameObject.SetActive(true);
                 loadingUI.enabled = false;
                 loadingUI.enabled = true;
 
@@ -86,6 +92,7 @@ namespace FriendSloppy.Game
 
                 progress.UpdateProgress(1f);
                 await loadingUI.HideAsync();
+                loadingUI.gameObject.SetActive(false);
             }
             catch (OperationCanceledException)
             {

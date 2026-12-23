@@ -1,7 +1,7 @@
 // Receive side of one speaker: puts packets back in order, waits just long enough to ride out network jitter (grows fast,
 // shrinks slowly), rebuilds a lost packet from the next one (in-band FEC) and hides other lost or late ones with Opus
-// concealment that fades out. Push() on the main thread,
-// Read() on the audio thread.
+// concealment that fades out. Plays up to 0.5 % faster or slower to follow the sender's clock. Push() on the main
+// thread, Read() on the audio thread.
 using System;
 using System.Collections.Generic;
 
@@ -17,6 +17,10 @@ namespace FriendSloppy.Voice
         const int MaxExcessMs = 60;       // this much above the target delay: skip a frame to catch up
         const int BurstGap = 10;          // a hole of more frames than this is a new talk burst
         const int Fade = 240;             // 5 ms fade after silence
+        const float MaxStretch = 0.005f;  // largest speed change (0.5 % is not heard as a pitch change)
+        const float StretchPerMs = 0.0005f; // speed change per ms of queue above or below the target
+        const float DeadZoneMs = 10f;     // the queue moves in 20 ms steps: leave this much alone
+        const float Smoothing = 0.02f;    // share of the newest queue length in the average (about 1 s)
 
         readonly object gate = new object();
         readonly IVoiceDecoder decoder = VoiceCodec.CreateDecoder();
@@ -27,10 +31,14 @@ namespace FriendSloppy.Voice
         int offsetCount, offsetPos, pcmCount, pcmPos, concealed;
         long expected = long.MinValue, waitingSince;
         bool playing;
+        float queuedMs, speed = 1f, phase = 1f;
+        float s0, s1, s2, s3; // the last four samples, for reading between them
         float level; // gain at the end of the last output; below 1 the next real audio ramps up from it
 
         /// <summary>Delay currently aimed for.</summary>
         public int TargetDelayMs { get; private set; } = MinDelayMs;
+        /// <summary>Playback speed in use: above 1 when the sender's clock runs fast and audio piles up.</summary>
+        public float Speed { get { lock (gate) return speed; } }
         /// <summary>Audio waiting to be played.</summary>
         public int BufferedMs { get { lock (gate) return queue.Count * 20; } }
 
@@ -63,22 +71,35 @@ namespace FriendSloppy.Voice
                 int done = 0;
                 while (done < count)
                 {
-                    if (pcmPos >= pcmCount)
+                    for (; phase >= 1f; phase -= 1f)
                     {
-                        if (!DecodeNext(now))
+                        if (pcmPos >= pcmCount)
                         {
-                            Array.Clear(output, done, count - done);
-                            level = 0f;
-                            return;
+                            if (!DecodeNext(now))
+                            {
+                                Array.Clear(output, done, count - done);
+                                level = s0 = s1 = s2 = s3 = 0f;
+                                return;
+                            }
+                            limiter.Process(pcm, pcmCount);
                         }
-                        limiter.Process(pcm, pcmCount);
+                        s0 = s1; s1 = s2; s2 = s3; s3 = pcm[pcmPos++];
                     }
-                    int n = Math.Min(count - done, pcmCount - pcmPos);
-                    Array.Copy(pcm, pcmPos, output, done, n);
-                    pcmPos += n;
-                    done += n;
+                    // Cubic (Catmull-Rom) between s1 and s2; at speed 1 and phase 0 this is s1 itself.
+                    output[done++] = s1 + 0.5f * phase * (s2 - s0 + phase * (2f * s0 - 5f * s1 + 4f * s2 - s3
+                                     + phase * (3f * (s1 - s2) + s3 - s0)));
+                    phase += speed;
                 }
             }
+        }
+
+        // Too much or too little waiting on average means the two clocks differ: play slightly faster or slower.
+        void FollowClock()
+        {
+            queuedMs += (queue.Count * 20 - queuedMs) * Smoothing;
+            float off = queuedMs - TargetDelayMs;
+            off = off > DeadZoneMs ? off - DeadZoneMs : off < -DeadZoneMs ? off + DeadZoneMs : 0f;
+            speed = 1f + Math.Max(-MaxStretch, Math.Min(MaxStretch, off * StretchPerMs));
         }
 
         bool DecodeNext(long now)
@@ -92,10 +113,13 @@ namespace FriendSloppy.Voice
                 expected = queue.Keys[0];
                 concealed = 0;
                 level = 0f;
+                queuedMs = TargetDelayMs;
+                speed = 1f;
             }
 
             while (queue.Count > 0 && queue.Keys[0] < expected) queue.RemoveAt(0);
 
+            FollowClock();
             if (queue.Count == 0)
             {
                 // Late or end of speech: conceal without moving on, so a late packet still plays.

@@ -12,7 +12,7 @@ namespace FriendSloppy.Settings.Tests
         const long Ms = TimeSpan.TicksPerMillisecond;
 
         /// <summary>Sends a tone through the buffer over a fake network and returns what is heard.</summary>
-        public static float[] Play(float loss, int jitterMs, int seconds = 6)
+        public static float[] Play(float loss, int jitterMs, int seconds = 6, double drift = 0, VoiceJitterBuffer buffer = null)
         {
             var random = new Random(3);
             var encoder = new VoiceCodec.EncodeFilter();
@@ -26,15 +26,15 @@ namespace FriendSloppy.Settings.Tests
                 long sent = 1000000 * Ms + f * 20 * Ms;
                 AudioFrame p = encoder.Run(new AudioFrame { timestamp = sent, frequency = 48000, channelCount = 1, samples = bytes });
                 if (random.NextDouble() >= loss)
-                    arrivals.Add((sent + (long)((30 + (random.NextDouble() * 2 - 1) * jitterMs) * Ms), p.timestamp, p.samples));
+                    arrivals.Add((sent + (long)(f * 20 * drift * Ms) + (long)((30 + (random.NextDouble() * 2 - 1) * jitterMs) * Ms), p.timestamp, p.samples));
             }
             arrivals = arrivals.OrderBy(a => a.at).ToList();
 
-            var buffer = new VoiceJitterBuffer();
+            buffer ??= new VoiceJitterBuffer();
             var heard = new List<float>();
             var block = new float[480];
             int next = 0;
-            for (long now = arrivals[0].at; heard.Count < seconds * 48000; now += 10 * Ms)
+            for (long now = arrivals[0].at; heard.Count < seconds * 48000 && (drift == 0 || next < arrivals.Count); now += 10 * Ms)
             {
                 while (next < arrivals.Count && arrivals[next].at <= now)
                 {
@@ -59,6 +59,19 @@ namespace FriendSloppy.Settings.Tests
                 largestStep = Math.Max(largestStep, Math.Abs(x[i] - x[i - 1]));
             }
             longestGapMs = longest / 48f;
+        }
+
+        // drift > 0: the sender's clock is slow (packets arrive further apart than the audio they hold), < 0: fast.
+        [TestCase(0.003)]
+        [TestCase(-0.003)]
+        public void ClockDriftIsFollowedWithoutGapsOrSkips(double drift)
+        {
+            var buffer = new VoiceJitterBuffer();
+            Measure(Play(0f, 0, 60, drift, buffer), out float gap, out float step);
+            UnityEngine.Debug.Log($"drift {drift}: longest gap {gap:0} ms, largest step {step:0.000}, buffered {buffer.BufferedMs} ms, speed {buffer.Speed:0.0000}");
+            Assert.That(gap, Is.LessThanOrEqualTo(5f));
+            Assert.That(step, Is.LessThan(0.012f), "a skipped frame shows up as a jump");
+            Assert.That(buffer.BufferedMs, Is.LessThanOrEqualTo(buffer.TargetDelayMs + 20), "audio must not pile up"); // 180 ms without correction
         }
 
         // A 0.3 tone of 220 Hz moves at most 0.0086 per sample; a click is a jump of many times that.

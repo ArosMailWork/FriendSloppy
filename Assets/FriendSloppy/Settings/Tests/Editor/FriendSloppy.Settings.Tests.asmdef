@@ -5,6 +5,7 @@
         "FriendSloppy.Settings",
         "FriendSloppy.Voice",
         "Adrenak.UniVoice.Runtime",
+        "Concentus-Unity.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

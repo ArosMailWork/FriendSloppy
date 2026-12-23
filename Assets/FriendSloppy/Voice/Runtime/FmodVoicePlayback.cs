@@ -8,7 +8,7 @@ using Debug = UnityEngine.Debug;
 namespace FriendSloppy.Voice
 {
     /// <summary>
-    /// Plays ONE remote speaker through FMOD Core: decoded PCM (fed from UniVoice) -> ring buffer -> FMOD user
+    /// Plays ONE remote speaker through FMOD Core: Opus packets (fed from UniVoice) -> jitter buffer -> FMOD user
     /// stream sound (pcmreadcallback) on the shared "Voice" channel group -> optional DSP chain.
     /// Everything except the PCM read callback runs on the Unity main thread.
     /// </summary>
@@ -16,10 +16,11 @@ namespace FriendSloppy.Voice
     {
         // ---- shared "Voice" channel group ----------------------------------------------------------------------
         static ChannelGroup voiceGroup;
+        static DSP limiter;
         static float groupVolume = 1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { voiceGroup = default; groupVolume = 1f; }
+        static void ResetStatics() { voiceGroup = default; limiter = default; groupVolume = 1f; }
 
         public static bool IsFmodReady => RuntimeManager.IsInitialized;
 
@@ -32,6 +33,7 @@ namespace FriendSloppy.Voice
                 {
                     RuntimeManager.CoreSystem.createChannelGroup("Voice", out voiceGroup);
                     voiceGroup.setVolume(groupVolume);
+                    AddLimiter();
                 }
                 return voiceGroup;
             }
@@ -43,10 +45,23 @@ namespace FriendSloppy.Voice
             if (voiceGroup.hasHandle()) voiceGroup.setVolume(volume);
         }
 
+        // Several loud speakers at once (or voice volume above 100 %) must not clip.
+        static void AddLimiter()
+        {
+            if (RuntimeManager.CoreSystem.createDSPByType(DSP_TYPE.LIMITER, out limiter) != RESULT.OK) return;
+            limiter.setParameterFloat((int)DSP_LIMITER.CEILING, -1f);
+            voiceGroup.addDSP(CHANNELCONTROL_DSP_INDEX.HEAD, limiter);
+        }
+
         /// <summary>Releases the shared group (call when the manager is destroyed).</summary>
         public static void ReleaseGroup()
         {
-            if (voiceGroup.hasHandle()) voiceGroup.release();
+            if (voiceGroup.hasHandle())
+            {
+                if (limiter.hasHandle()) { voiceGroup.removeDSP(limiter); limiter.release(); }
+                voiceGroup.release();
+            }
+            limiter = default;
             voiceGroup = default;
         }
 
@@ -67,41 +82,25 @@ namespace FriendSloppy.Voice
 
                 int wanted = (int)(dataLen / sizeof(float));
                 if (self.callbackScratch.Length < wanted) self.callbackScratch = new float[wanted]; // rare, grows once
-                PcmRingBuffer ring = self.ring;
-                // Pre-buffer: stay silent until enough audio is queued (absorbs network jitter), and again after an underrun.
-                if (!self.primed && ring.Count >= self.prebufferSamples) self.primed = true;
-                int got = self.primed ? ring.Read(self.callbackScratch, wanted) : 0;
-                if (got < wanted)
-                {
-                    Array.Clear(self.callbackScratch, got, wanted - got); // underrun = silence
-                    self.primed = false;
-                }
+                self.jitter.Read(self.callbackScratch, wanted, DateTime.UtcNow.Ticks);
                 Marshal.Copy(self.callbackScratch, 0, data, wanted);
             }
             catch (Exception) { /* never let managed exceptions cross into native FMOD */ }
             return RESULT.OK;
         }
 
-        // Full volume up to the min distance, natural (inverse) fading after it, silent from the max distance on.
-        const MODE Rolloff = MODE._3D_INVERSETAPEREDROLLOFF;
-
         // ---- instance ---------------------------------------------------------------------------------------------
+        const int StreamRate = VoiceCodec.SampleRate;
         readonly VoiceFxChain fx = new VoiceFxChain();
-        readonly float prebufferSeconds, maxBufferedSeconds;
-        PcmRingBuffer ring = new PcmRingBuffer(1 << 17); // replaced when the stream is restarted
+        readonly VoiceJitterBuffer jitter = new VoiceJitterBuffer();
         float[] callbackScratch = new float[2048];
-        float[] monoScratch = new float[2048];
 
         GCHandle selfHandle;
         Sound sound;
         Channel channel;
-        bool started, globalMode, disposed;
-        int streamFrequency, prebufferSamples;
-        volatile bool primed; // touched by the FMOD thread while the stream runs
+        bool started, disposed;
         float lastFeedTime = -999f;
-        float minDistance = 2f, maxDistance = 40f;
-        Vector3 lastPos;
-        bool hasLastPos;
+        float fullLevelDistance = 4f, maxDistance = 40f;
         VoiceFxPreset pendingFx;
 
         /// <summary>True once the FMOD stream of this speaker has started.</summary>
@@ -110,45 +109,14 @@ namespace FriendSloppy.Voice
         /// <summary>True while audio arrived within the last 250 ms.</summary>
         public bool IsSpeaking { get; private set; }
 
-        public FmodVoicePlayback(float prebufferSeconds, float maxBufferedSeconds)
-        {
-            this.prebufferSeconds = prebufferSeconds;
-            this.maxBufferedSeconds = maxBufferedSeconds;
-        }
+        public void SetDistances(float fullLevel, float max) { fullLevelDistance = fullLevel; maxDistance = max; }
 
-        public void SetDistances(float min, float max)
+        /// <summary>Main thread. Queue one received Opus packet with the sender's media timestamp.</summary>
+        public void Feed(long timestamp, byte[] packet)
         {
-            minDistance = min; maxDistance = max;
-            if (started) channel.set3DMinMaxDistance(min, max);
-        }
-
-        /// <summary>Main thread. Queue decoded interleaved PCM (any channel count, it is mixed down to mono).</summary>
-        public void Feed(float[] interleaved, int frequency, int channels)
-        {
-            if (disposed || frequency <= 0 || channels <= 0 || interleaved == null) return;
-            int frames = interleaved.Length / channels;
-            if (frames == 0) return;
-
-            if (started && frequency != streamFrequency) StopStream(); // sender changed its sample rate
-            streamFrequency = frequency;
+            if (disposed) return;
             lastFeedTime = Time.unscaledTime;
-
-            if (monoScratch.Length < frames) monoScratch = new float[frames];
-            if (channels == 1) Array.Copy(interleaved, monoScratch, frames);
-            else
-            {
-                for (int i = 0; i < frames; i++)
-                {
-                    float sum = 0f;
-                    for (int c = 0; c < channels; c++) sum += interleaved[i * channels + c];
-                    monoScratch[i] = sum / channels;
-                }
-            }
-
-            // Cap the queue so clock drift can never build up latency: drop what does not fit.
-            int cap = Mathf.Max(1, (int)(maxBufferedSeconds * frequency));
-            if (ring.Count + frames > cap) return;
-            ring.Write(monoScratch, 0, frames);
+            jitter.Push(timestamp, packet, DateTime.UtcNow.Ticks);
         }
 
         public void SetFx(VoiceFxPreset preset)
@@ -170,22 +138,29 @@ namespace FriendSloppy.Voice
                 if (!StartStream()) return;
             }
 
-            if (globalMode != global)
-            {
-                globalMode = global;
-                channel.setMode(MODE.LOOP_NORMAL | (global ? MODE._2D : MODE._3D | Rolloff));
-            }
+            Place(source, volume, global);
+        }
 
-            channel.setVolume(!global && source == null ? 0f : volume);
-            if (!global && source != null)
+        // The stream is 2D: distance and direction are applied here (see VoiceSpatial), not by FMOD's panner, which
+        // loses 3 dB straight ahead and puts a speaker at the side into one ear only.
+        void Place(Transform source, float volume, bool global)
+        {
+            float left = 1f, right = 1f;
+            if (!global)
             {
-                Vector3 pos = source.position;
-                Vector3 vel = hasLastPos && Time.deltaTime > 0f ? (pos - lastPos) / Time.deltaTime : Vector3.zero;
-                lastPos = pos; hasLastPos = true;
-                VECTOR p = pos.ToFMODVector();
-                VECTOR v = vel.ToFMODVector();
-                channel.set3DAttributes(ref p, ref v);
+                if (source == null) volume = 0f;
+                else
+                {
+                    RuntimeManager.CoreSystem.get3DListenerAttributes(0, out VECTOR p, out _, out VECTOR f, out VECTOR u);
+                    Vector3 to = source.position - new Vector3(p.x, p.y, p.z);
+                    float distance = to.magnitude;
+                    Vector3 earRight = Vector3.Cross(new Vector3(u.x, u.y, u.z), new Vector3(f.x, f.y, f.z)).normalized;
+                    VoiceSpatial.Ears(distance > 0f ? Vector3.Dot(to / distance, earRight) : 0f, distance, out left, out right);
+                    volume *= VoiceSpatial.DistanceGain(distance, fullLevelDistance, maxDistance);
+                }
             }
+            channel.setMixLevelsOutput(left, right, 0f, 0f, 0f, 0f, 0f, 0f);
+            channel.setVolume(volume);
         }
 
         bool StartStream()
@@ -194,23 +169,20 @@ namespace FriendSloppy.Voice
             ChannelGroup group = VoiceGroup;
             if (!group.hasHandle()) return false;
 
-            prebufferSamples = Mathf.Max(1, (int)(prebufferSeconds * streamFrequency));
-            primed = false;
-
             selfHandle = GCHandle.Alloc(this);
             var info = new CREATESOUNDEXINFO
             {
                 cbsize = Marshal.SizeOf(typeof(CREATESOUNDEXINFO)),
-                length = (uint)(streamFrequency * sizeof(float) * 10), // nominal length of the endless stream
+                length = StreamRate * sizeof(float) * 10, // nominal length of the endless stream
                 numchannels = 1,
-                defaultfrequency = streamFrequency,
+                defaultfrequency = StreamRate,
                 format = SOUND_FORMAT.PCMFLOAT,
-                decodebuffersize = (uint)Mathf.Max(64, streamFrequency / 50), // 20 ms
+                decodebuffersize = StreamRate / 50, // 20 ms
                 userdata = GCHandle.ToIntPtr(selfHandle),
                 pcmreadcallback = PcmReadDelegate,
             };
 
-            MODE mode = MODE.OPENUSER | MODE.LOOP_NORMAL | MODE.CREATESTREAM | MODE._3D | Rolloff;
+            MODE mode = MODE.OPENUSER | MODE.LOOP_NORMAL | MODE.CREATESTREAM | MODE._2D;
             RESULT res = core.createSound(IntPtr.Zero, mode, ref info, out sound);
             if (res != RESULT.OK)
             {
@@ -228,8 +200,7 @@ namespace FriendSloppy.Voice
                 return false;
             }
 
-            globalMode = false;
-            channel.set3DMinMaxDistance(minDistance, maxDistance);
+            channel.setVolume(0f); // Place() sets the real level before the first mix
             if (pendingFx != null) fx.Apply(channel, pendingFx);
             channel.setPaused(false);
             started = true;
@@ -252,8 +223,6 @@ namespace FriendSloppy.Voice
             sound.release(); // blocks until the mixer is done with the callback
             selfHandle.Free();
             started = false;
-            hasLastPos = false;
-            ring = new PcmRingBuffer(1 << 17); // old samples have the old sample rate; the callback is gone, safe to swap
         }
 
         public void Dispose()

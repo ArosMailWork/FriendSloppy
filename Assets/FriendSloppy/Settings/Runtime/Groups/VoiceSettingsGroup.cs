@@ -1,4 +1,4 @@
-// Voice tab: talk mode, microphone, input gain, voice volume -> the existing VoiceChatManager settings.
+// Voice tab: talk mode, microphone, noise suppression, auto volume, gain trim, voice volume -> the existing VoiceChatManager settings.
 // Values are pushed whenever a VoiceChatManager exists (it may be created after the saved values were loaded). Also feeds the voice
 // key (InputEvents.OnPushToTalkEvent) into VoiceChatManager.PushToTalkHeld. Delete this file to remove the group.
 using System;
@@ -13,6 +13,8 @@ namespace FriendSloppy.Settings
     {
         private const string ModeId = "voice.talkMode", MicId = "voice.microphone", GainId = "voice.inputGain", VolumeId = "voice.volume";
         private const string MeterId = "voice.micMeter", SensitivityId = "voice.openMicSensitivity", HearId = "voice.hearMyVoice";
+        private const string NoiseId = "voice.noiseSuppression", AutoId = "voice.autoVolume";
+        private const string LevelsResetKey = "settings.voice.autoVolumeMigrated";
         private const float DefaultSensitivity = 0.7f; // threshold of about 0.3
         private const string OldPttKey = "settings.voice.pushToTalk"; // replaced by the talk mode
         private const string MicNameKey = "voice.microphoneName";     // saved by name: the device order changes between runs
@@ -30,6 +32,7 @@ namespace FriendSloppy.Settings
         public static void Install()
         {
             MigrateTalkMode(OldPttKey, "settings." + ModeId);
+            MigrateLevels(LevelsResetKey, "settings." + GainId, "settings." + VolumeId);
 
             string c = SettingCategories.Voice;
             SettingsService.Register(new SettingDef
@@ -62,13 +65,25 @@ namespace FriendSloppy.Settings
             });
             SettingsService.Register(new SettingDef
             {
-                Id = GainId, Category = c, Label = "Microphone gain", Order = 5, Type = SettingType.Slider,
+                Id = GainId, Category = c, Label = "Microphone gain", Order = 7, Type = SettingType.Slider,
+                Tooltip = "Fine tuning on top of auto volume.",
                 Default = 1f, Min = 0f, Max = 4f, Step = 0.1f, Format = v => v.ToString("0.0") + "x", Apply = _ => Push(),
             });
             SettingsService.Register(new SettingDef
             {
-                Id = VolumeId, Category = c, Label = "Voice volume", Order = 6, Type = SettingType.Slider,
+                Id = VolumeId, Category = c, Label = "Voice volume", Order = 8, Type = SettingType.Slider,
                 Default = 1f, Min = 0f, Max = 2f, Step = 0.05f, Format = SettingDef.Percent, Apply = _ => Push(),
+            });
+
+            SettingsService.Register(new SettingDef
+            {
+                Id = NoiseId, Category = c, Label = "Noise suppression", Order = 5, Type = SettingType.Toggle, Default = 1f,
+                Tooltip = "Removes fan noise, hiss and hum from your microphone.", Apply = _ => Push(),
+            });
+            SettingsService.Register(new SettingDef
+            {
+                Id = AutoId, Category = c, Label = "Auto volume", Order = 6, Type = SettingType.Toggle, Default = 1f,
+                Tooltip = "Keeps your voice equally loud whatever your microphone level is.", Apply = _ => Push(),
             });
 
             // -= first: with domain reload off InputEvents keeps subscribers between Play sessions.
@@ -89,6 +104,15 @@ namespace FriendSloppy.Settings
                 PlayerPrefs.SetFloat(newKey, Array.IndexOf(Modes, mode));
             }
             PlayerPrefs.DeleteKey(oldKey);
+        }
+
+        /// <summary>Gain and volume saved before auto volume existed were turned up to make up for quiet voice and would
+        /// now be far too loud: forget them once.</summary>
+        public static void MigrateLevels(string doneKey, params string[] keys)
+        {
+            if (PlayerPrefs.HasKey(doneKey)) return;
+            foreach (string key in keys) PlayerPrefs.DeleteKey(key);
+            PlayerPrefs.SetInt(doneKey, 1);
         }
 
         public static string[] MicOptions(string[] devices) =>
@@ -123,6 +147,9 @@ namespace FriendSloppy.Settings
             if (VoiceChatManager.Current != _pushedTo) Push();
         }
 
+        private static float Saved(string id, float fallback) =>
+            SettingsService.All.Any(d => d.Id == id) ? SettingsService.Get(id) : fallback;
+
         private static void Push()
         {
             VoiceChatManager manager = VoiceChatManager.Current;
@@ -133,9 +160,10 @@ namespace FriendSloppy.Settings
             s.inputMode = Modes[Mathf.Clamp(Mathf.RoundToInt(SettingsService.Get(ModeId)), 0, Modes.Length - 1)];
             s.inputGain = SettingsService.Get(GainId);
             s.masterVoiceVolume = SettingsService.Get(VolumeId);
+            s.noiseSuppression = Saved(NoiseId, 1f) >= 0.5f;
+            s.autoVolume = Saved(AutoId, 1f) >= 0.5f;
             // Not registered yet while the earlier rows are applied during Install.
-            s.openMicThreshold = LevelGate.Threshold(SettingsService.All.Any(d => d.Id == SensitivityId)
-                ? SettingsService.Get(SensitivityId) : DefaultSensitivity);
+            s.openMicThreshold = LevelGate.Threshold(Saved(SensitivityId, DefaultSensitivity));
             manager.SetMicrophoneDevice(SavedMic);
             manager.ApplyInputSettings();
         }

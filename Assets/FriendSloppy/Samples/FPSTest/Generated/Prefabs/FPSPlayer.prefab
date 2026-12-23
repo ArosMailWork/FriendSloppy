@@ -548,7 +548,7 @@ MonoBehaviour:
   syncMode: 0
   syncInterval: 0
   voiceAnchor: {fileID: 1816917670131581579}
-  minDistance: 2
+  minDistance: 4
   maxDistance: 40
   allowClientFxRequests: 1
   clientFxCooldown: 0.5

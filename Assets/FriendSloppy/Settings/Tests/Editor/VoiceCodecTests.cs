@@ -1,7 +1,5 @@
 using System;
-using System.Linq;
 using Adrenak.UniVoice;
-using Adrenak.UniVoice.Filters;
 using FriendSloppy.Voice;
 using NUnit.Framework;
 
@@ -9,24 +7,27 @@ namespace FriendSloppy.Settings.Tests
 {
     public class VoiceCodecTests
     {
-        // Guards the encoder settings: at 24 kHz the Opus library in use decodes voice as silence.
-        [TestCase(16000)]
-        [TestCase(44100)]
-        [TestCase(48000)]
-        public void EncodedVoiceComesBackAsLoudAsItWasSpoken(int micRate)
+        // Guards the encoder settings: the VOIP / FEC modes of the Opus library in use distort speech or decode it as silence.
+        [TestCase(0.1f)]
+        [TestCase(0.008f)]
+        public void EncodedSpeechComesBackUndistorted(float level)
         {
-            var encoder = new ConcentusEncodeFilter(FriendSloppy.Voice.VoiceSettings.EncodeFrequency, encoderBitrate: new FriendSloppy.Voice.VoiceSettings().bitrate);
-            var decoder = new ConcentusDecodeFilter();
-            float peak = 0f;
-            for (int frame = 0, n = 0; frame < 25; frame++)
+            var encoder = new VoiceCodec.EncodeFilter();
+            var decoder = VoiceCodec.CreateDecoder();
+            float[] spoken = VoiceSignals.Speech(2f, level, false);
+            var heard = new float[spoken.Length];
+            var frame = new float[960];
+            for (int f = 0; f < spoken.Length / 960; f++)
             {
-                var samples = new float[micRate / 50];
-                for (int i = 0; i < samples.Length; i++, n++) samples[i] = 0.4f * (float)Math.Sin(2 * Math.PI * 440 * n / micRate);
-                AudioFrame sent = encoder.Run(new AudioFrame { frequency = micRate, channelCount = 1, samples = Utils.Bytes.FloatsToBytes(samples) });
-                float[] heard = Utils.Bytes.BytesToFloats(decoder.Run(sent).samples);
-                if (frame >= 5) peak = Math.Max(peak, heard.Max(Math.Abs));
+                var bytes = new byte[960 * 4];
+                Buffer.BlockCopy(spoken, f * 960 * 4, bytes, 0, bytes.Length);
+                AudioFrame sent = encoder.Run(new AudioFrame { frequency = 48000, channelCount = 1, samples = bytes });
+                Assert.That(sent.samples.Length, Is.LessThan(1000), "packet size");
+                decoder.Decode(sent.samples, frame, 960, false);
+                Array.Copy(frame, 0, heard, f * 960, 960);
             }
-            Assert.That(peak, Is.InRange(0.3f, 0.5f));
+            Assert.That(VoiceSignals.BestSnrDb(spoken, heard, 700), Is.GreaterThan(15f));
+            Assert.That(VoiceSignals.Db(heard) - VoiceSignals.Db(spoken), Is.InRange(-1f, 1f));
         }
     }
 }

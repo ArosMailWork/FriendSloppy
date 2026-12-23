@@ -23,7 +23,14 @@ namespace FriendSloppy.Voice
         [Tooltip("Microphone device name. Empty = first available device.")]
         public string microphoneDevice = "";
 
-        [Range(0f, 8f)] public float inputGain = 1f;
+        [Tooltip("Manual trim on top of the automatic volume.")]
+        [Range(0f, 4f)] public float inputGain = 1f;
+
+        [Tooltip("Remove steady background noise (fans, hiss, hum).")]
+        public bool noiseSuppression = true;
+
+        [Tooltip("Bring every microphone to the same loudness.")]
+        public bool autoVolume = true;
 
         [Tooltip("Open mic only: loudness (same 0..1 scale as the mic meter) needed to send.")]
         [Range(0f, 1f)] public float openMicThreshold = 0.3f;
@@ -33,18 +40,5 @@ namespace FriendSloppy.Voice
 
         [Tooltip("Local microphone is muted (nothing is sent).")]
         public bool muteSelf;
-
-        /// <summary>Sample rate the Opus encoder runs at (mic audio is resampled to it). Not 24 kHz: Concentus-Unity 1.0.1
-        /// decodes 24 kHz VOIP at 32 kbit/s (its hybrid mode) as silence. 16 kHz never uses that mode.</summary>
-        public const ConcentusFrequencies EncodeFrequency = ConcentusFrequencies.Frequency_16000;
-
-        [Tooltip("Opus bitrate in bit/s (16000..256000).")]
-        [Range(16000, 64000)] public int bitrate = 32000;
-
-        [Tooltip("Playback waits for this much audio before starting (and after a gap). Higher = fewer dropouts, more delay.")]
-        [Range(20, 300)] public int prebufferMs = 80;
-
-        [Tooltip("Incoming audio beyond this much queued is dropped, so latency cannot keep growing.")]
-        [Range(100, 1000)] public int maxBufferedMs = 400;
     }
 }

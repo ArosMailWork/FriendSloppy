@@ -5,6 +5,7 @@
         "Adrenak.UniVoice.Runtime",
         "Adrenak.UniMic.Runtime",
         "Adrenak.BRW",
+        "Concentus-Unity.Runtime",
         "Mirror",
         "FMODUnity"
     ],

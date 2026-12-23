@@ -22,30 +22,18 @@ namespace FriendSloppy.Voice
         internal bool LoggedReceive, LoggedPlayback;
         internal float NextWarning;
 
-        public FmodVoiceOutput(float prebufferSeconds, float maxBufferedSeconds)
-        {
-            Playback = new FmodVoicePlayback(prebufferSeconds, maxBufferedSeconds);
-        }
+        public FmodVoiceOutput() => Playback = new FmodVoicePlayback();
 
-        /// <summary>Called by UniVoice on the main thread with decoded (post output-filter) PCM.</summary>
-        public void Feed(AudioFrame frame)
-        {
-            Playback.Feed(Utils.Bytes.BytesToFloats(frame.samples), frame.frequency, frame.channelCount);
-        }
+        /// <summary>Called by UniVoice on the main thread with the received Opus packet (no decode filter is installed:
+        /// the jitter buffer decodes, so it can reorder and conceal).</summary>
+        public void Feed(AudioFrame frame) => Playback.Feed(frame.timestamp, frame.samples);
 
         public void Dispose() => Playback.Dispose();
 
         /// <summary>Gives UniVoice's <c>ClientSession</c> a way to create outputs.</summary>
         public sealed class Factory : IAudioOutputFactory
         {
-            readonly Func<VoiceSettings> settings;
-            public Factory(Func<VoiceSettings> settings) { this.settings = settings; }
-
-            public IAudioOutput Create()
-            {
-                VoiceSettings s = settings();
-                return new FmodVoiceOutput(s.prebufferMs / 1000f, s.maxBufferedMs / 1000f);
-            }
+            public IAudioOutput Create() => new FmodVoiceOutput();
         }
     }
 }

@@ -16,7 +16,7 @@ namespace FriendSloppy.Voice
         [Header("3D voice")]
         [Tooltip("Where the voice comes from (mouth/head). Defaults to this transform.")]
         [SerializeField] Transform voiceAnchor;
-        [SerializeField] float minDistance = 2f;
+        [SerializeField] float minDistance = 4f;
         [SerializeField] float maxDistance = 40f;
 
         [Header("Client requests")]

@@ -1,11 +1,8 @@
 using System;
 using System.Linq;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using Adrenak.BRW;
-using Adrenak.UniMic;
 using Adrenak.UniVoice;
-using Adrenak.UniVoice.Filters;
 using Adrenak.UniVoice.Inputs;
 using Adrenak.UniVoice.Networks;
 using Mirror;
@@ -23,8 +20,6 @@ namespace FriendSloppy.Voice
     public class VoiceChatManager : MonoBehaviour
     {
         const string TAG = "[VoiceChatManager]";
-        const int MicFrameMs = 20;
-        const float SelfMaxBuffered = 0.2f; // "hear my voice": most audio (s) queued before frames are dropped
         const float LogInterval = 10f;      // seconds between two repeats of the same [Voice] line
 
         static VoiceChatManager instance;
@@ -63,8 +58,10 @@ namespace FriendSloppy.Voice
         readonly Dictionary<int, float> peerVolumes = new Dictionary<int, float>();
         readonly SpeakingProbeFilter probe = new SpeakingProbeFilter();
         LevelGateFilter gate;
+        readonly VoiceCaptureChain chain = new VoiceCaptureChain();
+        VoiceCodec.EncodeFilter encoder, selfEncoder;
         VoiceFxPreset[] builtIns;
-        UniMicInput micInput;
+        VoiceMicInput micInput;
         bool wasLocalSpeaking;
         readonly TalkGate talk = new TalkGate();
         float micTarget, lastMicFrame = -999f, nextMicCheck;
@@ -93,20 +90,24 @@ namespace FriendSloppy.Voice
 
         FmodVoicePlayback self;
 
-        /// <summary>Play your own microphone back to yourself (2D, after gain, in every talk mode, no lobby needed).
-        /// Local only: nothing is sent because of it.</summary>
+        /// <summary>Play your own voice back to yourself as others hear it (processed and through the codec; 2D, in every
+        /// talk mode, no lobby needed). Local only: nothing is sent because of it.</summary>
         public bool HearSelf
         {
             get => self != null;
             set
             {
                 if (value == HearSelf) return;
-                if (value) self = new FmodVoicePlayback(settings.prebufferMs / 1000f, SelfMaxBuffered);
-                else { self.Dispose(); self = null; }
+                if (value)
+                {
+                    self = new FmodVoicePlayback();
+                    selfEncoder = new VoiceCodec.EncodeFilter();
+                }
+                else { self.Dispose(); self = null; selfEncoder = null; }
             }
         }
 
-        /// <summary>Smoothed loudness (0..1) of the local microphone after gain. Updates even while the mic is closed.</summary>
+        /// <summary>Smoothed loudness (0..1) of the local microphone after processing. Updates even while the mic is closed.</summary>
         public float MicLevel { get; private set; }
 
         /// <summary>(peerId, isSpeaking). Raised for remote peers and for the local peer (id = <see cref="LocalPeerId"/>).</summary>
@@ -142,6 +143,8 @@ namespace FriendSloppy.Voice
 
             if (Time.unscaledTime >= nextMicCheck) RefreshMicrophone(); // selected device unplugged / plugged back
             GreetHostClient();
+            ApplyChainSettings();
+            micInput?.Poll();
             talk.Mode = settings.inputMode;
             Session.InputEnabled = IsMicOpen;
             // No frames for a while (device gone): let the meter fall to zero.
@@ -255,7 +258,7 @@ namespace FriendSloppy.Voice
             HearSelf = false;
             foreach (FmodVoiceOutput o in outputs.Values) o.Dispose();
             outputs.Clear();
-            UnhookMeter(); // UniMic keeps its Device objects between Play sessions
+            micInput?.Dispose(); // the recording would otherwise survive leaving Play mode
             try { Session?.Dispose(); } catch (Exception e) { Debug.LogException(e); }
             // When Play stops NetworkManager can be destroyed first. UniVoice's MirrorServer.Dispose removes its mode listener and
             // message handler, then throws on NetworkManager.singleton.transport: the transport is gone too, so nothing is left to release.
@@ -270,8 +273,6 @@ namespace FriendSloppy.Voice
 
         void Setup()
         {
-            Mic.Init(); // UniMic requirement
-
             // Created on every build (also dedicated server): the server part only reacts in server mode,
             // the client part only in client mode.
             AudioServer = new MirrorServer();
@@ -279,9 +280,8 @@ namespace FriendSloppy.Voice
             Client = client;
             probe.Client = client;
 
-            Session = new ClientSession<int>(client, CreateInput(), new FmodVoiceOutput.Factory(() => settings));
+            Session = new ClientSession<int>(client, CreateInput(), new FmodVoiceOutput.Factory());
             ApplyInputSettings();
-            Session.AddOutputFilter<ConcentusDecodeFilter>(() => new ConcentusDecodeFilter());
 
             // Subscribed after ClientSession's own handlers, so Session.PeerOutputs already holds the new output.
             client.OnPeerJoined += OnPeerJoined;
@@ -294,18 +294,27 @@ namespace FriendSloppy.Voice
         {
             micInput = null;
             string wanted = EffectiveDeviceName();
-            Mic.Device device = wanted.Length > 0 ? AvailableDevices().Find(d => d.Name == wanted) : null;
-            if (device == null)
+            if (wanted.Length == 0)
             {
                 Debug.LogWarning($"{TAG} No microphone found: you can hear others but not talk.");
                 return new EmptyAudioInput();
             }
-            device.VolumeMultiplier = settings.inputGain;
-            device.StartRecording(MicFrameMs);
-            device.OnFrameCollected += OnMicFrame; // raw frames after gain, also while the session input is closed
-            Debug.Log($"[Voice] mic \"{device.Name}\": {device.SamplingFrequency} Hz, {device.ChannelCount} channel(s)");
+            micInput = new VoiceMicInput(wanted, chain);
+            micInput.Processed += OnMicFrame; // also while the session input is closed
+            ApplyChainSettings();
+            Debug.Log($"[Voice] mic \"{wanted}\": {micInput.Frequency} Hz, {micInput.Channels} channel(s); send {VoiceCodec.SampleRate} Hz " +
+                      $"{VoiceCodec.Bitrate / 1000} kbit/s, noise suppression {OnOff(settings.noiseSuppression)}, auto volume {OnOff(settings.autoVolume)}");
             probe.LogNextSend();
-            return micInput = new UniMicInput(device);
+            return micInput;
+        }
+
+        static string OnOff(bool value) => value ? "on" : "off";
+
+        void ApplyChainSettings()
+        {
+            chain.NoiseSuppression = settings.noiseSuppression;
+            chain.AutoVolume = settings.autoVolume;
+            chain.Trim = settings.inputGain;
         }
 
         /// <summary>The selected device if it is plugged in, else the first one; "" without any microphone.</summary>
@@ -316,50 +325,42 @@ namespace FriendSloppy.Voice
             return Array.IndexOf(names, settings.microphoneDevice) >= 0 ? settings.microphoneDevice : names[0];
         }
 
-        static List<Mic.Device> AvailableDevices()
-        {
-            // UniMic 3.4.0 removes unplugged devices while enumerating its map, which can throw once per removed device.
-            while (true)
-            {
-                try { return Mic.AvailableDevices; }
-                catch (InvalidOperationException) { }
-            }
-        }
-
         /// <summary>Restarts capture only when the device that should be recording is not the current one.</summary>
         void RefreshMicrophone()
         {
             nextMicCheck = Time.unscaledTime + 1f;
-            if (Session == null || EffectiveDeviceName() == (micInput != null ? micInput.Device.Name : "")) return;
-            UnhookMeter();
-            if (micInput != null) micInput.Device.StopRecording();
-            Session.Input = CreateInput(); // disposes the old input, hooks the new one
+            if (Session == null || EffectiveDeviceName() == (micInput != null ? micInput.Device : "")) return;
+            micInput?.Dispose();
+            Session.Input = CreateInput();
         }
 
-        void UnhookMeter()
+        void OnMicFrame(float[] frame)
         {
-            if (micInput != null) micInput.Device.OnFrameCollected -= OnMicFrame;
-        }
-
-        void OnMicFrame(int frequency, int channels, float[] samples)
-        {
-            self?.Feed(samples, frequency, channels);
-            micTarget = MicLevelMeter.Loudness(samples);
+            micTarget = MicLevelMeter.Loudness(frame);
             lastMicFrame = Time.unscaledTime;
+            if (self == null) return;
+            var bytes = new byte[frame.Length * sizeof(float)];
+            Buffer.BlockCopy(frame, 0, bytes, 0, bytes.Length);
+            AudioFrame sent = selfEncoder.Run(new AudioFrame
+            {
+                timestamp = DateTime.UtcNow.Ticks, frequency = VoiceCodec.SampleRate, channelCount = 1, samples = bytes,
+            });
+            self.Feed(sent.timestamp, sent.samples);
         }
 
-        /// <summary>Rebuilds the capture filter chain: [level gate] -> speaking probe -> Opus encode. Call after changing settings.</summary>
+        /// <summary>Rebuilds the send filter chain: [level gate] -> speaking probe -> Opus encode. Call after changing settings.</summary>
         public void ApplyInputSettings()
         {
             talk.Mode = settings.inputMode;
+            ApplyChainSettings();
             if (Session == null) return;
-            if (micInput != null) micInput.Device.VolumeMultiplier = settings.inputGain;
 
             List<IAudioFilter> filters = Session.InputFilters;
             filters.Clear();
-            if (settings.inputMode == VoiceInputMode.VoiceActivation) filters.Add(gate ??= new LevelGateFilter(settings));
+            if (settings.inputMode == VoiceInputMode.VoiceActivation)
+                filters.Add(gate ??= new LevelGateFilter(() => settings.openMicThreshold));
             filters.Add(probe);
-            filters.Add(new ConcentusEncodeFilter(VoiceSettings.EncodeFrequency, encoderBitrate: settings.bitrate));
+            filters.Add(encoder ??= new VoiceCodec.EncodeFilter());
         }
 
         void OnPeerJoined(int peerId)
@@ -436,24 +437,6 @@ namespace FriendSloppy.Voice
         {
             settings.microphoneDevice = device ?? "";
             RefreshMicrophone();
-        }
-
-        // ---- open mic gate -----------------------------------------------------------------------------------
-
-        /// <summary>Drops quiet frames exactly like UniVoice's SimpleVadFilter does (returns an empty frame).</summary>
-        sealed class LevelGateFilter : IAudioFilter
-        {
-            readonly LevelGate level = new LevelGate();
-            readonly VoiceSettings settings;
-
-            public LevelGateFilter(VoiceSettings settings) => this.settings = settings;
-
-            public AudioFrame Run(AudioFrame input)
-            {
-                ReadOnlySpan<float> samples = MemoryMarshal.Cast<byte, float>(input.samples);
-                int frameMs = samples.Length * 1000 / Mathf.Max(1, input.frequency * input.channelCount);
-                return level.Pass(MicLevelMeter.Loudness(samples), settings.openMicThreshold, frameMs) ? input : default;
-            }
         }
 
         // ---- capture probe -----------------------------------------------------------------------------------

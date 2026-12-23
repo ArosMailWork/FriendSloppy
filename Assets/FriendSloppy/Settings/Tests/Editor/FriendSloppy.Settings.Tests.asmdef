@@ -4,6 +4,7 @@
     "references": [
         "FriendSloppy.Settings",
         "FriendSloppy.Voice",
+        "Adrenak.UniVoice.Runtime",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

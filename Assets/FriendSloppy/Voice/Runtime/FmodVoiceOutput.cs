@@ -19,6 +19,8 @@ namespace FriendSloppy.Voice
         internal VoicePlayer BoundPlayer;
         internal int AppliedFxIndex = -1;
         internal bool WasSpeaking;
+        internal bool LoggedReceive, LoggedPlayback;
+        internal float NextWarning;
 
         public FmodVoiceOutput(float prebufferSeconds, float maxBufferedSeconds)
         {

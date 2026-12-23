@@ -52,6 +52,7 @@ namespace FriendSloppy.UI.Settings
         private void OnDisable()
         {
             SettingsService.Registered -= MarkDirty;
+            if (IsOpen) ResetLiveChecks(); // scene left while the menu was open
         }
 
         private void MarkDirty() => _dirty = true;
@@ -77,11 +78,18 @@ namespace FriendSloppy.UI.Settings
         {
             if (!IsOpen) return;
 
+            ResetLiveChecks();
             SettingsService.Save();
             _overlay.Show(false);
             Action callback = _onClosed;
             _onClosed = null;
             callback?.Invoke();
+        }
+
+        private static void ResetLiveChecks()
+        {
+            foreach (SettingDef def in SettingsService.All.Where(d => d.ResetOnClose).ToList())
+                SettingsService.Set(def.Id, def.Default, false);
         }
 
         // ------------------------------------------------------------------ frame

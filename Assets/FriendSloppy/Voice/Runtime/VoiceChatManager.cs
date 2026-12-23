@@ -24,6 +24,8 @@ namespace FriendSloppy.Voice
     {
         const string TAG = "[VoiceChatManager]";
         const int MicFrameMs = 20;
+        const float SelfMaxBuffered = 0.2f; // "hear my voice": most audio (s) queued before frames are dropped
+        const float LogInterval = 10f;      // seconds between two repeats of the same [Voice] line
 
         static VoiceChatManager instance;
         static bool quitting;
@@ -89,6 +91,21 @@ namespace FriendSloppy.Voice
         /// <summary>True when your voice may be sent: a microphone is recording, not muted, and the talk mode says open.</summary>
         public bool IsMicOpen => micInput != null && !settings.muteSelf && talk.IsOpen;
 
+        FmodVoicePlayback self;
+
+        /// <summary>Play your own microphone back to yourself (2D, after gain, in every talk mode, no lobby needed).
+        /// Local only: nothing is sent because of it.</summary>
+        public bool HearSelf
+        {
+            get => self != null;
+            set
+            {
+                if (value == HearSelf) return;
+                if (value) self = new FmodVoicePlayback(settings.prebufferMs / 1000f, SelfMaxBuffered);
+                else { self.Dispose(); self = null; }
+            }
+        }
+
         /// <summary>Smoothed loudness (0..1) of the local microphone after gain. Updates even while the mic is closed.</summary>
         public float MicLevel { get; private set; }
 
@@ -133,6 +150,7 @@ namespace FriendSloppy.Voice
             FmodVoicePlayback.SetGroupVolume(settings.masterVoiceVolume);
 
             foreach (KeyValuePair<int, FmodVoiceOutput> kv in outputs) TickOutput(kv.Key, kv.Value);
+            self?.Tick(null, 1f, true);
 
             bool localSpeaking = probe.IsTransmitting;
             if (localSpeaking != wasLocalSpeaking)
@@ -185,11 +203,47 @@ namespace FriendSloppy.Voice
             output.Playback.Tick(player != null ? player.Anchor : null, GetPeerVolume(peerId), global);
 
             bool speaking = output.IsSpeaking;
+            if (speaking) LogPlayback(peerId, output, player, global);
             if (speaking != output.WasSpeaking)
             {
                 output.WasSpeaking = speaking;
                 SpeakingChanged?.Invoke(peerId, speaking);
             }
+        }
+
+        // Diagnostics for tester logs: what was received and whether it can be heard. No voice content.
+        void LogPlayback(int peerId, FmodVoiceOutput output, VoicePlayer player, bool global)
+        {
+            if (!output.LoggedReceive)
+            {
+                output.LoggedReceive = true;
+                Debug.Log($"[Voice] receiving audio from peer {peerId}");
+            }
+
+            int listeners = 0;
+            if (FmodVoicePlayback.IsFmodReady) FMODUnity.RuntimeManager.CoreSystem.get3DNumListeners(out listeners);
+            string problem = !FmodVoicePlayback.IsFmodReady ? "FMOD is not initialised"
+                : !global && player == null ? "no player object for this peer"
+                : !global && FMODUnity.StudioListener.ListenerCount == 0 ? "no FMOD listener in the scene"
+                : listeners == 0 ? "FMOD has no listener" : null;
+            if (problem != null)
+            {
+                if (Time.unscaledTime < output.NextWarning) return;
+                output.NextWarning = Time.unscaledTime + LogInterval;
+                Debug.LogWarning($"[Voice] audio from peer {peerId} cannot be heard: {problem}.");
+                return;
+            }
+
+            if (output.LoggedPlayback || !output.Playback.IsPlaying) return;
+            output.LoggedPlayback = true;
+            string where = global ? "2D" : DistanceToListener(player.Anchor.position);
+            Debug.Log($"[Voice] playing peer {peerId}: {where}, volume {settings.masterVoiceVolume * GetPeerVolume(peerId):0.00}");
+        }
+
+        static string DistanceToListener(Vector3 position)
+        {
+            FMODUnity.RuntimeManager.CoreSystem.get3DListenerAttributes(0, out FMOD.VECTOR p, out _, out _, out _);
+            return $"{Vector3.Distance(position, new Vector3(p.x, p.y, p.z)):0.0} m away";
         }
 
         void OnApplicationQuit() => quitting = true;
@@ -198,6 +252,7 @@ namespace FriendSloppy.Voice
         {
             if (instance != this) return;
             instance = null;
+            HearSelf = false;
             foreach (FmodVoiceOutput o in outputs.Values) o.Dispose();
             outputs.Clear();
             UnhookMeter(); // UniMic keeps its Device objects between Play sessions
@@ -222,6 +277,7 @@ namespace FriendSloppy.Voice
             AudioServer = new MirrorServer();
             var client = new MirrorClient();
             Client = client;
+            probe.Client = client;
 
             Session = new ClientSession<int>(client, CreateInput(), new FmodVoiceOutput.Factory(() => settings));
             ApplyInputSettings();
@@ -247,6 +303,8 @@ namespace FriendSloppy.Voice
             device.VolumeMultiplier = settings.inputGain;
             device.StartRecording(MicFrameMs);
             device.OnFrameCollected += OnMicFrame; // raw frames after gain, also while the session input is closed
+            Debug.Log($"[Voice] mic \"{device.Name}\": {device.SamplingFrequency} Hz, {device.ChannelCount} channel(s)");
+            probe.LogNextSend();
             return micInput = new UniMicInput(device);
         }
 
@@ -285,6 +343,7 @@ namespace FriendSloppy.Voice
 
         void OnMicFrame(int frequency, int channels, float[] samples)
         {
+            self?.Feed(samples, frequency, channels);
             micTarget = MicLevelMeter.Loudness(samples);
             lastMicFrame = Time.unscaledTime;
         }
@@ -300,7 +359,7 @@ namespace FriendSloppy.Voice
             filters.Clear();
             if (settings.inputMode == VoiceInputMode.VoiceActivation) filters.Add(gate ??= new LevelGateFilter(settings));
             filters.Add(probe);
-            filters.Add(new ConcentusEncodeFilter(settings.encodeFrequency, encoderBitrate: settings.bitrate));
+            filters.Add(new ConcentusEncodeFilter(VoiceSettings.EncodeFrequency, encoderBitrate: settings.bitrate));
         }
 
         void OnPeerJoined(int peerId)
@@ -405,9 +464,27 @@ namespace FriendSloppy.Voice
             float lastTx = -999f;
             public bool IsTransmitting => Time.unscaledTime - lastTx < 0.25f;
 
+            // Set by the manager: the client that sends, to log when audio really leaves.
+            public IAudioClient<int> Client;
+            bool logPending = true;
+            float nextLog;
+
+            /// <summary>Log the next sent frame (the mic was reopened).</summary>
+            public void LogNextSend() => logPending = true;
+
             public AudioFrame Run(AudioFrame input)
             {
-                if (input.samples != null && input.samples.Length > 0) lastTx = Time.unscaledTime;
+                if (input.samples != null && input.samples.Length > 0)
+                {
+                    if (!IsTransmitting) logPending = true; // a new burst: key pressed or gate opened
+                    lastTx = Time.unscaledTime;
+                    if (logPending && Time.unscaledTime >= nextLog && Client != null && Client.ID != -1)
+                    {
+                        logPending = false;
+                        nextLog = Time.unscaledTime + LogInterval;
+                        Debug.Log($"[Voice] sending mic audio to {Client.PeerIDs.Count} peer(s)");
+                    }
+                }
                 return input;
             }
         }

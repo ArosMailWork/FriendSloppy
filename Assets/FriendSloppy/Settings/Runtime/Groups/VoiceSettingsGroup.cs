@@ -12,7 +12,7 @@ namespace FriendSloppy.Settings
     public static class VoiceSettingsGroup
     {
         private const string ModeId = "voice.talkMode", MicId = "voice.microphone", GainId = "voice.inputGain", VolumeId = "voice.volume";
-        private const string MeterId = "voice.micMeter", SensitivityId = "voice.openMicSensitivity";
+        private const string MeterId = "voice.micMeter", SensitivityId = "voice.openMicSensitivity", HearId = "voice.hearMyVoice";
         private const float DefaultSensitivity = 0.7f; // threshold of about 0.3
         private const string OldPttKey = "settings.voice.pushToTalk"; // replaced by the talk mode
         private const string MicNameKey = "voice.microphoneName";     // saved by name: the device order changes between runs
@@ -50,18 +50,24 @@ namespace FriendSloppy.Settings
             });
             SettingsService.Register(new SettingDef
             {
-                Id = SensitivityId, Category = c, Label = "Sensitivity (Open mic)", Order = 3, Type = SettingType.Slider,
+                Id = HearId, Category = c, Label = "Hear my voice", Order = 3, Type = SettingType.Toggle, Default = 0f,
+                Tooltip = "Plays your microphone back to you only. Use headphones.", SessionOnly = true, ResetOnClose = true,
+                Apply = v => { if (VoiceChatManager.Current != null) VoiceChatManager.Current.HearSelf = v >= 0.5f; },
+            });
+            SettingsService.Register(new SettingDef
+            {
+                Id = SensitivityId, Category = c, Label = "Sensitivity (Open mic)", Order = 4, Type = SettingType.Slider,
                 Tooltip = "Open mic only. Higher = quieter speech gets through.",
                 Default = DefaultSensitivity, Min = 0f, Max = 1f, Step = 0.05f, Format = SettingDef.Percent, Apply = _ => Push(),
             });
             SettingsService.Register(new SettingDef
             {
-                Id = GainId, Category = c, Label = "Microphone gain", Order = 4, Type = SettingType.Slider,
+                Id = GainId, Category = c, Label = "Microphone gain", Order = 5, Type = SettingType.Slider,
                 Default = 1f, Min = 0f, Max = 4f, Step = 0.1f, Format = v => v.ToString("0.0") + "x", Apply = _ => Push(),
             });
             SettingsService.Register(new SettingDef
             {
-                Id = VolumeId, Category = c, Label = "Voice volume", Order = 5, Type = SettingType.Slider,
+                Id = VolumeId, Category = c, Label = "Voice volume", Order = 6, Type = SettingType.Slider,
                 Default = 1f, Min = 0f, Max = 2f, Step = 0.05f, Format = SettingDef.Percent, Apply = _ => Push(),
             });
 

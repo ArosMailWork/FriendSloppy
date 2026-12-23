@@ -34,8 +34,9 @@ namespace FriendSloppy.Voice
         [Tooltip("Local microphone is muted (nothing is sent).")]
         public bool muteSelf;
 
-        [Tooltip("Sample rate the Opus encoder runs at (mic audio is resampled to it).")]
-        public ConcentusFrequencies encodeFrequency = ConcentusFrequencies.Frequency_24000;
+        /// <summary>Sample rate the Opus encoder runs at (mic audio is resampled to it). Not 24 kHz: Concentus-Unity 1.0.1
+        /// decodes 24 kHz VOIP at 32 kbit/s (its hybrid mode) as silence. 16 kHz never uses that mode.</summary>
+        public const ConcentusFrequencies EncodeFrequency = ConcentusFrequencies.Frequency_16000;
 
         [Tooltip("Opus bitrate in bit/s (16000..256000).")]
         [Range(16000, 64000)] public int bitrate = 32000;

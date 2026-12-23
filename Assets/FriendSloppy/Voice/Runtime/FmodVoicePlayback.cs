@@ -82,6 +82,9 @@ namespace FriendSloppy.Voice
             return RESULT.OK;
         }
 
+        // Full volume up to the min distance, natural (inverse) fading after it, silent from the max distance on.
+        const MODE Rolloff = MODE._3D_INVERSETAPEREDROLLOFF;
+
         // ---- instance ---------------------------------------------------------------------------------------------
         readonly VoiceFxChain fx = new VoiceFxChain();
         readonly float prebufferSeconds, maxBufferedSeconds;
@@ -100,6 +103,9 @@ namespace FriendSloppy.Voice
         Vector3 lastPos;
         bool hasLastPos;
         VoiceFxPreset pendingFx;
+
+        /// <summary>True once the FMOD stream of this speaker has started.</summary>
+        public bool IsPlaying => started;
 
         /// <summary>True while audio arrived within the last 250 ms.</summary>
         public bool IsSpeaking { get; private set; }
@@ -167,7 +173,7 @@ namespace FriendSloppy.Voice
             if (globalMode != global)
             {
                 globalMode = global;
-                channel.setMode(MODE.LOOP_NORMAL | (global ? MODE._2D : MODE._3D));
+                channel.setMode(MODE.LOOP_NORMAL | (global ? MODE._2D : MODE._3D | Rolloff));
             }
 
             channel.setVolume(!global && source == null ? 0f : volume);
@@ -204,11 +210,11 @@ namespace FriendSloppy.Voice
                 pcmreadcallback = PcmReadDelegate,
             };
 
-            MODE mode = MODE.OPENUSER | MODE.LOOP_NORMAL | MODE.CREATESTREAM | MODE._3D;
+            MODE mode = MODE.OPENUSER | MODE.LOOP_NORMAL | MODE.CREATESTREAM | MODE._3D | Rolloff;
             RESULT res = core.createSound(IntPtr.Zero, mode, ref info, out sound);
             if (res != RESULT.OK)
             {
-                Debug.LogError($"[Voice] createSound failed: {res}");
+                LogStreamError("createSound", res);
                 selfHandle.Free();
                 return false;
             }
@@ -216,7 +222,7 @@ namespace FriendSloppy.Voice
             res = core.playSound(sound, group, true, out channel);
             if (res != RESULT.OK)
             {
-                Debug.LogError($"[Voice] playSound failed: {res}");
+                LogStreamError("playSound", res);
                 sound.release();
                 selfHandle.Free();
                 return false;
@@ -228,6 +234,14 @@ namespace FriendSloppy.Voice
             channel.setPaused(false);
             started = true;
             return true;
+        }
+
+        bool errorLogged; // StartStream is retried every frame: report a failure once
+
+        void LogStreamError(string call, RESULT res)
+        {
+            if (!errorLogged) Debug.LogWarning($"[Voice] cannot play a voice: FMOD {call} failed ({res}).");
+            errorLogged = true;
         }
 
         void StopStream()

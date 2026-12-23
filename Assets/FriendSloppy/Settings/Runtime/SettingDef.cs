@@ -33,6 +33,8 @@ namespace FriendSloppy.Settings
         public Func<float> Load;
         /// <summary>Never written to PlayerPrefs: starts from Load (or Default) and lasts as long as the game does.</summary>
         public bool SessionOnly;
+        /// <summary>Back to Default when the settings menu closes (live checks such as "Hear my voice").</summary>
+        public bool ResetOnClose;
         /// <summary>Optional heading shown above the first row of consecutive rows with the same section.</summary>
         public string Section;
         /// <summary>Slider only, optional: adds a mute button to the row. Reset unmutes.</summary>

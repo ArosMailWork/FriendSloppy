@@ -66,6 +66,12 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 - `FmodVoicePlayback.VoiceGroup`: FMOD `ChannelGroup` "Voice" (global DSPs / bus routing).
 - Extra filters: `Session.AddOutputFilter<T>` / `Session.InputFilters` (UniVoice API) still work, e.g. RNNoise.
 
+## Distance and loudness
+`FMOD_3D_INVERSETAPEREDROLLOFF`, min 2 m, max 40 m (`VoicePlayer`). Measured Windows output peak with a 0.5 test tone: 1 m 0.33, 2 m 0.33, 5 m 0.13, 10 m 0.067, 20 m 0.033, 40 m 0, 45 m 0. Left/right pans fully to that speaker at 90 degrees.
+
+## Log lines (`[Voice]`, no voice content)
+`mic "name": rate, channels` / `sending mic audio to N peer(s)` (first frame of a burst, at most every 10 s) / `receiving audio from peer N` / `playing peer N: distance, volume` / warnings `audio from peer N cannot be heard: ...` and `cannot play a voice: FMOD ...`.
+
 ## Talk modes and microphone
 `settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic (the key mutes, starts unmuted). Open mic sends only frames whose loudness (same 0..1 scale as `MicLevel`) reaches `settings.openMicThreshold`, then holds 500 ms; rejected frames are empty, like UniVoice VAD rejects. A mode change resets the toggle/mute.
 - `bool IsMicOpen`: the ONE place that decides if you may be heard (microphone present, not `muteSelf`, `TalkGate` open). Drives `Session.InputEnabled` and the HUD icon.
@@ -82,9 +88,11 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 
 ## Limitations / notes
 
+- **Encode rate is fixed at 16 kHz** (`VoiceSettings.EncodeFrequency`). Concentus-Unity 1.0.1 decodes 24 kHz VOIP at 32 kbit/s (hybrid mode) as silence (-85 dB); every build before 2026-12-23c was mute because of it. Guarded by `Settings/Tests/Editor/VoiceCodecTests`. Old and new builds cannot hear each other properly: everyone needs the new one.
+- Microphones with more than 2 channels are not supported by the Opus encoder; UniMic 3.4 also reads only part of each frame from multi-channel mics (package code). All mics seen so far record mono.
 - UniVoice has no sequence numbers or jitter buffer: packets travel unreliable and are decoded in arrival order. Loss/reorder causes small artifacts; we only pre-buffer (`prebufferMs`) and cap latency (`maxBufferedMs`).
 - UniVoice's server relays to all clients (mute/deafen/tag filtering only, no distance culling) and trusts the sender id written by the client in the message (spoofable by a malicious client). Fix would need an embedded package change.
-- No offline loopback / self-monitoring any more.
+- "Hear my voice" (`VoiceChatManager.HearSelf`): second `FmodVoicePlayback`, 2D, fed from the same raw mic frames as the meter; any talk mode, no lobby needed, never sends.
 - DSPs are inserted at the channel HEAD (after the 3D panner): pitch/echo act on the spatialised signal.
 - `ConcentusEncodeFilter` encodes at `encodeFrequency` (default 24 kHz); the FMOD stream is created at the frame's frequency and re-created if it changes.
 - Not compiled/run in Unity when written (no editor available): check compile, UniVoice asmdef GUID warnings (FishNet/NGO refs), FMOD callback and latency on first run.

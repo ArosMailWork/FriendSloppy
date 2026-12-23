@@ -6,7 +6,7 @@ Code: `Assets/FriendSloppy/UI/Settings/` (asmdef `FriendSloppy.UI.Settings`). Da
 | File | Purpose |
 |---|---|
 | `MenuStyle.cs` | Rolade-Bold / Rolade-Medium font fields, null = TMP default. Must stay in its own file: a component in another class's file cannot be saved in a scene reliably (caused NullReference in both menus). |
-| `UiKit.cs` | Colors + tiny UGUI builders (box, label, button, slider, toggle), `FadePanel` (CanvasGroup fade, unscaled time). Restyle here. |
+| `UiKit.cs` | Colors + tiny UGUI builders (box, label, button, slider, toggle, input), `FadePanel` (CanvasGroup fade, unscaled time). Public: the main menu uses it too. Restyle here. |
 | `EscapeMenu.cs` | Resume / Settings / Leave / Quit. Subscribes `InputEvents.OnEscapeMenuEvent`. |
 | `SettingsMenu.cs` | Tabs + rows built at runtime from `SettingsService` (no prefabs). |
 | `MeterBar.cs` | Live bar of a Meter row: fill, threshold line, green above it. |
@@ -17,7 +17,7 @@ Code: `Assets/FriendSloppy/UI/Settings/` (asmdef `FriendSloppy.UI.Settings`). Da
 - Canvas object needs `MenuStyle + ConfirmDialog + SettingsMenu + EscapeMenu` (`RequireComponent` adds the rest). `EscapeMenu` creates an `EventSystem` + `InputSystemUIInputModule` if the scene has none.
 - Open: `ActiveLayer = UI` (previous layer remembered, restored on close; ignored during `Cutscene`). The receiver gates all gameplay input on the layer and `PlayerController.UpdateCursorLock` unlocks the cursor, so nothing else needed changing. Held move/sprint/crouch are zeroed on open (their release would be gated).
 - Esc closes the top-most: confirm dialog (= No) -> settings -> escape menu -> game. Esc is ignored by the menu while a key is being rebound (the rebind listener cancels on Esc and the Player action map is disabled meanwhile).
-- Leave: confirm, then `StopHost` / `StopClient` / `StopServer` depending on state. Quit: confirm, stops Play mode in the Editor.
+- Leave: confirm, raise the static `EscapeMenu.LeaveConfirmed` (NetworkBootstrap uses it to tell a chosen leave from a lost connection), then `StopHost` / `StopClient` / `StopServer` depending on state. Quit: confirm, stops Play mode in the Editor.
 - Settings: tabs = `SettingCategories.Order` that have settings; rows by `Order`; widget by `SettingType` (Slider + value text via `Format`, Toggle, Choice with `<` `>` arrows (long values shrink, then "..."), KeyBind = key button -> "Press a key..." -> `InputReader.StartInteractiveRebind`, per-row Reset, orange "Also used by X" when another Controls row has the same effective path). When `SettingsService.Registered` fires (audio buses, players join/leave) only the changed rows are added/removed (scroll and dragged sliders survive); full rebuild on every open (Choice providers re-read). Values apply live; `SettingsService.Save()` on close.
 - `NeedsConfirm` settings (resolution, window mode): 10 s "Keep these settings?" dialog; No / timeout restores the previous value.
 - Tab buttons are kept between rebuilds (recreated only when the category list changes); switching tab re-tints them and rebuilds the rows, scrolled to the top. `UiKit.Tint` applies the new colors with no fade (then restores the 0.08 s hover/pressed fade), so buttons never flash white.

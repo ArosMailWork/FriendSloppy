@@ -22,6 +22,8 @@ Floor 40x40 + border walls, ramp + platform (east), 6 stairs (west), 4 spawn poi
 `InteractHUD` canvas (`ThrowChargeHud` charge arc under the crosshair + `GrabHud` "Too heavy" hint, see [grab.md](grab.md); crosshair dot + `InteractTargetLabel` name/prompt below the arc + `EmoteWheelUI` radial emote wheel, see [emotes.md](emotes.md); `PingHud` markers + `PingWheelUI`, see [ping.md](ping.md); the crosshair dot follows the Gameplay > Crosshair setting via `CrosshairBinding`), `MenuCanvas` (Esc menu + settings menu, sort order 100, Rolade fonts, see [settings-ui.md](settings-ui.md)), one pick-up `HandBall` (Item), one pick-up `Bat` (`MeleeWeapon`, lying at (1.5, -6), see [weapons.md](weapons.md); its Model has an Animator with empty placeholder clips), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`, `VoiceChatManager` + `VoiceHudIcon` (see [voice-chat.md](voice-chat.md)).
 All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
 
+`Managers` (NetworkIdentity + `PlayerSpawnManager` + `GameManager`): used when the main menu loads this scene as the online map ([game-flow.md](game-flow.md)), idle when playing the scene directly. `VoiceHudIcon` is its own object because the scene's `VoiceChatManager` destroys itself when the menu already made one.
+
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)
 NetworkIdentity, Rigidbody (interpolate, freeze X/Z rotation, gravity off: the controller has its own), CapsuleCollider (zero friction),
 `NetworkRigidbodyUnreliable` (ClientToServer: the owner simulates, copies without authority become kinematic), `PlayerFeatureHost`

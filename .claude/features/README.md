@@ -9,6 +9,7 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | VFX | [vfx.md](vfx.md) | Outline, Pool/PoolManager, pooled particles via ParticleLibSO, `NetworkVfx` (server -> client RPC by id). |
 | Player, UI, App modules | [gameplay-modules.md](gameplay-modules.md) | Player movement/profile, HUD panels + cursors, and the `App` composition root (`LocalManager` + `LocalPlayerBinder` + per-feature HUD bindings). Interaction was split into the two features below. |
 | Game flow | [game-flow.md](game-flow.md) | Host/Join (KCP LAN or Steam lobby), `FriendSloppyNetworkManager`, server-driven player spawning, loading screen during Mirror scene change, `GameManager` state. |
+| Main menu | [main-menu.md](main-menu.md) | Menu scene builder, main screen (Steam create/join, LAN, settings) and lobby screen. |
 | Voice chat | [voice-chat.md](voice-chat.md) | UniVoice 4.12 (UniMic -> Opus -> Mirror) -> own FMOD `IAudioOutput` per peer (3D + DSP voice FX presets). |
 | Input | [input.md](input.md) | PlayerInput (Unity Events) -> PlayerInputReceiver -> `InputEvents` hub; InputReader = rebind/persistence; local-only activator; prefab wiring steps. |
 | Player features (glue) | [player-features.md](player-features.md) | `FriendSloppy.PlayerFeatures`: `IPlayerFeature` + `PlayerContext` (view point, camera, hands lock, action blockers) + `PlayerFeatureHost`; the FPS `PlayerController` knows nothing about features. |

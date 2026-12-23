@@ -15,6 +15,7 @@
         "FriendSloppy.Features.HandItems",
         "FriendSloppy.Features.ItemSounds",
         "FriendSloppy.Features.Weapons",
+        "FriendSloppy.Features.ThrowChargeHud",
         "FriendSloppy.Features.SlamStagger",
         "FriendSloppy.Features.VoiceIcons",
         "FriendSloppy.Voice",

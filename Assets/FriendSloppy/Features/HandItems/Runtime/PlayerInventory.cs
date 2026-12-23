@@ -13,7 +13,7 @@ using FriendSloppy.PlayerFeatures;
 
 namespace FriendSloppy.Features.HandItems
 {
-    public class PlayerInventory : NetworkBehaviour, IPlayerFeature
+    public class PlayerInventory : NetworkBehaviour, IPlayerFeature, IThrowCharge
     {
         public event Action<Item> OnClientItemPickup;
         public event Action<float, Item> OnClientItemThrown;
@@ -324,6 +324,9 @@ namespace FriendSloppy.Features.HandItems
         }
 
         // ---- throwing ----
+
+        public bool IsCharging => _throwRoutine != null;
+        public float Charge01 => _throwRoutine != null ? _currentThrowPercentage : 0f;
 
         // Right mouse cancels a charging throw (free to use: Grab cannot start while an item holds the hands).
         private void OnGrabEvent(bool isPressed)

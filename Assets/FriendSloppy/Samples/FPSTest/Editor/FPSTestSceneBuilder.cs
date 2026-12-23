@@ -13,6 +13,7 @@ using FriendSloppy.Features.HandItems;
 using FriendSloppy.Features.Hands.Editor;
 using FriendSloppy.Features.Interact;
 using FriendSloppy.Features.SlamStagger;
+using FriendSloppy.Features.ThrowChargeHud;
 using FriendSloppy.Features.InteractLabel;
 using FriendSloppy.Features.Ping;
 using FriendSloppy.Features.VoiceIcons;
@@ -526,6 +527,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var labelRect = (RectTransform)label.transform;
             labelRect.anchorMin = labelRect.anchorMax = labelRect.pivot = new Vector2(0.5f, 0.5f);
             labelRect.sizeDelta = new Vector2(600f, 80f);
+            labelRect.anchoredPosition = new Vector2(0f, -72f); // below the throw charge arc
             var nameText = MakeLabelText(label.transform, "Name", 30f, FontStyles.Bold, new Vector2(0f, 12f));
             var promptText = MakeLabelText(label.transform, "Prompt", 22f, FontStyles.Normal, new Vector2(0f, -22f));
 
@@ -538,46 +540,36 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             Report.Add("HUD: InteractHUD canvas (crosshair follows HudSettings.ShowCrosshair + InteractTargetLabel)");
 
             BuildGrabHud(canvasGo);
+            BuildThrowChargeHud(canvasGo);
             BuildEmoteWheel(canvasGo);
             BuildPingHud(canvasGo);
         }
 
-        /// <summary>Under the crosshair: throw charge bar (while Q is held) + "Too heavy" hint (Grab module).</summary>
+        /// <summary>Under the target label: "Too heavy" hint while carrying (Grab module).</summary>
         private static void BuildGrabHud(GameObject canvasGo)
         {
-            var barRoot = new GameObject("GrabChargeBar", typeof(Image));
-            barRoot.transform.SetParent(canvasGo.transform, false);
-            var back = barRoot.GetComponent<Image>();
-            back.color = new Color(0f, 0f, 0f, 0.55f);
-            back.raycastTarget = false;
-            var backRect = (RectTransform)barRoot.transform;
-            backRect.anchorMin = backRect.anchorMax = backRect.pivot = new Vector2(0.5f, 0.5f);
-            backRect.sizeDelta = new Vector2(160f, 10f);
-            backRect.anchoredPosition = new Vector2(0f, -90f);
-
-            var fillGo = new GameObject("Fill", typeof(Image));
-            fillGo.transform.SetParent(barRoot.transform, false);
-            var fill = fillGo.GetComponent<Image>();
-            fill.color = new Color(0.55f, 0.9f, 1f);
-            fill.raycastTarget = false;
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Horizontal;
-            var fillRect = (RectTransform)fillGo.transform;
-            fillRect.anchorMin = Vector2.zero;
-            fillRect.anchorMax = Vector2.one;
-            fillRect.offsetMin = new Vector2(2f, 2f);
-            fillRect.offsetMax = new Vector2(-2f, -2f);
-
-            var tooHeavy = MakeLabelText(canvasGo.transform, "TooHeavyHint", 22f, FontStyles.Bold, new Vector2(0f, -115f));
+            var tooHeavy = MakeLabelText(canvasGo.transform, "TooHeavyHint", 22f, FontStyles.Bold, new Vector2(0f, -132f));
             tooHeavy.text = "Too heavy";
             tooHeavy.color = new Color(1f, 0.55f, 0.45f);
 
             var hud = canvasGo.AddComponent<GrabHud>();
-            SetObject(hud, "chargeRoot", barRoot);
-            SetObject(hud, "chargeFill", fill);
             SetObject(hud, "tooHeavyText", tooHeavy);
-            barRoot.SetActive(false);
             tooHeavy.gameObject.SetActive(false);
+        }
+
+        /// <summary>Arc around the crosshair while a throw is charging, for held items and grabbed props (ThrowChargeHud module).</summary>
+        private static void BuildThrowChargeHud(GameObject canvasGo)
+        {
+            var go = new GameObject("ThrowChargeArc", typeof(ChargeArcGraphic));
+            go.transform.SetParent(canvasGo.transform, false);
+            var arc = go.GetComponent<ChargeArcGraphic>();
+            arc.raycastTarget = false;
+            var rect = (RectTransform)go.transform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(90f, 90f);
+
+            SetObject(canvasGo.AddComponent<ThrowChargeHud>(), "arc", arc);
+            Report.Add("HUD: ThrowChargeHud (arc under the crosshair while Q charges a throw)");
         }
 
         /// <summary>Esc menu + settings menu canvas above the HUD; the menus build their widgets at runtime from SettingsService.</summary>

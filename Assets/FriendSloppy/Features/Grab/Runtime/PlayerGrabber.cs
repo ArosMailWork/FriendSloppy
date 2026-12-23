@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace FriendSloppy.Features.Grab
 {
-    public class PlayerGrabber : MonoBehaviour, IPlayerFeature
+    public class PlayerGrabber : MonoBehaviour, IPlayerFeature, IThrowCharge
     {
         [Header("Aim")]
         [Tooltip("How far (meters) from the camera a prop can be picked up.")]

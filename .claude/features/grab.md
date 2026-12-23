@@ -10,7 +10,8 @@ HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the cro
 - `Grabbable.cs` (NetworkBehaviour on the prop; also `IHandledProp` so a carried or just-released prop never staggers its carrier, see [stagger.md](stagger.md)): holders SyncList, server simulation (spring forces), validation, throw, beams, ignore-collision with holders. Tunables below. C# events `Grabbed` / `Released` (all copies, held by anyone / by nobody).
 - `PlayerGrabber.cs` (MonoBehaviour, `IPlayerFeature`): local input, aiming, state machine Idle/Pending/Holding, sends the hold target, charge + throw. `PlayerGrabber.Local` = local instance (HUD reads it).
 - `GrabBeam.cs` (on a child object of the prop, one per holder, made/destroyed by `Grabbable` on every copy): energy beam, see below. Look = `Resources/GrabBeam.mat` + `Resources/GrabBeam.shader` (`FriendSloppy/GrabBeam`).
-- `GrabHud.cs` (on the HUD canvas): charge bar + "Too heavy" text, polls `PlayerGrabber.Local`.
+- `GrabHud.cs` (on the HUD canvas): "Too heavy" text, polls `PlayerGrabber.Local`.
+- Throw charge UI: separate module, see [throw-charge-hud.md](throw-charge-hud.md). `PlayerGrabber` is one of its `IThrowCharge` sources.
 
 ## Controls
 `InputEvents.OnGrabEvent` (Grab action: right mouse / gamepad left trigger; press = grab, release = drop), `OnThrowItemEvent` (Q: charge/throw, only while grabbing), `OnScrollEvent` (distance). Only while `InputLayer.Default`. Left mouse (`UseItem`) is NOT used by Grab any more (held items use it). Q ownership: while an Item is in the hand the inventory owns Q (and Grab cannot start: hands lock); while grabbing Grab owns the hands and the inventory has no item, see [hand-items.md](hand-items.md).
@@ -50,7 +51,7 @@ Shader `FriendSloppy/GrabBeam` (URP unlit, additive, no ZWrite): `_Color`/`_Warn
 ## Prefab setup
 Prop: `NetworkIdentity`, `Rigidbody` (set mass), colliders, `NetworkTransformUnreliable` (syncDirection ServerToClient), `Grabbable`. Register scene/prefab as usual. Prop and level layers must be in `PlayerGrabber.aimMask`.
 Player: `PlayerGrabber` on the player root or a child; needs `PlayerContext.ViewPoint` and the player `PlayerFeatureHost`. The Input action `Grab` must be wired to `PlayerInputReceiver.OnGrab` (the test builder wires every action automatically).
-HUD: put `GrabHud` on a screen canvas (builder: `BuildGrabHud`, bar + text under the crosshair).
+HUD: put `GrabHud` on a screen canvas (builder: `BuildGrabHud` text + `BuildThrowChargeHud` arc).
 
 ## Grabbing a staggered player
 The player prefab has a `Grabbable` too (`manageBodyMode` off: the body's authority belongs to `PlayerStagger`). It is grabbable ONLY while staggered: `Grabbable.CanBeGrabbed` = `canBeGrabbed` AND the optional `IGrabGate` (PlayerFeatures) on the same object (`PlayerStagger.CanBeGrabbed` = staggered, same on every copy). The server refuses requests while the gate is closed, releases every holder when it closes, and tells the gate when the first holder arrives / last leaves (`ServerHeldChanged`: the player cannot get up while held). A player cannot grab itself. `PlayerGrabber` aims with a non-alloc spherecast and skips its own colliders, so its `aimMask` may include the Player layer (the test builder does). Player mass 70 kg vs `playerStrength` 45: one holder drags, two lift (`strengthMultiplier` on the player's Grabbable tunes it). Details: [stagger.md](stagger.md).

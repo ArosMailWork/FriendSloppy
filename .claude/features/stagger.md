@@ -37,7 +37,7 @@ Every way out of Ragdoll (stagger end, ragdoll timer, WakeUp) goes through `Begi
 - Remote copies just follow the synced transform. `StaggerDummy` uses the same `Upright.Nearest` (turns at `rightingSpeed`).
 
 ## Grab a staggered player
-`PlayerStagger` implements `IGrabGate`: the player's `Grabbable` (builder-added, `manageBodyMode` off) is grabbable only while `_staggered`. Server checks it on every grab request, closes all holds when it turns false, and calls `ServerHeldChanged` so the timer waits. Players cannot grab themselves. Mass 70 kg vs 45 kg strength: one holder drags, two lift. Throwing works like any prop (speed scaled by strength/mass).
+`PlayerStagger` implements `IGrabGate`: the player's `Grabbable` (builder-added, `manageBodyMode` off) is grabbable only while `_staggered`. Server checks it on every grab request, closes all holds when it turns false, and calls `ServerHeldChanged` so the timer waits. Players cannot grab themselves. Mass 70 kg vs 45 kg strength: one holder drags, two lift. Throwing works like any prop: a lone holder cannot throw, two throw together (see grab.md, Throwing).
 
 ## Tunables (defaults)
 `PlayerStagger`: `defaultDuration` 3.5 s, `recoverDelayAfterRelease` 1.2 s, `tumbleSpin` 5 rad/s, `linearDamping` 0.4, `angularDamping` 0.6, `staggerFriction` 0.7 (the normal capsule is frictionless). `PlayerController.getUpDuration` 0.6 s. `StaggerImpactDetector`: `momentumThreshold` 35, `knockPerMomentum` 0.08, `minKnockSpeed` 3, `maxKnockSpeed` 9, `upBias` 0.35, `minPropSpeed` 3, `ownPropGrace` 0.5 s, `cooldown` 1 s, `duration` 0. Player `Grabbable.strengthMultiplier` 1. `StaggerDummy`: `defaultDuration` 3, `recoverDelayAfterRelease` 1, `rightingSpeed` 360 deg/s.

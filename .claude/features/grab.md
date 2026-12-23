@@ -4,10 +4,11 @@ Standalone feature, folder `Assets/FriendSloppy/Features/Grab/Runtime/`, asmdef 
 References: `FriendSloppy.PlayerFeatures`, `FriendSloppy.Input`, `Mirror`, `Mirror.Components`, `Unity.TextMeshPro`, `UnityEngine.UI` (HUD). Nothing references it. It does NOT reference Hands: the beam starts at an offset from the holder's `ViewPoint`.
 
 ## What it does
-HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the crosshair wins, else a 0.25 m spherecast, so a dropped item lying just below the line of sight does not swallow the grab) = carry it, release = drop. While carrying: scroll = nearer/farther, HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength cannot be lifted (it drags/sags) and the HUD shows "Too heavy".
+HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the crosshair wins, else a 0.25 m spherecast, so a dropped item lying just below the line of sight does not swallow the grab) = carry it, release = drop. While carrying: scroll = nearer/farther, HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw; weight and number of holders decide whether it flies, see Throwing). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength cannot be lifted (it drags/sags) and the HUD shows "Too heavy".
 
 ## Files
 - `Grabbable.cs` (NetworkBehaviour on the prop; also `IHandledProp` so a carried or just-released prop never staggers its carrier, see [stagger.md](stagger.md)): holders SyncList, server simulation (spring forces), validation, throw, beams, ignore-collision with holders. Tunables below. C# events `Grabbed` / `Released` (all copies, held by anyone / by nobody).
+- `ThrowVote.cs`: pure logic of the joint throw (window, strength check, averaging); tests in `Features/Grab/Tests/Editor/ThrowVoteTests.cs` (asmdef `FriendSloppy.Features.Grab.Tests`).
 - `PlayerGrabber.cs` (MonoBehaviour, `IPlayerFeature`): local input, aiming, state machine Idle/Pending/Holding, sends the hold target, charge + throw. `PlayerGrabber.Local` = local instance (HUD reads it).
 - `GrabBeam.cs` (on a child object of the prop, one per holder, made/destroyed by `Grabbable` on every copy): energy beam, see below. Look = `Resources/GrabBeam.mat` + `Resources/GrabBeam.shader` (`FriendSloppy/GrabBeam`).
 - `GrabHud.cs` (on the HUD canvas): "Too heavy" text, polls `PlayerGrabber.Local`.
@@ -28,19 +29,27 @@ while holding, ~sendRate Hz:
  CmdUpdateHold(targetWorld) (unreliable) -> sender is holder, finite, within maxGrabRange of the sender's player,
                                            min interval; stores the target
                                            FixedUpdate: per holder AddForceAtPosition at its anchor (see below)
- RMB up / blocked / hands taken / UI layer: CmdRelease() -> remove holder
- Q release: CmdThrow(direction, charge) -> remove holder, charge clamped 0..1, impulse (VelocityChange) along direction
+ RMB up: CmdRelease(keepVote: true); blocked / hands taken / UI layer: CmdRelease(false) -> remove holder
+ Q release: CmdThrow(direction, charge) -> see Throwing; a failed vote answers the voter with TargetThrowFailed
 Server alone: holder's player gone/disconnected, silent > 1.5 s, or grab point farther than breakDistance from its target (after breakGraceTime) -> holder removed.
 Prop transform: NetworkTransformUnreliable ServerToClient; clients' Rigidbody is kinematic (server simulates always).
 ```
-Simulation per holder (n holders): spring `k = (mass/n) * spring`, damping against the holder player's velocity (`IOwnerVelocity`: a remote holder's server copy is kinematic, so the owner-reported speed is used, capped at 12 m/s); the SPRING force is capped at `playerStrength * strengthMultiplier * 9.81` N, damping is added on top. Gravity stays on. Angular velocity damped and clamped. Throw speed = `Lerp(throwMinSpeed, throwMaxSpeed, charge) * clamp(strength*mult / mass, minThrowScale, 1)`.
+Simulation per holder (n holders): spring `k = (mass/n) * spring`, damping against the holder player's velocity (`IOwnerVelocity`: a remote holder's server copy is kinematic, so the owner-reported speed is used, capped at 12 m/s); the SPRING force is capped at `playerStrength * strengthMultiplier * 9.81` N, damping is added on top. Gravity stays on. Angular velocity damped and clamped.
 `IsTooHeavy` / `LiftCapacity` = `mass > holders * playerStrength * strengthMultiplier`, computed on every copy from the SyncList.
+
+## Throwing (server decides)
+Throw speed = `Lerp(throwMinSpeed, throwMaxSpeed, charge)` along the direction. Weight never slows a throw: it only decides whether there is one.
+- **One holder, strong enough** (`mass <= playerStrength * strengthMultiplier`): thrown at once.
+- **Too heavy for the current holders** (`IsTooHeavy`): refused, everybody keeps holding. The client does not even start charging, and cancels a charge if a helper lets go.
+- **Several holders**: each Q release is a vote (look + charge). The first opens a `throwWindow` (0.5 s); it resolves when the window ends or every holder has voted. Only the VOTERS count: `voters * strength >= mass`, else nothing happens. Direction = average of the normalized looks, NOT re-normalized (diverging = weaker; shorter than 0.1 = fail). Charge = average. A successful throw releases ALL holders.
+- Voter releases RMB during the window: stays a holder until it resolves, vote counts (pressing RMB again keeps the hold). Voter disconnects, is staggered, goes to a UI layer or is dropped by the break distance: vote lost. One vote per holder per window.
+- Client (`PlayerGrabber`): with 2+ holders it stays Holding after release and the charge arc stays at the voted charge until the prop is thrown or the server says it failed (fallback timeout window + 1 s).
 
 ## No statics for server state (domain reload is OFF)
 Project Settings > Editor > Enter Play Mode Options disables domain reload (fast Play, keep it), so C# statics survive into the next Play session while `Time.time` restarts near 0 and netIds repeat. A static rate-limit table once made the server silently reject every grab in the second session. `Grabbable` therefore keeps NO static server state: the request rate limit is per prop instance, and "one prop per player" scans `NetworkServer.spawned`. Keep it that way; a static that is truly needed must be reset with `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`.
 
 ## Tunables (defaults)
-`Grabbable` (per prop): `canBeGrabbed` true, `maxGrabRange` 6 m, `maxHolders` 4, `holdDistanceOverride` 0, `playerStrength` 45 kg, `strengthMultiplier` 1, `spring` 80, `dampingRatio` 1, `maxAngularSpeed` 8, `angularDamping` 4, `breakDistance` 3.5 m, `breakGraceTime` 0.75 s, `throwMinSpeed` 3, `throwMaxSpeed` 16, `minThrowScale` 0.1, `beam` (`GrabBeam.Style`): see Beam.
+`Grabbable` (per prop): `canBeGrabbed` true, `maxGrabRange` 6 m, `maxHolders` 4, `holdDistanceOverride` 0, `playerStrength` 45 kg, `strengthMultiplier` 1, `spring` 80, `dampingRatio` 1, `maxAngularSpeed` 8, `angularDamping` 4, `breakDistance` 3.5 m, `breakGraceTime` 0.75 s, `throwMinSpeed` 3, `throwMaxSpeed` 16, `throwWindow` 0.5 s, `beam` (`GrabBeam.Style`): see Beam.
 `PlayerGrabber`: `grabRange` 4, `grabRadius` 0.25, `aimMask`, hold distance 1..3.5 m, `scrollStep` 0.35, `sendRate` 20 Hz, `chargeTime` 1.2 s, `regrabCooldown` 0.25, `requestTimeout` 2.
 
 ## Beam (`GrabBeam`)
@@ -54,14 +63,15 @@ Player: `PlayerGrabber` on the player root or a child; needs `PlayerContext.View
 HUD: put `GrabHud` on a screen canvas (builder: `BuildGrabHud` text + `BuildThrowChargeHud` arc).
 
 ## Grabbing a staggered player
-The player prefab has a `Grabbable` too (`manageBodyMode` off: the body's authority belongs to `PlayerStagger`). It is grabbable ONLY while staggered: `Grabbable.CanBeGrabbed` = `canBeGrabbed` AND the optional `IGrabGate` (PlayerFeatures) on the same object (`PlayerStagger.CanBeGrabbed` = staggered, same on every copy). The server refuses requests while the gate is closed, releases every holder when it closes, and tells the gate when the first holder arrives / last leaves (`ServerHeldChanged`: the player cannot get up while held). A player cannot grab itself. `PlayerGrabber` aims with a non-alloc spherecast and skips its own colliders, so its `aimMask` may include the Player layer (the test builder does). Player mass 70 kg vs `playerStrength` 45: one holder drags, two lift (`strengthMultiplier` on the player's Grabbable tunes it). Details: [stagger.md](stagger.md).
+The player prefab has a `Grabbable` too (`manageBodyMode` off: the body's authority belongs to `PlayerStagger`). It is grabbable ONLY while staggered: `Grabbable.CanBeGrabbed` = `canBeGrabbed` AND the optional `IGrabGate` (PlayerFeatures) on the same object (`PlayerStagger.CanBeGrabbed` = staggered, same on every copy). The server refuses requests while the gate is closed, releases every holder when it closes, and tells the gate when the first holder arrives / last leaves (`ServerHeldChanged`: the player cannot get up while held). A player cannot grab itself. `PlayerGrabber` aims with a non-alloc spherecast and skips its own colliders, so its `aimMask` may include the Player layer (the test builder does). Player mass 70 kg vs `playerStrength` 45: one holder drags and cannot throw, two lift and can throw (`strengthMultiplier` on the player's Grabbable tunes it). Details: [stagger.md](stagger.md).
 
 ## Remove the feature
 Delete `Assets/FriendSloppy/Features/Grab/`, remove `Grabbable`/`PlayerGrabber`/`GrabHud` components (they show as Missing). The `Grab` input action and `OnGrabEvent` may stay (unused).
 
 ## Known risks
 - Grabbing a REAL staggered player (two machines) was not tested live, see [stagger.md](stagger.md) for the ParrelSync steps.
-- Host-only was tested live; multi-player lifting (2-3 holders) must be tried with ParrelSync.
+- Three holders (120 kg block) were never tried with three real players: unit tests only.
+- While a released voter is still pending (max 0.5 s) the one-prop rule still counts that hold: grabbing ANOTHER prop in that time is refused and the request times out after 2 s.
 - Holder lag: the target is sent at `sendRate` over an unreliable channel; the server keeps the last one (silence > 1.5 s drops the holder).
 - A late server grant after the client gave up is released by the safety net in `PlayerGrabber.Update`.
 - The holder player's collisions with the prop are ignored on every copy while held (reconciled each LateUpdate from the SyncList).

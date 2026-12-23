@@ -2,33 +2,19 @@
 
 Code: `Assets/FriendSloppy/Voice/Runtime/` (asmdef `FriendSloppy.Voice`, namespace `FriendSloppy.Voice`).
 Depends on: **UniVoice 4.12.0** (MIT, `com.adrenak.univoice`, UPM via scoped registry; pulls UniMic 3.4.0, Concentus-Unity 1.0.1, BRW 1.2.0), Mirror 96 (source in `Assets/Mirror`), FMOD for Unity.
-UniVoice does capture, Opus, networking and per-peer routing. This module only adds: FMOD playback (3D + FX DSPs), peer-id -> player-object mapping, and a setup/API component.
+UniVoice does networking and per-peer routing. This module does capture, clean-up, Opus, the jitter buffer, FMOD playback and the setup/API.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Local client
-    MIC[UniMic Mic.Device<br/>20 ms frames] --> IN[UniMicInput]
-    IN --> VAD[LevelGateFilter<br/>only in open mic mode]
-    VAD --> PROBE[SpeakingProbeFilter]
-    PROBE --> ENC[ConcentusEncodeFilter<br/>Opus VOIP]
-    ENC --> TX[MirrorClient.SendAudioFrame]
-  end
-  TX -- "MirrorMessage<br/>Channels.Unreliable" --> SRV
-  subgraph Server
-    SRV[MirrorServer.OnReceivedMessage<br/>mute / deafen / tag filtering] --> RELAY[forward to recipients]
-  end
-  RELAY -- Unreliable --> RX
-  subgraph Remote client
-    RX[MirrorClient.OnReceivedPeerAudioFrame] --> DEC[ConcentusDecodeFilter<br/>per peer]
-    DEC --> OUT[FmodVoiceOutput.Feed<br/>IAudioOutput, one per peer]
-    OUT --> RING[PcmRingBuffer<br/>pre-buffer + latency cap]
-    RING -- FMOD thread --> CB[pcmreadcallback<br/>user stream Sound, mono]
-    CB --> CH[FMOD Channel<br/>3D at VoicePlayer.Anchor]
-    CH --> FX[VoiceFxChain<br/>PITCHSHIFT / DISTORTION / ECHO / ...]
-    FX --> GRP[ChannelGroup 'Voice'] --> MASTER[FMOD master]
-  end
+  MIC[Microphone.Start<br/>VoiceMicInput] --> CH[VoiceCaptureChain<br/>mono, 48 kHz, high-pass,<br/>noise suppressor, auto gain,<br/>trim, limiter]
+  CH --> GATE[LevelGateFilter<br/>open mic only]
+  GATE --> PROBE[SpeakingProbeFilter] --> ENC[VoiceCodec.EncodeFilter<br/>Opus CELT 64 kbit/s]
+  ENC -- Mirror unreliable, server relays --> OUT[FmodVoiceOutput.Feed<br/>one per peer]
+  OUT --> JB[VoiceJitterBuffer<br/>reorder, decode, conceal]
+  JB -- FMOD thread --> STREAM[2D mono stream<br/>pan + distance: VoiceSpatial]
+  STREAM --> GRP[ChannelGroup 'Voice'<br/>FMOD limiter -1 dB]
 ```
 
 Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
@@ -40,14 +26,17 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 |---|---|
 | `VoiceChatManager` | Singleton. Creates `MirrorServer`, `MirrorClient`, `UniMicInput`, `ClientSession<int>` (with `FmodVoiceOutput.Factory`), filters. API: talk modes, mic level, mute, per-peer volume/mute, presets, mic device, speaking events |
 | `TalkGate` | pure state: talk mode + voice key -> mic open? |
-| `MicLevelMeter` | pure maths: raw samples -> smoothed 0..1 loudness (-50..-10 dB) |
-| `LevelGate` | pure open-mic gate: loudness >= threshold, plus 500 ms hold; sensitivity -> threshold |
+| `MicLevelMeter` | pure maths: processed samples -> smoothed 0..1 loudness (-50..-10 dB) |
+| `LevelGate` / `LevelGateFilter` | open-mic gate: loudness >= threshold plus 500 ms hold; the filter runs one frame behind so word starts are kept |
+| `VoiceMicInput` | UniVoice input: records with Unity (UniMic 3.4 loses half of a stereo mic and clicks each second), runs the chain, 20 ms frames |
+| `Dsp/` | `VoiceCaptureChain` + `HighPassFilter`, `NoiseSuppressor` (FFT Wiener, -17 dB floor), `AutoGain` (target -16.5 dBFS, -12..+30 dB, frozen without speech), `PeakLimiter`, `Fft`. Constants at the top of each file |
+| `Net/` | `VoiceCodec` (Opus settings, `EncodeFilter` with media-clock timestamps), `VoiceJitterBuffer` (40..240 ms delay, Opus concealment with fade, frame skip to catch up) |
+| `VoiceSpatial` | pure distance and ear gains |
 | `FmodVoiceOutput` | `IAudioOutput` (UniVoice) + nested `Factory : IAudioOutputFactory`. One per remote peer |
-| `FmodVoicePlayback` | FMOD user-stream sound per peer, shared `Voice` channel group, mono down-mix, pre-buffer / underrun handling |
-| `PcmRingBuffer` | lock-free SPSC ring (main thread writes, FMOD thread reads) |
+| `FmodVoicePlayback` | FMOD user stream per peer (2D), shared `Voice` group with limiter, applies `VoiceSpatial` every frame |
 | `VoicePlayer` | `NetworkBehaviour` on the player prefab: server-set `voicePeerId` SyncVar, FX preset SyncVar, global flag, `CmdRequestFx` |
 | `VoiceFxPreset` / `VoiceFxChain` | DSP preset ScriptableObject / applies DSPs to a channel |
-| `VoiceSettings` | serialised settings (input mode, mic, gain, master volume, mute self, encode freq, bitrate, pre-buffer) |
+| `VoiceSettings` | serialised settings (input mode, mic, gain trim, noise suppression, auto volume, gate threshold, voice volume, mute self) |
 
 ## Setup
 
@@ -61,23 +50,28 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 
 ## API
 
-- `VoiceChatManager.Instance`: `Settings`, `IsReady`, `Session` / `Client` / `AudioServer` (raw UniVoice objects), `LocalPeerId`, `PushToTalkHeld`, `IsMicOpen`, `MicLevel`, `Settings.muteSelf`, `ApplyInputSettings()` (call after changing input mode / bitrate / frequency / gain), `SetMicrophoneDevice(name)`, `GetMicrophoneDevices()`, `SetPeerVolume/GetPeerVolume(peerId)` (local), `SetPeerMuted/IsPeerMuted(peerId)` (via UniVoice voice settings, server stops relaying; volume and mute are cleared when the peer leaves, ids get reused), `PeerIds`, `SpeakingChanged(peerId, bool)`, `IsLocalSpeaking`, `IsPeerSpeaking(peerId)`, `TryGetPlayer(peerId, out VoicePlayer)`, `PresetCount/GetPreset/GetPresetName/IsValidPresetIndex`.
+- `VoiceChatManager.Instance`: `Settings`, `IsReady`, `Session` / `Client` / `AudioServer` (raw UniVoice objects), `LocalPeerId`, `PushToTalkHeld`, `IsMicOpen`, `MicLevel`, `Settings.muteSelf`, `ApplyInputSettings()` (call after changing input mode), `SetMicrophoneDevice(name)`, `GetMicrophoneDevices()`, `SetPeerVolume/GetPeerVolume(peerId)` (local), `SetPeerMuted/IsPeerMuted(peerId)` (via UniVoice voice settings, server stops relaying; volume and mute are cleared when the peer leaves, ids get reused), `PeerIds`, `SpeakingChanged(peerId, bool)`, `IsLocalSpeaking`, `IsPeerSpeaking(peerId)`, `TryGetPlayer(peerId, out VoicePlayer)`, `PresetCount/GetPreset/GetPresetName/IsValidPresetIndex`.
 - `VoicePlayer`: `PeerId`, `IsSpeaking`, `FxPresetIndex`, `IsGlobalVoice`, `[Server] SetFx(index, duration=0)`, `[Server] SetGlobalVoice(bool)`, `RequestFx(index)` -> `[Command] CmdRequestFx` (owner only, index validated, cooldown, reverts after `clientRequestedFxDuration`).
 - `FmodVoicePlayback.VoiceGroup`: FMOD `ChannelGroup` "Voice" (global DSPs / bus routing).
-- Extra filters: `Session.AddOutputFilter<T>` / `Session.InputFilters` (UniVoice API) still work, e.g. RNNoise.
+- New capture stage: one field and one line in `VoiceCaptureChain.ProcessFrame`. No UniVoice output filter may be added: the jitter buffer expects the Opus packet.
 
 ## Distance and loudness
-`FMOD_3D_INVERSETAPEREDROLLOFF`, min 2 m, max 40 m (`VoicePlayer`). Measured Windows output peak with a 0.5 test tone: 1 m 0.33, 2 m 0.33, 5 m 0.13, 10 m 0.067, 20 m 0.033, 40 m 0, 45 m 0. Left/right pans fully to that speaker at 90 degrees.
+Gains are computed by `VoiceSpatial` (not FMOD 3D): full level up to 4 m (`VoicePlayer.minDistance`), then (4/d)^0.7, extra fade from 24 m, silent from 40 m. A speaker fully to one side: near ear 100 %, far ear 35 %; inside 1 m the direction matters less.
+
+| distance | 0-4 m | 6 m | 10 m | 15 m | 20 m | 30 m | 40 m |
+|---|---|---|---|---|---|---|---|
+| dB | 0 | -2.5 | -5.6 | -8.0 | -9.8 | -16.2 | silent |
+
+Talking level of the process output at 2 m: about -17 to -18 dBFS RMS, peaks -1 dBFS, the same for input speech at -40, -30 and -20 dBFS (build 23c gave -40, -30, -20). Steady noise: -17 dB. Delay: capture-to-peer-output 120-160 ms on LAN (first sentence about 300 ms), plus sound card buffers. CPU per 20 ms frame in a Mono build: chain 0.5 ms, encode 0.5 ms, decode per speaker 0.1 ms. Test audio: `Builds/voice-samples/` (synthetic only).
 
 ## Log lines (`[Voice]`, no voice content)
 `mic "name": rate, channels` / `sending mic audio to N peer(s)` (first frame of a burst, at most every 10 s) / `receiving audio from peer N` / `playing peer N: distance, volume` / warnings `audio from peer N cannot be heard: ...` and `cannot play a voice: FMOD ...`.
 
 ## Talk modes and microphone
-`settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic (the key mutes, starts unmuted). Open mic sends only frames whose loudness (same 0..1 scale as `MicLevel`) reaches `settings.openMicThreshold`, then holds 500 ms; rejected frames are empty, like UniVoice VAD rejects. A mode change resets the toggle/mute.
+`settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic (the key mutes, starts unmuted). Open mic sends only frames whose PROCESSED loudness (same 0..1 scale as `MicLevel`) reaches `settings.openMicThreshold`, one frame early, then holds 500 ms. A mode change resets the toggle/mute.
 - `bool IsMicOpen`: the ONE place that decides if you may be heard (microphone present, not `muteSelf`, `TalkGate` open). Drives `Session.InputEnabled` and the HUD icon.
-- `float MicLevel` (0..1): smoothed local loudness from raw frames after gain (`Mic.Device.OnFrameCollected`), so it also moves while the mic is closed (use it for a menu mic test).
+- `float MicLevel` (0..1): smoothed loudness of the processed frames (what others hear), also while the mic is closed (menu mic test).
 - Device: `SetMicrophoneDevice(name)` restarts capture only if the effective device changes; an unplugged device falls back to the first one (checked every 1 s) and returns when plugged back. "Default" = first entry of `Microphone.devices`.
-- UniMic 3.4.0 `Mic.AvailableDevices` throws `InvalidOperationException` when a device was removed; `VoiceChatManager.AvailableDevices()` retries.
 
 ## Test with ParrelSync
 
@@ -88,14 +82,12 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 
 ## Limitations / notes
 
-- **Encode rate is fixed at 16 kHz** (`VoiceSettings.EncodeFrequency`). Concentus-Unity 1.0.1 decodes 24 kHz VOIP at 32 kbit/s (hybrid mode) as silence (-85 dB); every build before 2026-12-23c was mute because of it. Guarded by `Settings/Tests/Editor/VoiceCodecTests`. Old and new builds cannot hear each other properly: everyone needs the new one.
-- Microphones with more than 2 channels are not supported by the Opus encoder; UniMic 3.4 also reads only part of each frame from multi-channel mics (package code). All mics seen so far record mono.
-- UniVoice has no sequence numbers or jitter buffer: packets travel unreliable and are decoded in arrival order. Loss/reorder causes small artifacts; we only pre-buffer (`prebufferMs`) and cap latency (`maxBufferedMs`).
+- **Codec: CELT only** (`OPUS_APPLICATION_RESTRICTED_LOWDELAY`, 48 kHz, 64 kbit/s, no in-band FEC). In Concentus-Unity 1.0.1 the VOIP application distorts speech (about 5 dB signal to error), FEC does too, and 24 kHz VOIP decodes as silence. Guarded by `VoiceCodecTests`. Old and new builds cannot talk to each other.
+- No echo cancellation: use headphones (open mic with speakers echoes).
+- LAN tests: a client that joins in the same instant the host starts is missed by UniVoice's server (it subscribes one frame after hosting). Not reachable by a person; join a few seconds later in scripts.
 - UniVoice's server relays to all clients (mute/deafen/tag filtering only, no distance culling) and trusts the sender id written by the client in the message (spoofable by a malicious client). Fix would need an embedded package change.
-- "Hear my voice" (`VoiceChatManager.HearSelf`): second `FmodVoicePlayback`, 2D, fed from the same raw mic frames as the meter; any talk mode, no lobby needed, never sends.
-- DSPs are inserted at the channel HEAD (after the 3D panner): pitch/echo act on the spatialised signal.
-- `ConcentusEncodeFilter` encodes at `encodeFrequency` (default 24 kHz); the FMOD stream is created at the frame's frequency and re-created if it changes.
-- Not compiled/run in Unity when written (no editor available): check compile, UniVoice asmdef GUID warnings (FishNet/NGO refs), FMOD callback and latency on first run.
+- "Hear my voice" (`VoiceChatManager.HearSelf`): second `FmodVoicePlayback`, 2D, processed frames through its own encoder and jitter buffer; any talk mode, no lobby needed, never sends.
+- FX DSPs sit on the mono channel, before the ear gains.
 
 ## Host greeting
 UniVoice greets the host's own voice client 100 ms after hosting starts. Hosting from the menu loads the online scene first, so the greeting was dropped and the host never had a voice id (could not talk). `VoiceChatManager.GreetHostClient` sends it again while the id is still -1.

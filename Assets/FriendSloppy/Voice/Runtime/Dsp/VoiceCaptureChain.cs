@@ -1,5 +1,5 @@
 // Everything that happens to the microphone before encoding, in this order:
-// mono -> 48 kHz -> high-pass -> noise suppression -> automatic gain -> trim -> limiter.
+// mono -> 48 kHz -> high-pass -> phase rotator -> noise suppression -> automatic gain + compressor -> presence -> trim -> limiter.
 // Output is exactly FrameSize samples (20 ms) per block. New stage = a field and one line in ProcessFrame.
 using System;
 using Concentus;
@@ -12,8 +12,11 @@ namespace FriendSloppy.Voice
         const int ResamplerQuality = 8; // 0..10, the library default of 2 loses treble
 
         readonly HighPassFilter highPass = new HighPassFilter(SampleRate);
+        readonly PhaseRotator rotator = new PhaseRotator(SampleRate);
         readonly NoiseSuppressor noise = new NoiseSuppressor();
         readonly AutoGain autoGain = new AutoGain();
+        readonly Compressor compressor = new Compressor(SampleRate);
+        readonly PresenceBoost presence = new PresenceBoost(SampleRate);
         readonly PeakLimiter limiter = new PeakLimiter();
         readonly float[] frame = new float[FrameSize];
         float[] mono = new float[FrameSize], resampled = new float[FrameSize * 2];
@@ -71,8 +74,11 @@ namespace FriendSloppy.Voice
         void ProcessFrame()
         {
             highPass.Process(frame, FrameSize);
+            rotator.Process(frame, FrameSize);
             noise.Process(frame, FrameSize, NoiseSuppression);
             autoGain.Process(frame, FrameSize, SampleRate, AutoVolume);
+            if (AutoVolume) compressor.Process(frame, FrameSize);
+            presence.Process(frame, FrameSize);
             for (int i = 0; i < FrameSize; i++) frame[i] *= Trim;
             limiter.Process(frame, FrameSize);
         }

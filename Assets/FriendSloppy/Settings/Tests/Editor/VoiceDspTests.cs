@@ -29,7 +29,7 @@ namespace FriendSloppy.Settings.Tests
         public void SpeechOfAnyLevelComesOutAtTheSameLoudness(float inputDb)
         {
             float[] output = Run(new VoiceCaptureChain(), VoiceSignals.Speech(12f, Mathf.Pow(10, inputDb / 20)));
-            Assert.That(VoiceSignals.SpeechDb(output, 6 * 48000), Is.InRange(-19f, -15f));
+            Assert.That(VoiceSignals.SpeechDb(output, 6 * 48000), Is.InRange(-12f, -10f));
             Assert.That(output.Max(Math.Abs), Is.LessThanOrEqualTo(0.8913f));
         }
 
@@ -40,7 +40,7 @@ namespace FriendSloppy.Settings.Tests
             float[] noise = VoiceSignals.Noise(8f, 0.01f, fan);
             float[] output = Run(new VoiceCaptureChain { AutoVolume = false }, noise);
             Assert.That(VoiceSignals.Db(noise) - VoiceSignals.Db(output, 2 * 48000), Is.GreaterThan(12f));
-            Assert.That(VoiceSignals.Db(Run(new VoiceCaptureChain(), noise), 2 * 48000), Is.LessThan(-40f));
+            Assert.That(VoiceSignals.Db(Run(new VoiceCaptureChain(), noise), 2 * 48000), Is.LessThan(-43f), "compressor must not lift the noise");
         }
 
         [TestCase(44100, 1)]

@@ -20,6 +20,7 @@ namespace FriendSloppy.Voice
 
         readonly object gate = new object();
         readonly IOpusDecoder decoder = VoiceCodec.CreateDecoder();
+        readonly PeakLimiter limiter = new PeakLimiter(); // the codec overshoots the peaks it was given (up to 1.5 dB)
         readonly SortedList<long, byte[]> queue = new SortedList<long, byte[]>();
         readonly long[] offsets = new long[HistorySize];
         readonly float[] pcm = new float[Frame * 6], next = new float[Frame * 6];
@@ -62,11 +63,15 @@ namespace FriendSloppy.Voice
                 int done = 0;
                 while (done < count)
                 {
-                    if (pcmPos >= pcmCount && !DecodeNext(now))
+                    if (pcmPos >= pcmCount)
                     {
-                        Array.Clear(output, done, count - done);
-                        level = 0f;
-                        return;
+                        if (!DecodeNext(now))
+                        {
+                            Array.Clear(output, done, count - done);
+                            level = 0f;
+                            return;
+                        }
+                        limiter.Process(pcm, pcmCount);
                     }
                     int n = Math.Min(count - done, pcmCount - pcmPos);
                     Array.Copy(pcm, pcmPos, output, done, n);

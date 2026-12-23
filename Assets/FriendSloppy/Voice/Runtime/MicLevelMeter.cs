@@ -8,7 +8,7 @@ namespace FriendSloppy.Voice
     public static class MicLevelMeter
     {
         const float FloorDb = -50f; // at or below = 0 (room noise)
-        const float CeilDb = -10f;  // at or above = 1 (shouting); normal speech (-30..-18 dB) lands at 50-80 %
+        const float CeilDb = -4f;   // at or above = 1; processed speech (about -11 dB) lands near 85 %
         const float Rise = 30f;     // smoothing speed going up (1/s)
         const float Fall = 7f;      // smoothing speed going down (1/s)
 

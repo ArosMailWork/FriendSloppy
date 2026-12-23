@@ -1,4 +1,5 @@
-// Look-ahead peak limiter (48 kHz): output never exceeds the ceiling, without the harshness of clipping.
+// Look-ahead peak limiter (48 kHz): output never exceeds the ceiling. The very top of extreme peaks is rounded off first,
+// so a single spike does not duck the whole voice.
 // Delays the signal by 5 ms. Works in 1 ms blocks; feed it blocks whose length is a multiple of Block.
 using System;
 
@@ -9,7 +10,8 @@ namespace FriendSloppy.Voice
         public const int Block = 48;
         const int Ahead = 5;              // blocks of look-ahead
         const float Ceiling = 0.85f;      // -1.4 dBFS: the codec overshoots a little, output stays under -1
-        const float Release = 0.02f;      // share of the way back to unity per block (about 50 ms)
+        const float Release = 0.1f;       // share of the way back to unity per block (about 10 ms)
+        const float Knee = 0.8f, Top = 1.2f; // above the knee samples are bent softly towards Top
 
         readonly float[] delay = new float[Block * Ahead];
         readonly float[] need = new float[Ahead + 1]; // gain each upcoming block can take, newest last
@@ -23,7 +25,13 @@ namespace FriendSloppy.Voice
             for (int offset = 0; offset + Block <= count; offset += Block)
             {
                 float peak = 0f;
-                for (int i = 0; i < Block; i++) peak = Math.Max(peak, Math.Abs(samples[offset + i]));
+                for (int i = 0; i < Block; i++)
+                {
+                    float x = samples[offset + i], level = Math.Abs(x);
+                    if (level > Knee)
+                        samples[offset + i] = Math.Sign(x) * (Knee + (Top - Knee) * (float)Math.Tanh((level - Knee) / (Top - Knee)));
+                    peak = Math.Max(peak, Math.Abs(samples[offset + i]));
+                }
                 Array.Copy(need, 1, need, 0, Ahead);
                 need[Ahead] = peak > Ceiling ? Ceiling / peak : 1f;
 

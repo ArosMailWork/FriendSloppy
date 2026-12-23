@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Adrenak.UniMic;
 using Adrenak.UniVoice;
 using Adrenak.UniVoice.Filters;
@@ -57,6 +58,7 @@ namespace FriendSloppy.Voice
         readonly Dictionary<int, FmodVoiceOutput> outputs = new Dictionary<int, FmodVoiceOutput>();
         readonly Dictionary<int, float> peerVolumes = new Dictionary<int, float>();
         readonly SpeakingProbeFilter probe = new SpeakingProbeFilter();
+        LevelGateFilter gate;
         VoiceFxPreset[] builtIns;
         UniMicInput micInput;
         bool wasLocalSpeaking;
@@ -258,7 +260,7 @@ namespace FriendSloppy.Voice
             lastMicFrame = Time.unscaledTime;
         }
 
-        /// <summary>Rebuilds the capture filter chain: [VAD] -> speaking probe -> Opus encode. Call after changing settings.</summary>
+        /// <summary>Rebuilds the capture filter chain: [level gate] -> speaking probe -> Opus encode. Call after changing settings.</summary>
         public void ApplyInputSettings()
         {
             talk.Mode = settings.inputMode;
@@ -267,7 +269,7 @@ namespace FriendSloppy.Voice
 
             List<IAudioFilter> filters = Session.InputFilters;
             filters.Clear();
-            if (settings.inputMode == VoiceInputMode.VoiceActivation) filters.Add(new SimpleVadFilter(new SimpleVad()));
+            if (settings.inputMode == VoiceInputMode.VoiceActivation) filters.Add(gate ??= new LevelGateFilter(settings));
             filters.Add(probe);
             filters.Add(new ConcentusEncodeFilter(settings.encodeFrequency, encoderBitrate: settings.bitrate));
         }
@@ -281,9 +283,20 @@ namespace FriendSloppy.Voice
             }
         }
 
-        void OnPeerLeft(int peerId) => outputs.Remove(peerId); // ClientSession already disposed the output
+        void OnPeerLeft(int peerId)
+        {
+            outputs.Remove(peerId); // ClientSession already disposed the output
+            // Peer id = connection id and gets reused: a newcomer must not inherit this peer's volume or mute.
+            peerVolumes.Remove(peerId);
+            if (IsPeerMuted(peerId)) SetPeerMuted(peerId, false);
+        }
 
-        void OnLeft() => outputs.Clear();
+        void OnLeft()
+        {
+            outputs.Clear();
+            peerVolumes.Clear();
+            Client?.YourVoiceSettings.mutedPeers.Clear();
+        }
 
         // ---- player registry (VoicePlayer) -------------------------------------------------------------------
 
@@ -293,6 +306,9 @@ namespace FriendSloppy.Voice
         {
             if (players.TryGetValue(peerId, out VoicePlayer p) && p == player) players.Remove(peerId);
         }
+
+        /// <summary>Peer ids that have a player object, your own included.</summary>
+        public Dictionary<int, VoicePlayer>.KeyCollection PeerIds => players.Keys;
 
         public bool TryGetPlayer(int peerId, out VoicePlayer player) => players.TryGetValue(peerId, out player);
 
@@ -332,6 +348,24 @@ namespace FriendSloppy.Voice
         {
             settings.microphoneDevice = device ?? "";
             RefreshMicrophone();
+        }
+
+        // ---- open mic gate -----------------------------------------------------------------------------------
+
+        /// <summary>Drops quiet frames exactly like UniVoice's SimpleVadFilter does (returns an empty frame).</summary>
+        sealed class LevelGateFilter : IAudioFilter
+        {
+            readonly LevelGate level = new LevelGate();
+            readonly VoiceSettings settings;
+
+            public LevelGateFilter(VoiceSettings settings) => this.settings = settings;
+
+            public AudioFrame Run(AudioFrame input)
+            {
+                ReadOnlySpan<float> samples = MemoryMarshal.Cast<byte, float>(input.samples);
+                int frameMs = samples.Length * 1000 / Mathf.Max(1, input.frequency * input.channelCount);
+                return level.Pass(MicLevelMeter.Loudness(samples), settings.openMicThreshold, frameMs) ? input : default;
+            }
         }
 
         // ---- capture probe -----------------------------------------------------------------------------------

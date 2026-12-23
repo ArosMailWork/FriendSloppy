@@ -1,5 +1,6 @@
 // Pure maths of the local mic meter: raw samples -> loudness 0..1 on a dB scale -> smoothed value for UI.
 // Tune the range and speeds with the constants below.
+using System;
 using UnityEngine;
 
 namespace FriendSloppy.Voice
@@ -11,9 +12,9 @@ namespace FriendSloppy.Voice
         const float Rise = 30f;     // smoothing speed going up (1/s)
         const float Fall = 7f;      // smoothing speed going down (1/s)
 
-        public static float Loudness(float[] samples)
+        public static float Loudness(ReadOnlySpan<float> samples)
         {
-            if (samples == null || samples.Length == 0) return 0f;
+            if (samples.Length == 0) return 0f;
             float sum = 0f;
             for (int i = 0; i < samples.Length; i++) sum += samples[i] * samples[i];
             return FromRms(Mathf.Sqrt(sum / samples.Length));

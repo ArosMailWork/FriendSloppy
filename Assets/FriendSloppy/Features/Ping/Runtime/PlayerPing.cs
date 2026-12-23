@@ -21,7 +21,7 @@ namespace FriendSloppy.Features.Ping
         public string OwnerName;
     }
 
-    public class PlayerPing : NetworkBehaviour, IPlayerFeature
+    public class PlayerPing : NetworkBehaviour, IPlayerFeature, IPlayerNumber
     {
         private const float MaxRange = 100f;        // aim ray length (m)
         private const float ServerRangeSlack = 10f; // extra distance the server accepts (player moved since the press)
@@ -143,16 +143,9 @@ namespace FriendSloppy.Features.Ping
         }
 
         /// <summary>Display name of a player object; null if it is not a player.</summary>
-        public static string NameOf(NetworkIdentity player)
-        {
-            if (player == null) return null;
+        public static string NameOf(NetworkIdentity player) => PlayerNames.Of(player);
 
-            var named = player.GetComponentInChildren<IPlayerName>(true);
-            if (named != null && !string.IsNullOrEmpty(named.PlayerName)) return named.PlayerName;
-
-            var ping = player.GetComponentInChildren<PlayerPing>(true);
-            return ping != null ? "Player " + ping._playerNumber : null;
-        }
+        int IPlayerNumber.PlayerNumber => _playerNumber;
 
         private void OnDisable() => Cancel();
 

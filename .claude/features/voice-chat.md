@@ -10,7 +10,7 @@ UniVoice does capture, Opus, networking and per-peer routing. This module only a
 flowchart LR
   subgraph Local client
     MIC[UniMic Mic.Device<br/>20 ms frames] --> IN[UniMicInput]
-    IN --> VAD[SimpleVadFilter<br/>only in open mic mode]
+    IN --> VAD[LevelGateFilter<br/>only in open mic mode]
     VAD --> PROBE[SpeakingProbeFilter]
     PROBE --> ENC[ConcentusEncodeFilter<br/>Opus VOIP]
     ENC --> TX[MirrorClient.SendAudioFrame]
@@ -41,6 +41,7 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 | `VoiceChatManager` | Singleton. Creates `MirrorServer`, `MirrorClient`, `UniMicInput`, `ClientSession<int>` (with `FmodVoiceOutput.Factory`), filters. API: talk modes, mic level, mute, per-peer volume/mute, presets, mic device, speaking events |
 | `TalkGate` | pure state: talk mode + voice key -> mic open? |
 | `MicLevelMeter` | pure maths: raw samples -> smoothed 0..1 loudness (-50..-10 dB) |
+| `LevelGate` | pure open-mic gate: loudness >= threshold, plus 500 ms hold; sensitivity -> threshold |
 | `FmodVoiceOutput` | `IAudioOutput` (UniVoice) + nested `Factory : IAudioOutputFactory`. One per remote peer |
 | `FmodVoicePlayback` | FMOD user-stream sound per peer, shared `Voice` channel group, mono down-mix, pre-buffer / underrun handling |
 | `PcmRingBuffer` | lock-free SPSC ring (main thread writes, FMOD thread reads) |
@@ -60,13 +61,13 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 
 ## API
 
-- `VoiceChatManager.Instance`: `Settings`, `IsReady`, `Session` / `Client` / `AudioServer` (raw UniVoice objects), `LocalPeerId`, `PushToTalkHeld`, `IsMicOpen`, `MicLevel`, `Settings.muteSelf`, `ApplyInputSettings()` (call after changing input mode / bitrate / frequency / gain), `SetMicrophoneDevice(name)`, `GetMicrophoneDevices()`, `SetPeerVolume/GetPeerVolume(peerId)` (local), `SetPeerMuted/IsPeerMuted(peerId)` (via UniVoice voice settings, server stops relaying), `SpeakingChanged(peerId, bool)`, `IsLocalSpeaking`, `IsPeerSpeaking(peerId)`, `TryGetPlayer(peerId, out VoicePlayer)`, `PresetCount/GetPreset/GetPresetName/IsValidPresetIndex`.
+- `VoiceChatManager.Instance`: `Settings`, `IsReady`, `Session` / `Client` / `AudioServer` (raw UniVoice objects), `LocalPeerId`, `PushToTalkHeld`, `IsMicOpen`, `MicLevel`, `Settings.muteSelf`, `ApplyInputSettings()` (call after changing input mode / bitrate / frequency / gain), `SetMicrophoneDevice(name)`, `GetMicrophoneDevices()`, `SetPeerVolume/GetPeerVolume(peerId)` (local), `SetPeerMuted/IsPeerMuted(peerId)` (via UniVoice voice settings, server stops relaying; volume and mute are cleared when the peer leaves, ids get reused), `PeerIds`, `SpeakingChanged(peerId, bool)`, `IsLocalSpeaking`, `IsPeerSpeaking(peerId)`, `TryGetPlayer(peerId, out VoicePlayer)`, `PresetCount/GetPreset/GetPresetName/IsValidPresetIndex`.
 - `VoicePlayer`: `PeerId`, `IsSpeaking`, `FxPresetIndex`, `IsGlobalVoice`, `[Server] SetFx(index, duration=0)`, `[Server] SetGlobalVoice(bool)`, `RequestFx(index)` -> `[Command] CmdRequestFx` (owner only, index validated, cooldown, reverts after `clientRequestedFxDuration`).
 - `FmodVoicePlayback.VoiceGroup`: FMOD `ChannelGroup` "Voice" (global DSPs / bus routing).
 - Extra filters: `Session.AddOutputFilter<T>` / `Session.InputFilters` (UniVoice API) still work, e.g. RNNoise.
 
 ## Talk modes and microphone
-`settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic with VAD (the key mutes, starts unmuted). A mode change resets the toggle/mute.
+`settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic (the key mutes, starts unmuted). Open mic sends only frames whose loudness (same 0..1 scale as `MicLevel`) reaches `settings.openMicThreshold`, then holds 500 ms; rejected frames are empty, like UniVoice VAD rejects. A mode change resets the toggle/mute.
 - `bool IsMicOpen`: the ONE place that decides if you may be heard (microphone present, not `muteSelf`, `TalkGate` open). Drives `Session.InputEnabled` and the HUD icon.
 - `float MicLevel` (0..1): smoothed local loudness from raw frames after gain (`Mic.Device.OnFrameCollected`), so it also moves while the mic is closed (use it for a menu mic test).
 - Device: `SetMicrophoneDevice(name)` restarts capture only if the effective device changes; an unplugged device falls back to the first one (checked every 1 s) and returns when plugged back. "Default" = first entry of `Microphone.devices`.

@@ -4,7 +4,7 @@ using System;
 
 namespace FriendSloppy.Settings
 {
-    public enum SettingType { Slider, Toggle, Choice, KeyBind }
+    public enum SettingType { Slider, Toggle, Choice, KeyBind, Meter }
 
     public static class SettingCategories
     {
@@ -31,6 +31,17 @@ namespace FriendSloppy.Settings
         public Action<float> Apply;
         /// <summary>Optional: the value lives elsewhere (e.g. saved by name, the option index can change); read instead of the stored number.</summary>
         public Func<float> Load;
+        /// <summary>Never written to PlayerPrefs: starts from Load (or Default) and lasts as long as the game does.</summary>
+        public bool SessionOnly;
+        /// <summary>Optional heading shown above the first row of consecutive rows with the same section.</summary>
+        public string Section;
+        /// <summary>Slider only, optional: adds a mute button to the row. Reset unmutes.</summary>
+        public Func<bool> IsMuted;
+        public Action<bool> SetMuted;
+        /// <summary>Meter only (read-only row, stores nothing): level 0..1, read every frame.</summary>
+        public Func<float> Level;
+        /// <summary>Meter only, optional: threshold 0..1 drawn on the bar; negative = hidden.</summary>
+        public Func<float> Marker;
         /// <summary>UI shows a keep/revert countdown after changing it (e.g. resolution).</summary>
         public bool NeedsConfirm;
         /// <summary>KeyBind only: the UI uses InputReader directly with these.</summary>
@@ -39,6 +50,9 @@ namespace FriendSloppy.Settings
 
         /// <summary>Ready-made <see cref="Format"/>: 0.75 -> "75%".</summary>
         public static string Percent(float v) => UnityEngine.Mathf.RoundToInt(v * 100f) + "%";
+
+        /// <summary>False for rows that have no number: key bindings and meters.</summary>
+        public bool HasValue => Type != SettingType.KeyBind && Type != SettingType.Meter;
 
         public string[] GetOptions() => OptionsProvider != null ? OptionsProvider() : Options;
     }

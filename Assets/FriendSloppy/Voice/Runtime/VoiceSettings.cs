@@ -6,7 +6,7 @@ namespace FriendSloppy.Voice
 {
     public enum VoiceInputMode
     {
-        /// <summary>UniVoice's SimpleVadFilter decides when you are speaking.</summary>
+        /// <summary>Open mic: frames louder than <see cref="VoiceSettings.openMicThreshold"/> are sent (<see cref="LevelGate"/>).</summary>
         VoiceActivation,
         /// <summary>"Hold to talk": transmit only while <see cref="VoiceChatManager.PushToTalkHeld"/> is true.</summary>
         PushToTalk,
@@ -24,6 +24,9 @@ namespace FriendSloppy.Voice
         public string microphoneDevice = "";
 
         [Range(0f, 8f)] public float inputGain = 1f;
+
+        [Tooltip("Open mic only: loudness (same 0..1 scale as the mic meter) needed to send.")]
+        [Range(0f, 1f)] public float openMicThreshold = 0.3f;
 
         [Tooltip("Volume of all remote voices (applied on the FMOD 'Voice' channel group).")]
         [Range(0f, 2f)] public float masterVoiceVolume = 1f;

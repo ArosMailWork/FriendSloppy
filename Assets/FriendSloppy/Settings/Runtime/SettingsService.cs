@@ -1,5 +1,5 @@
 // Static registry + PlayerPrefs storage ("settings.<id>" = float) for all settings. Register from a group, read/write from anywhere.
-// Values are clamped, applied through SettingDef.Apply and saved (unless save=false). KeyBind defs store nothing (InputReader owns bindings).
+// Values are clamped, applied through SettingDef.Apply and saved (unless save=false). KeyBind (InputReader owns bindings), Meter and SessionOnly defs store nothing.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,9 +41,10 @@ namespace FriendSloppy.Settings
             Defs.Add(def);
             ById[def.Id] = def;
 
-            if (def.Type != SettingType.KeyBind)
+            if (def.HasValue)
             {
-                float value = def.Load != null ? def.Load() : PlayerPrefs.GetFloat(KeyPrefix + def.Id, def.Default);
+                float value = def.Load != null ? def.Load()
+                    : def.SessionOnly ? def.Default : PlayerPrefs.GetFloat(KeyPrefix + def.Id, def.Default);
                 Values[def.Id] = Clamp(def, value);
                 ApplyValue(def);
             }
@@ -72,10 +73,10 @@ namespace FriendSloppy.Settings
 
         public static void Set(string id, float value, bool save = true)
         {
-            if (!ById.TryGetValue(id, out SettingDef def) || def.Type == SettingType.KeyBind) return;
+            if (!ById.TryGetValue(id, out SettingDef def) || !def.HasValue) return;
 
             Values[id] = Clamp(def, value);
-            PlayerPrefs.SetFloat(KeyPrefix + id, Values[id]);
+            if (!def.SessionOnly) PlayerPrefs.SetFloat(KeyPrefix + id, Values[id]);
             ApplyValue(def);
             Changed?.Invoke(def);
             if (save) Save();
@@ -90,7 +91,11 @@ namespace FriendSloppy.Settings
                 InputReader.Instance?.ResetBindingOverride(def.ActionName, def.BindingIndex);
                 Changed?.Invoke(def);
             }
-            else Set(id, def.Default, false);
+            else
+            {
+                Set(id, def.Default, false);
+                def.SetMuted?.Invoke(false);
+            }
         }
 
         public static void ResetCategory(string category)

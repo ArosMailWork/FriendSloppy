@@ -30,6 +30,8 @@ namespace FriendSloppy.UI.Settings
         private Action _onClosed;
         private readonly List<string> _tabIds = new List<string>();     // categories the tab buttons were built for
         private readonly List<Button> _tabButtons = new List<Button>(); // same order as _tabIds
+        private readonly Dictionary<object, GameObject> _rows = new Dictionary<object, GameObject>(); // by SettingDef, or section name
+        private readonly List<object> _wanted = new List<object>();
         private readonly List<Action> _keyRefreshers = new List<Action>(); // re-evaluate conflicts after any rebind
 
         public bool IsOpen => _overlay != null && _overlay.Shown;
@@ -58,7 +60,10 @@ namespace FriendSloppy.UI.Settings
         {
             if (!_dirty || !IsOpen) return;
 
-            Rebuild();
+            // Rows came or went while open: keep the others, so scroll position and a dragged slider survive.
+            _dirty = false;
+            RefreshTabs();
+            SyncRows();
         }
 
         public void Open(Action onClosed)
@@ -134,23 +139,59 @@ namespace FriendSloppy.UI.Settings
         {
             _dirty = false;
             _keyRefreshers.Clear();
+            _rows.Clear();
+            Clear(_content);
+            RefreshTabs();
+            SyncRows();
 
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+            _scroll.StopMovement();
+            _content.anchoredPosition = Vector2.zero; // top (pivot is top), independent of the layout state
+        }
+
+        private void RefreshTabs()
+        {
             List<string> tabs = SettingCategories.Order.Where(c => SettingsService.InCategory(c).Any()).ToList();
             if (_tab == null || !tabs.Contains(_tab)) _tab = tabs.FirstOrDefault();
 
             if (!tabs.SequenceEqual(_tabIds)) BuildTabs(tabs); // keep the buttons otherwise: recreating them flickers
             for (int i = 0; i < _tabButtons.Count; i++)
                 UiKit.Tint(_tabButtons[i], _tabIds[i] == _tab ? UiKit.Accent : UiKit.ButtonColor);
+        }
 
-            Clear(_content);
-            if (_tab != null)
+        /// <summary>Makes the rows match the registry: removes stale ones, builds missing ones, fixes the order.</summary>
+        private void SyncRows()
+        {
+            _wanted.Clear();
+            string section = null;
+            foreach (SettingDef def in SettingsService.InCategory(_tab))
             {
-                foreach (SettingDef def in SettingsService.InCategory(_tab)) BuildRow(def);
+                if (def.Section != null && def.Section != section) _wanted.Add(def.Section);
+                section = def.Section;
+                _wanted.Add(def);
             }
 
-            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
-            _scroll.StopMovement();
-            _content.anchoredPosition = Vector2.zero; // top (pivot is top), independent of the layout state
+            foreach (object key in _rows.Keys.Where(k => !_wanted.Contains(k)).ToList())
+            {
+                Discard(_rows[key]);
+                _rows.Remove(key);
+            }
+
+            int index = 0;
+            foreach (object key in _wanted)
+            {
+                if (!_rows.TryGetValue(key, out GameObject row))
+                    _rows[key] = row = key is SettingDef def ? BuildRow(def) : BuildSection((string)key);
+                // Destroyed rows stay children until the end of the frame; they are inactive and do not affect layout.
+                row.transform.SetSiblingIndex(index++);
+            }
+        }
+
+        private GameObject BuildSection(string title)
+        {
+            TMP_Text text = UiKit.Label(_content, title, _style.boldFont, 30f, UiKit.Muted, TextAlignmentOptions.BottomLeft);
+            UiKit.Size(text, -1f, 48f);
+            return text.gameObject;
         }
 
         private void BuildTabs(List<string> tabs)
@@ -172,15 +213,16 @@ namespace FriendSloppy.UI.Settings
 
         private static void Clear(Transform parent)
         {
-            for (int i = parent.childCount - 1; i >= 0; i--)
-            {
-                Transform child = parent.GetChild(i);
-                child.gameObject.SetActive(false); // hide at once, Destroy happens at end of frame
-                Destroy(child.gameObject);
-            }
+            for (int i = parent.childCount - 1; i >= 0; i--) Discard(parent.GetChild(i).gameObject);
         }
 
-        private void BuildRow(SettingDef def)
+        private static void Discard(GameObject go)
+        {
+            go.SetActive(false); // hide at once, Destroy happens at end of frame
+            Destroy(go);
+        }
+
+        private GameObject BuildRow(SettingDef def)
         {
             RectTransform row = UiKit.NewRect(def.Id, _content);
             row.gameObject.AddComponent<Image>().color = UiKit.Row;
@@ -194,19 +236,53 @@ namespace FriendSloppy.UI.Settings
 
             switch (def.Type)
             {
-                case SettingType.Slider: BuildSlider(row, def); break;
+                case SettingType.Slider:
+                    if (def.SetMuted != null) BuildMutableSlider(row, label, def);
+                    else BuildSlider(row, def);
+                    break;
                 case SettingType.Toggle: BuildToggle(row, def); break;
                 case SettingType.Choice: BuildChoice(row, def); break;
                 case SettingType.KeyBind: BuildKeyBind(row, def); break;
+                case SettingType.Meter: BuildMeter(row, def); break;
             }
+
+            return row.gameObject;
         }
 
         // ------------------------------------------------------------------ widgets
 
-        private void BuildSlider(Transform row, SettingDef def)
+        private void BuildMeter(Transform row, SettingDef def)
+        {
+            MeterBar bar = MeterBar.Create(row, def);
+            UiKit.Size(bar, 360f, 22f);
+            UiKit.Size(UiKit.NewRect("Spacer", row), 100f, -1f); // lines the bar up with the sliders
+        }
+
+        /// <summary>Slider + mute button; while muted the name and value are dimmed and the button turns red.</summary>
+        private void BuildMutableSlider(Transform row, TMP_Text label, SettingDef def)
+        {
+            label.textWrappingMode = TextWrappingModes.NoWrap; // long player names end with "..."
+            CanvasGroup slider = BuildSlider(row, def, 300f).gameObject.AddComponent<CanvasGroup>();
+            Button mute = UiKit.MakeButton(row, "Mute", _style.boldFont, 24f, UiKit.ButtonColor, null, out TMP_Text text);
+            UiKit.Size(mute, 130f, 48f);
+
+            void Show()
+            {
+                bool muted = def.IsMuted();
+                text.text = muted ? "Muted" : "Mute";
+                UiKit.Tint(mute, muted ? UiKit.Danger : UiKit.ButtonColor);
+                label.color = muted ? UiKit.Muted : UiKit.TextColor;
+                slider.alpha = muted ? 0.35f : 1f;
+            }
+
+            mute.onClick.AddListener(() => { def.SetMuted(!def.IsMuted()); Show(); });
+            Show();
+        }
+
+        private Slider BuildSlider(Transform row, SettingDef def, float width = 360f)
         {
             Slider slider = UiKit.MakeSlider(row, def.Min, def.Max);
-            UiKit.Size(slider, 360f, 36f);
+            UiKit.Size(slider, width, 36f);
             TMP_Text value = UiKit.Label(row, "", _style.mediumFont, 26f, UiKit.Muted, TextAlignmentOptions.MidlineRight);
             UiKit.Size(value, 100f, -1f);
 
@@ -222,6 +298,7 @@ namespace FriendSloppy.UI.Settings
                 Change(def, v);
                 Show(SettingsService.Get(def.Id));
             });
+            return slider;
         }
 
         private void BuildToggle(Transform row, SettingDef def)
@@ -273,6 +350,8 @@ namespace FriendSloppy.UI.Settings
 
             void Refresh()
             {
+                if (keyLabel == null) return; // its row was replaced
+
                 keyLabel.text = reader != null ? reader.GetBindingDisplayName(def.ActionName, def.BindingIndex) : "Unassigned";
                 string other = FindConflict(def);
                 warning.text = other != null ? "Also used by " + other : "";

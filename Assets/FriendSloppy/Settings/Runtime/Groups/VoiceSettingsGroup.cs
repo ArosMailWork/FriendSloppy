@@ -12,6 +12,8 @@ namespace FriendSloppy.Settings
     public static class VoiceSettingsGroup
     {
         private const string ModeId = "voice.talkMode", MicId = "voice.microphone", GainId = "voice.inputGain", VolumeId = "voice.volume";
+        private const string MeterId = "voice.micMeter", SensitivityId = "voice.openMicSensitivity";
+        private const float DefaultSensitivity = 0.7f; // threshold of about 0.3
         private const string OldPttKey = "settings.voice.pushToTalk"; // replaced by the talk mode
         private const string MicNameKey = "voice.microphoneName";     // saved by name: the device order changes between runs
 
@@ -43,12 +45,23 @@ namespace FriendSloppy.Settings
             });
             SettingsService.Register(new SettingDef
             {
-                Id = GainId, Category = c, Label = "Microphone gain", Order = 2, Type = SettingType.Slider,
+                Id = MeterId, Category = c, Label = "Mic test", Order = 2, Type = SettingType.Meter,
+                Level = () => VoiceChatManager.Current != null ? VoiceChatManager.Current.MicLevel : 0f, Marker = OpenMicThreshold,
+            });
+            SettingsService.Register(new SettingDef
+            {
+                Id = SensitivityId, Category = c, Label = "Sensitivity (Open mic)", Order = 3, Type = SettingType.Slider,
+                Tooltip = "Open mic only. Higher = quieter speech gets through.",
+                Default = DefaultSensitivity, Min = 0f, Max = 1f, Step = 0.05f, Format = SettingDef.Percent, Apply = _ => Push(),
+            });
+            SettingsService.Register(new SettingDef
+            {
+                Id = GainId, Category = c, Label = "Microphone gain", Order = 4, Type = SettingType.Slider,
                 Default = 1f, Min = 0f, Max = 4f, Step = 0.1f, Format = v => v.ToString("0.0") + "x", Apply = _ => Push(),
             });
             SettingsService.Register(new SettingDef
             {
-                Id = VolumeId, Category = c, Label = "Voice volume", Order = 3, Type = SettingType.Slider,
+                Id = VolumeId, Category = c, Label = "Voice volume", Order = 5, Type = SettingType.Slider,
                 Default = 1f, Min = 0f, Max = 2f, Step = 0.05f, Format = SettingDef.Percent, Apply = _ => Push(),
             });
 
@@ -90,6 +103,10 @@ namespace FriendSloppy.Settings
             Push();
         }
 
+        private static float OpenMicThreshold() =>
+            Modes[Mathf.Clamp(Mathf.RoundToInt(SettingsService.Get(ModeId)), 0, Modes.Length - 1)] == VoiceInputMode.VoiceActivation
+                ? LevelGate.Threshold(SettingsService.Get(SensitivityId)) : -1f;
+
         private static void OnVoiceKey(bool held)
         {
             if (VoiceChatManager.Current != null) VoiceChatManager.Current.PushToTalkHeld = held;
@@ -110,6 +127,9 @@ namespace FriendSloppy.Settings
             s.inputMode = Modes[Mathf.Clamp(Mathf.RoundToInt(SettingsService.Get(ModeId)), 0, Modes.Length - 1)];
             s.inputGain = SettingsService.Get(GainId);
             s.masterVoiceVolume = SettingsService.Get(VolumeId);
+            // Not registered yet while the earlier rows are applied during Install.
+            s.openMicThreshold = LevelGate.Threshold(SettingsService.All.Any(d => d.Id == SensitivityId)
+                ? SettingsService.Get(SensitivityId) : DefaultSensitivity);
             manager.SetMicrophoneDevice(SavedMic);
             manager.ApplyInputSettings();
         }

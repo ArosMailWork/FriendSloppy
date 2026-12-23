@@ -1,0 +1,212 @@
+// Player appearance (player root): server-authoritative colour + outfit, owner requests through Commands, visuals built
+// on every copy, own look saved locally. Public API: Look, LookChanged, SetColor, Equip, Unequip, Preview, CancelPreview.
+// New items/colours are data only (CosmeticCatalog). Docs: .claude/features/cosmetics.md
+using System;
+using System.Collections.Generic;
+using FriendSloppy.PlayerFeatures;
+using Mirror;
+using UnityEngine;
+
+namespace FriendSloppy.Features.Cosmetics
+{
+    [DefaultExecutionOrder(100)] // after the controller has turned the ViewPoint
+    public class PlayerCosmetics : NetworkBehaviour, IPlayerFeature, IHandTint
+    {
+        [SerializeField] private CosmeticCatalog catalog;
+        [SerializeField] private Renderer[] tintedRenderers; // body meshes painted with the player colour
+        [SerializeField] private Transform bodyAnchor;
+        [SerializeField] private Transform headAnchor;       // copies the ViewPoint rotation
+        [SerializeField] private Transform viewPoint;
+        [SerializeField] private Transform leftHand;
+        [SerializeField] private Transform rightHand;
+
+        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP Lit
+        private static readonly int ColorId = Shader.PropertyToID("_Color");         // toon / built-in
+
+        [SyncVar(hook = nameof(OnLookSynced))] private CosmeticLook _look;
+
+        private readonly string[] _preview = new string[CosmeticLook.SlotCount]; // local only; null = no preview
+        private readonly string[] _shownIds = new string[CosmeticLook.SlotCount];
+        private readonly List<GameObject>[] _shown = new List<GameObject>[CosmeticLook.SlotCount];
+        private MaterialPropertyBlock _block;
+        private CosmeticLook? _wanted; // owner only: what is saved (the server may not have confirmed it yet)
+
+        public CosmeticCatalog Catalog => catalog;
+
+        /// <summary>The synced look (previews not included).</summary>
+        public CosmeticLook Look => _look;
+
+        /// <summary>Raised on every copy when the synced look changed.</summary>
+        public event Action LookChanged;
+
+        public event Action HandTintChanged;
+
+        public bool TryGetHandColor(out Color color)
+        {
+            color = _look.color;
+            return _look.HasColor;
+        }
+
+        // ------------------------------------------------------------------ owner API
+
+        /// <summary>Owner only. False if not the owner or the colour is not in the palette.</summary>
+        public bool SetColor(Color32 color)
+        {
+            if (!isLocalPlayer || !catalog.IsPaletteColor(color)) return false;
+
+            Remember((_wanted ?? _look).WithColor(color));
+            CmdSetColor(color);
+            return true;
+        }
+
+        /// <summary>Owner only. Empty id = take the slot off. False if not the owner or the id does not fit the slot.</summary>
+        public bool Equip(CosmeticSlot slot, string id)
+        {
+            if (!isLocalPlayer || !catalog.IsValid(slot, id)) return false;
+
+            _preview[(int)slot] = null;
+            Remember((_wanted ?? _look).With(slot, id));
+            CmdEquip((int)slot, id ?? "");
+            Apply();
+            return true;
+        }
+
+        public bool Unequip(CosmeticSlot slot) => Equip(slot, "");
+
+        /// <summary>Owner only, never synced or saved: show an item (empty id = the bare slot) until CancelPreview or Equip.</summary>
+        public bool Preview(CosmeticSlot slot, string id)
+        {
+            if (!isLocalPlayer || !catalog.IsValid(slot, id)) return false;
+
+            _preview[(int)slot] = id ?? "";
+            Apply();
+            return true;
+        }
+
+        public void CancelPreview()
+        {
+            Array.Clear(_preview, 0, _preview.Length);
+            Apply();
+        }
+
+        private void Remember(CosmeticLook look)
+        {
+            _wanted = look;
+            CosmeticSave.Save(look);
+        }
+
+        // ------------------------------------------------------------------ server
+
+        public override void OnStartServer()
+        {
+            var used = new List<Color32>();
+            foreach (NetworkIdentity identity in NetworkServer.spawned.Values)
+                if (identity != netIdentity && identity.TryGetComponent(out PlayerCosmetics other)) used.Add(other._look.color);
+            _look = catalog.DefaultLook(used);
+        }
+
+        [Command]
+        private void CmdSetColor(Color32 color)
+        {
+            if (catalog.IsPaletteColor(color)) _look = _look.WithColor(color);
+        }
+
+        [Command]
+        private void CmdEquip(int slot, string id)
+        {
+            if (catalog.IsValid((CosmeticSlot)slot, id)) _look = _look.With((CosmeticSlot)slot, id);
+        }
+
+        [Command]
+        private void CmdRestore(CosmeticLook look) => _look = catalog.Sanitize(look, _look.color);
+
+        // ------------------------------------------------------------------ all copies
+
+        public void Init(PlayerContext context)
+        {
+            Apply();
+            if (!context.IsLocal || !CosmeticSave.TryLoad(out CosmeticLook saved)) return;
+
+            _wanted = saved;
+            CmdRestore(saved);
+        }
+
+        public void Shutdown()
+        {
+            _wanted = null;
+            Array.Clear(_preview, 0, _preview.Length);
+        }
+
+        public override void OnStartClient() => Apply();
+
+        private void OnLookSynced(CosmeticLook _, CosmeticLook __)
+        {
+            Apply();
+            HandTintChanged?.Invoke();
+            LookChanged?.Invoke();
+        }
+
+        private void LateUpdate()
+        {
+            if (headAnchor != null && viewPoint != null) headAnchor.rotation = viewPoint.rotation;
+        }
+
+        private void Apply()
+        {
+            if (!isClient || catalog == null) return;
+
+            if (_look.HasColor) Tint(_look.color);
+            for (int i = 0; i < CosmeticLook.SlotCount; i++)
+            {
+                string id = _preview[i] ?? _look.Get((CosmeticSlot)i);
+                if (id == (_shownIds[i] ?? "")) continue;
+
+                _shownIds[i] = id;
+                Show(i, catalog.Find(id));
+            }
+        }
+
+        private void Tint(Color color)
+        {
+            _block ??= new MaterialPropertyBlock();
+            foreach (Renderer r in tintedRenderers)
+            {
+                if (r == null) continue;
+                r.GetPropertyBlock(_block);
+                _block.SetColor(BaseColorId, color);
+                _block.SetColor(ColorId, color);
+                r.SetPropertyBlock(_block);
+            }
+        }
+
+        private void Show(int slot, CosmeticItem item)
+        {
+            List<GameObject> shown = _shown[slot] ??= new List<GameObject>();
+            foreach (GameObject go in shown)
+            {
+                go.SetActive(false); // Destroy is deferred: do not draw old and new in the same frame
+                Destroy(go);
+            }
+            shown.Clear();
+            if (item == null || item.prefab == null) return;
+
+            if (item.anchor == CosmeticAnchor.Hands)
+            {
+                Spawn(item.prefab, leftHand, shown);
+                Spawn(item.prefab, rightHand, shown);
+            }
+            else Spawn(item.prefab, item.anchor == CosmeticAnchor.Head ? headAnchor : bodyAnchor, shown);
+        }
+
+        private static void Spawn(GameObject prefab, Transform parent, List<GameObject> shown)
+        {
+            if (parent == null) return;
+
+            GameObject go = Instantiate(prefab, parent, false);
+            // Cancel the parent's scale (hands are scaled spheres): only the item is scaled, never the hand.
+            Vector3 s = parent.lossyScale;
+            go.transform.localScale = Vector3.Scale(prefab.transform.localScale, new Vector3(1f / s.x, 1f / s.y, 1f / s.z));
+            shown.Add(go);
+        }
+    }
+}

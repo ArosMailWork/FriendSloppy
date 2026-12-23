@@ -24,7 +24,7 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 | File | Purpose |
 |---|---|
 | `PlayerInventory` | `IPlayerFeature` + NetworkBehaviour: `holdingItem` SyncVar, `Pockets` SyncList, slot/scroll/throw input, server commands `CmdSelectSlot` (bounds check), `CmdThrowItem` (NaN/Infinity reject, velocity/force/torque clamps), events for the HUD (`OnLocalInventoryUpdated`, `OnThrowChargeChanged`, `OnClientItemPickup/Thrown`). |
-| `Item` | `InteractableBase` subclass for pick-up objects: server pick-up/drop/throw/hand enter-exit, hand rig + tint (`IHandTint` from PlayerFeatures, implemented by `PlayerProfile`), `OnUseItem` hook, `CmdUseItem` (only the holder's connection). Derive for real items. |
+| `Item` | `InteractableBase` subclass for pick-up objects: server pick-up/drop/throw/hand enter-exit, hand rig + tint (`IHandTint` from PlayerFeatures, implemented by `PlayerCosmetics`, followed live while held), `OnUseItem` hook, `CmdUseItem` (only the holder's connection). Derive for real items. |
 | `ItemAction` | Data row shown by the held-item HUD (name, key, hold). |
 | `SpawnableSO` | Spawnable id/name/description/prefab asset. |
 | `ItemInteractLocalization` | Localised interact name/tooltip lookup used by `Item`. |

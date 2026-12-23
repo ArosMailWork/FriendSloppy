@@ -1,0 +1,21 @@
+{
+    "name": "FriendSloppy.Features.Cosmetics.Tests",
+    "rootNamespace": "FriendSloppy.Features.Cosmetics.Tests",
+    "references": [
+        "FriendSloppy.Features.Cosmetics",
+        "Mirror",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

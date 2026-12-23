@@ -49,7 +49,7 @@ Files: `PlayerController`, `PlayerProfile`, `PlayerReferences`, `PlayerBuff`, `P
   action blocking through `FriendSloppy.PlayerFeatures`; `PlayerHead` was removed. See [player-features.md](player-features.md).
 - `PlayerProfile.ClientStarted` / `ClientStopped` (static `Action<NetworkIdentity>`): replace the old `LocalManager.RegisterPlayer` call. App listens.
 - `PlayerSettings` no longer implements an item interface; its "Item Settings" fields are legacy (HandItems reads `ItemThrowSettings`).
-- `PlayerController` exposes `StateChanged` (used by CarryPlayer); slow-down while holding and knockback item drops go through `PlayerContext` (`SpeedMultiplier`, `ServerKnockedBack`). `PlayerProfile` implements `IHandTint` (PlayerFeatures).
+- `PlayerController` exposes `StateChanged` (used by CarryPlayer); slow-down while holding and knockback item drops go through `PlayerContext` (`SpeedMultiplier`, `ServerKnockedBack`). Hand colour (`IHandTint`) comes from `PlayerCosmetics` (see [cosmetics.md](cosmetics.md)), not `PlayerProfile`.
 - Replication: only the server writes SyncVars. `serverVelocity` is sent by the owner through `CmdSendVelocity`; the owner keeps its
   live state in `_localState` and reports changes with `CmdSetState`; the replicated `_state` is what the server and other clients read
   through `State`. `isGrounded` is a plain owner-only field. `hasBody` is server-written (nothing writes it yet).

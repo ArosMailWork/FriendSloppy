@@ -36,7 +36,7 @@ Interact masks = everything except the Player layer and Ignore Raycast. Pivot of
 ## Why these choices
 - **Plain Mirror `NetworkManager`** instead of `FriendSloppyNetworkManager`: that one spawns through `PlayerSpawnManager` only after a Mirror scene change; a single-scene test never changes scene. Plain manager + `autoCreatePlayer` + `PlayerSpawnPoint` start positions spawns players.
 - **`NetworkRigidbodyUnreliable`** instead of Smooth Sync (no asmdef, cannot be referenced).
-- **Sample camera binder** instead of `LocalManager` (needs HUD setup): uses `PlayerFeatureHost.LocalPlayerReady` + `SetViewCamera`, hides the own body (shadow only).
+- **Sample camera binder** instead of `LocalManager` (needs HUD setup): uses `PlayerFeatureHost.LocalPlayerReady` + `SetViewCamera`. The own body is hidden by `OwnerViewHider` (only from the view camera).
 - **`FPSTestPlayerBody`** sets `PlayerController.hasBody = true` on every copy; the controller only moves a player with `hasBody` and nothing in the project writes it yet.
 - **`Generated/Resources/PlayerSettings.asset`**: `PlayerController` loads `Resources/PlayerSettings` and no such asset is in the repo.
 - **Outline**: real shaders/materials live in `VFX/Runtime/Resources` (see [interact.md](interact.md)); the former stand-ins are gone.
@@ -54,4 +54,4 @@ Builder note: `SetMask` writes `m_Bits` with `uintValue` (intValue clamped the m
 - Unity was not run when this was written: report anything odd from the first Play to the next session.
 
 ## Player body (builder constants)
-Capsule height 1.15 m, radius 0.4; `ViewPoint` 0.45 above the pivot (0.15 crouched). Hands 0.25 m (see [hands.md](hands.md)). `Sunglasses` (cubes under `ViewPoint`, `BuildSunglasses`) show where a player looks; `FPSTestPlayerBody.hideForOwner` hides them for the owner. The two Stagger Dummies use the same size, sunglasses and (static) hands (`BuildDummyLook`); mass stays 60 kg. Change the constants and run Tools/FriendSloppy/Build FPS Test.
+Capsule height 1.15 m, radius 0.4; `ViewPoint` 0.45 above the pivot (0.15 crouched). Hands 0.25 m (see [hands.md](hands.md)). Body colour, outfit and the default sunglasses come from `PlayerCosmetics` (see [cosmetics.md](cosmetics.md)); `BodyOutfit` / `HeadOutfit` are its anchors.

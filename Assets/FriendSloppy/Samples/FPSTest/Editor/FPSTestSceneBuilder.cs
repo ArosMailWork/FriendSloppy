@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
+using FriendSloppy.Features.Cosmetics.Editor;
 using FriendSloppy.Features.Emotes;
 using FriendSloppy.Features.Emotes.Editor;
 using FriendSloppy.Features.Grab;
@@ -57,6 +58,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private const float PlayerMass = 70f;        // rigidbody mass (kg)
         private const float EyeHeight = 0.45f;       // ViewPoint height above the pivot (PlayerSettings.headHeight)
         private const float CrouchEyeHeight = 0.15f; // ViewPoint height while crouching
+        private const float HeadCentre = PlayerHeight - 2f * PlayerRadius; // upper capsule sphere centre above the pivot
         private const int InventorySlots = 3;        // pocket slots (keys 1..3)
 
         // ---- PlayerSettings asset values (movement feel) ----
@@ -330,15 +332,18 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             Transform viewPoint = NewChild(root.transform, "ViewPoint", new Vector3(0f, EyeHeight, 0f));
             Transform throwPoint = NewChild(viewPoint, "ThrowPoint", new Vector3(0f, 0f, 0.5f));
             Transform pocket = NewChild(root.transform, "Pocket", Vector3.zero);
-            BuildBodyVisual(root.transform);
-            GameObject glasses = BuildSunglasses(viewPoint); // shows where a player looks (follows yaw and pitch)
+            GameObject bodyVisual = BuildBodyVisual(root.transform);
+            Transform bodyAnchor = NewChild(root.transform, "BodyOutfit", Vector3.zero);
+            Transform headAnchor = NewChild(root.transform, "HeadOutfit", new Vector3(0f, HeadCentre, 0f)); // follows the look
 
             // Glue + controller.
             var host = root.AddComponent<PlayerFeatureHost>();
             SetObject(host, "viewPoint", viewPoint);
             SetObject(host, "body", rb);
             root.AddComponent<PlayerController>();
-            SetObject(root.AddComponent<FPSTestPlayerBody>(), "hideForOwner", glasses); // the owner's camera sits behind them
+            root.AddComponent<FPSTestPlayerBody>();
+            // The owner's camera sits inside the capsule: hide body and outfit from that camera only.
+            SetObjects(root.AddComponent<OwnerViewHider>(), "roots", bodyVisual.transform, bodyAnchor, headAnchor);
 
             // Stagger (tumbling ragdoll, server simulated) + the heavy-hit trigger + "grabbable only while staggered" (the Grabbable asks PlayerStagger).
             root.AddComponent<PlayerStagger>();
@@ -378,6 +383,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
             root.AddComponent<PlayerPing>(); // middle mouse: tap / double tap / hold wheel
 
+            // Outfit + body/hand colour (synced and saved); items and palette are built by CosmeticsAssetBuilder, idempotent.
+            var handRig = hands.GetComponent<FriendSloppy.Features.Hands.PlayerHands>();
+            CosmeticsAssetBuilder.AddTo(root, bodyVisual.GetComponent<Renderer>(), bodyAnchor, headAnchor, viewPoint,
+                handRig.LeftHand, handRig.RightHand);
+
             SetLayerRecursive(root, _playerLayer);
             string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
@@ -404,7 +414,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             return m;
         }
 
-        private static void BuildBodyVisual(Transform parent)
+        private static GameObject BuildBodyVisual(Transform parent)
         {
             GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "BodyVisual";
@@ -413,31 +423,14 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             body.transform.localPosition = new Vector3(0f, PlayerHeight * 0.5f - PlayerRadius, 0f);
             body.transform.localScale = new Vector3(PlayerRadius * 2f, PlayerHeight * 0.5f, PlayerRadius * 2f); // primitive capsule is 1 wide, 2 tall
             body.GetComponent<MeshRenderer>().sharedMaterial = _playerMat;
+            return body;
         }
 
-        // Two wrapped lenses, a bridge and two arms in ViewPoint space (eye = origin), just outside the capsule surface.
-        private static GameObject BuildSunglasses(Transform viewPoint)
+        private static void SetObjects(Object target, string property, params Object[] values) => SetProp(target, property, p =>
         {
-            Material mat = MakeMaterial("Sunglasses", new Color(0.03f, 0.03f, 0.04f));
-            Transform root = NewChild(viewPoint, "Sunglasses", Vector3.zero);
-            void Part(string name, Vector3 position, Vector3 size, float yaw)
-            {
-                GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                part.name = name;
-                Object.DestroyImmediate(part.GetComponent<Collider>());
-                part.transform.SetParent(root, false);
-                part.transform.localPosition = position;
-                part.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
-                part.transform.localScale = size;
-                part.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            }
-            Part("LensL", new Vector3(-0.14f, 0f, 0.385f), new Vector3(0.24f, 0.13f, 0.05f), -20f);
-            Part("LensR", new Vector3(0.14f, 0f, 0.385f), new Vector3(0.24f, 0.13f, 0.05f), 20f);
-            Part("Bridge", new Vector3(0f, 0.035f, 0.415f), new Vector3(0.07f, 0.03f, 0.04f), 0f);
-            Part("ArmL", new Vector3(-0.29f, 0.035f, 0.24f), new Vector3(0.03f, 0.03f, 0.24f), 0f);
-            Part("ArmR", new Vector3(0.29f, 0.035f, 0.24f), new Vector3(0.03f, 0.03f, 0.24f), 0f);
-            return root.gameObject;
-        }
+            p.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+        });
 
         /// <summary>PlayerInput (Unity Events) + receiver + local activator, every action wired to its receiver method (see input.md).</summary>
         private static void BuildInput(GameObject root)
@@ -823,7 +816,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             eye.localScale = new Vector3(1f / scale.x, 1f / scale.y, 1f / scale.z); // children work in meters, no shear
             float eyeAboveCentre = EyeHeight - (PlayerHeight * 0.5f - PlayerRadius);
             eye.localPosition = new Vector3(0f, eyeAboveCentre / scale.y, 0f);
-            BuildSunglasses(eye);
+            var glasses = (GameObject)PrefabUtility.InstantiatePrefab(CosmeticsAssetBuilder.Sunglasses(), eye);
+            glasses.transform.localPosition = new Vector3(0f, HeadCentre - EyeHeight, 0f); // items are authored around the head centre
 
             var mat = AssetDatabase.LoadAssetAtPath<Material>(HandMaterialPath);
             foreach (Vector3 rest in new[] { HandsAssetBuilder.RestLeft, HandsAssetBuilder.RestRight })

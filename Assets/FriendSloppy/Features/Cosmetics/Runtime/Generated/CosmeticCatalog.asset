@@ -1,0 +1,162 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6212b7ad23ee8344594248f0befa5052, type: 3}
+  m_Name: CosmeticCatalog
+  m_EditorClassIdentifier: FriendSloppy.Features.Cosmetics::FriendSloppy.Features.Cosmetics.CosmeticCatalog
+  items:
+  - id: hat.top
+    displayName: Top Hat
+    slot: 0
+    prefab: {fileID: 609729256407270366, guid: 56eb3e028ab621244aa64426b780b575, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.cap
+    displayName: Cap
+    slot: 0
+    prefab: {fileID: 4608868091886676132, guid: d1ca04f33a7f29840bdd61057c578c6c, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.crown
+    displayName: Crown
+    slot: 0
+    prefab: {fileID: 1609562919892594230, guid: 0ef398d0fb240cf48b865aaceeb51165, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: clothes.shirt
+    displayName: Striped Shirt
+    slot: 1
+    prefab: {fileID: 869569109890652684, guid: 55df0ccccf367a247977c4a557c6f60b, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.overalls
+    displayName: Overalls
+    slot: 1
+    prefab: {fileID: 7574686468698051293, guid: 13a0b55589020d24796e8eb93a532f0d, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.suit
+    displayName: Suit
+    slot: 1
+    prefab: {fileID: 6285977850083951455, guid: f622423d146eced41a2553e4d56ed51f, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: glasses.sunglasses
+    displayName: Sunglasses
+    slot: 2
+    prefab: {fileID: 3960041099733748764, guid: b5f8aaf28b835e64fa297ba8d7d083f6, type: 3}
+    anchor: 1
+    wornByDefault: 1
+  - id: glasses.round
+    displayName: Round Glasses
+    slot: 2
+    prefab: {fileID: 6902648647196162854, guid: 010b399e39189484cb2d55b77d3a13d5, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: glasses.visor
+    displayName: Visor
+    slot: 2
+    prefab: {fileID: 3271621249106272462, guid: 8e63861aa88ea0648a5be334e8f4f784, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: necklace.pearls
+    displayName: Pearls
+    slot: 3
+    prefab: {fileID: 1744049566821912621, guid: 58879746327729a4088d9f06a37c3365, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: necklace.chain
+    displayName: Gold Chain
+    slot: 3
+    prefab: {fileID: 1078485981821661187, guid: cd8f255c73277e541bf12fa50b2d67db, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: necklace.scarf
+    displayName: Scarf
+    slot: 3
+    prefab: {fileID: 6715115480567079538, guid: 94c9bc5ca672119499da56ce1e2e1db1, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: shoes.sneakers
+    displayName: Sneakers
+    slot: 4
+    prefab: {fileID: 5874134773041834450, guid: d8e8997153abf6547b88fd549869e579, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: shoes.boots
+    displayName: Boots
+    slot: 4
+    prefab: {fileID: 7652551463120695292, guid: 2b39accbf95b0f945a77bad04455819f, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: shoes.clown
+    displayName: Clown Shoes
+    slot: 4
+    prefab: {fileID: 6903263391565220429, guid: df2f72429531c104496e06074a2c505e, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: hands.gloves
+    displayName: White Gloves
+    slot: 5
+    prefab: {fileID: 7448237730293884062, guid: 22a23fe7e2bb2364c9f0de5aa922323b, type: 3}
+    anchor: 2
+    wornByDefault: 0
+  - id: hands.ring
+    displayName: Gem Ring
+    slot: 5
+    prefab: {fileID: 5956393560069422440, guid: 9c34f8173b0c9b24f8fef93839892642, type: 3}
+    anchor: 2
+    wornByDefault: 0
+  - id: hands.bracelet
+    displayName: Bracelet
+    slot: 5
+    prefab: {fileID: 6120215508338617295, guid: 79659749eead6e547a93ba250dfaf8b5, type: 3}
+    anchor: 2
+    wornByDefault: 0
+  - id: face.eyes
+    displayName: Big Eyes
+    slot: 6
+    prefab: {fileID: 8700483063496210629, guid: 9b470c436d49826438bcb9fa824560e1, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: face.moustache
+    displayName: Moustache
+    slot: 6
+    prefab: {fileID: 3678420095076365429, guid: be6432c821cac7547950460d21917d8c, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: face.smile
+    displayName: Smile
+    slot: 6
+    prefab: {fileID: 6090727622125418481, guid: fa1c44029f6697240adbdd4582804ccd, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  palette:
+  - serializedVersion: 2
+    rgba: 4293296178
+  - serializedVersion: 2
+    rgba: 4282137830
+  - serializedVersion: 2
+    rgba: 4283481670
+  - serializedVersion: 2
+    rgba: 4280864250
+  - serializedVersion: 2
+    rgba: 4291973270
+  - serializedVersion: 2
+    rgba: 4280190965
+  - serializedVersion: 2
+    rgba: 4290014960
+  - serializedVersion: 2
+    rgba: 4291676200
+  - serializedVersion: 2
+    rgba: 4293651435
+  - serializedVersion: 2
+    rgba: 4282793020

@@ -1,0 +1,12 @@
+{
+    "name": "FriendSloppy.Features.Cosmetics.Editor",
+    "rootNamespace": "FriendSloppy.Features.Cosmetics.Editor",
+    "references": [
+        "FriendSloppy.Features.Cosmetics",
+        "Mirror"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": false
+}

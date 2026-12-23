@@ -9,7 +9,7 @@ using FriendSloppy.Lobby;
 
 namespace FriendSloppy.Player
 {
-    public class PlayerProfile : NetworkBehaviour, IHandTint, IPlayerName
+    public class PlayerProfile : NetworkBehaviour, IPlayerName
     {
         [SyncVar] public string playerName;
         string IPlayerName.PlayerName => playerName;
@@ -30,20 +30,6 @@ namespace FriendSloppy.Player
 
         /// <summary>Raised on every client when a player object stops.</summary>
         public static event Action<NetworkIdentity> ClientStopped;
-
-        private LobbySettings _lobbySettings;
-
-        public bool TryGetHandColor(out Color color)
-        {
-            color = default;
-            if (_lobbySettings == null) _lobbySettings = Resources.Load<LobbySettings>("LobbySettings");
-
-            PlayerInfo info = _lobbySettings != null ? _lobbySettings.GetPlayerBySteamId(steamId) : null;
-            if (info == null) return false;
-
-            color = info.playerColor;
-            return true;
-        }
 
         private void Start()
         {

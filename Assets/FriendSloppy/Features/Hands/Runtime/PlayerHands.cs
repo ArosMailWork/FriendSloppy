@@ -22,6 +22,7 @@ namespace FriendSloppy.Features.Hands
         private static readonly int ColorId = Shader.PropertyToID("_Color");         // built-in fallback
 
         private PlayerContext _ctx;
+        private IHandTint _tint;
         private Animator _animator;
         private HandMotion _motion;
         private AnimatorOverrideController _override;
@@ -48,6 +49,9 @@ namespace FriendSloppy.Features.Hands
                 _animator.runtimeAnimatorController = _override;
             }
 
+            _tint = _ctx.Get<IHandTint>();
+            if (_tint != null) _tint.HandTintChanged += RefreshTint;
+
             _motion = GetComponent<HandMotion>(); // optional: absent = no procedural motion
             if (_motion != null) _motion.Init(this, _ctx.Root.transform);
             RefreshTint();
@@ -56,16 +60,17 @@ namespace FriendSloppy.Features.Hands
         public void Shutdown()
         {
             StopGesture();
+            if (_tint != null) _tint.HandTintChanged -= RefreshTint;
+            _tint = null;
             _ctx = null;
         }
 
-        /// <summary>Applies the player's IHandTint colour (if any) to the hand renderers. Call again when the colour changes.</summary>
+        /// <summary>Applies the player's IHandTint colour (if any) to the hand renderers. Runs again on HandTintChanged.</summary>
         public void RefreshTint()
         {
             if (_ctx == null || handRenderers == null) return;
 
-            IHandTint tint = _ctx.Get<IHandTint>();
-            if (tint == null || !tint.TryGetHandColor(out Color color)) return;
+            if (_tint == null || !_tint.TryGetHandColor(out Color color)) return;
 
             _block ??= new MaterialPropertyBlock();
             foreach (Renderer r in handRenderers)

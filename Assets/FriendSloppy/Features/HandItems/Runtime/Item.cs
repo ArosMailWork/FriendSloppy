@@ -318,6 +318,7 @@ namespace FriendSloppy.Features.HandItems
         protected override void OnDestroy()
         {
             base.OnDestroy();
+            StopTintingHandMesh();
             modelTransform.DOKill(false);
         }
 
@@ -520,10 +521,24 @@ namespace FriendSloppy.Features.HandItems
             IsInteractable = false;
             transform.SetParent(playerInventory.handTransform);
 
-            if (handMesh && playerInventory.TryGetComponent(out IHandTint handTint) && handTint.TryGetHandColor(out Color handColor))
+            if (handMesh && playerInventory.TryGetComponent(out _handTint))
             {
-                handMesh.material.SetColor("_Color", handColor);
+                _handTint.HandTintChanged += TintHandMesh;
+                TintHandMesh();
             }
+        }
+
+        private IHandTint _handTint; // holder's colour while held
+
+        private void TintHandMesh()
+        {
+            if (_handTint.TryGetHandColor(out Color color)) handMesh.material.SetColor("_Color", color);
+        }
+
+        private void StopTintingHandMesh()
+        {
+            if (_handTint != null) _handTint.HandTintChanged -= TintHandMesh;
+            _handTint = null;
         }
 
         private void OnLocalPickUp()
@@ -561,6 +576,7 @@ namespace FriendSloppy.Features.HandItems
 
         private void SetDropped(PlayerInventory previousHolder)
         {
+            StopTintingHandMesh();
             isInPocket = false;
             transform.SetParent(null);
             Rb.isKinematic = false;

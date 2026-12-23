@@ -24,7 +24,7 @@ Gesture -[trigger `StopGesture`]-> Locomotion.
 - `bool PlayGesture(AnimationClip clip)`: plays once (restarts a running one). False if clip null, component disabled or not initialised.
   Uses an `AnimatorOverrideController` that swaps the placeholder clip. Does NOT claim the hands lock; the caller decides.
 - `void StopGesture()`, `bool IsGesturePlaying`, `event Action GestureFinished` (also fired by StopGesture).
-- `Transform LeftHand, RightHand`; `void RefreshTint()` (re-reads `IHandTint`, call when the colour changes); `void SetAnimating(bool)`
+- `Transform LeftHand, RightHand`; `void RefreshTint()` (re-reads `IHandTint`; runs by itself on `HandTintChanged`); `void SetAnimating(bool)`
   (pause/resume the Animator).
 - Tint: first `IHandTint` on the player -> `MaterialPropertyBlock` (`_BaseColor` + `_Color`) on `handRenderers`, at Init.
   The toon shader colour property is `_Color` (already set), so no tint code change was needed.

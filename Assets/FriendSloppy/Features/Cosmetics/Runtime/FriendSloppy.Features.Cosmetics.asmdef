@@ -1,0 +1,9 @@
+{
+    "name": "FriendSloppy.Features.Cosmetics",
+    "rootNamespace": "FriendSloppy.Features.Cosmetics",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "Mirror"
+    ],
+    "autoReferenced": true
+}

@@ -1,0 +1,33 @@
+# Cosmetics (body colour + outfit)
+
+Module `Assets/FriendSloppy/Features/Cosmetics` (`FriendSloppy.Features.Cosmetics`, refs PlayerFeatures + Mirror).
+One body colour + 7 slots: Hat, Clothes, Glasses, Necklace, Shoes, Hands, Face. Everything is free.
+
+## Public API (`PlayerCosmetics`, player root)
+- `Look` (`CosmeticLook`: `Color32 color`, `Get(slot)`, "" = none; previews not included), `Catalog`, `event LookChanged` (every copy).
+- Owner only, return false when refused: `SetColor(Color32)`, `Equip(slot, id)`, `Unequip(slot)`, `Preview(slot, id)` (local try-on,
+  "" = bare slot), `CancelPreview()` (all slots). `Equip` also ends that slot's preview.
+- `IHandTint` (`TryGetHandColor`, `HandTintChanged`): the ONLY hand colour source (`PlayerHands` and held `Item` hand meshes follow it).
+
+## Sync and saving
+- Server authoritative: one `[SyncVar] CosmeticLook`; Commands validate (`CosmeticCatalog.IsValid`, colour must be in the palette).
+  Late joiners get it with the spawn. New player: items marked `wornByDefault` (sunglasses) + first palette colour nobody wears.
+- Saved on this machine: PlayerPrefs `cosmetics.look`, versioned JSON, slot names + item ids + colour hex. Written on each owner
+  change, restored in `Init` via `CmdRestore` (unknown id = none, colour not in palette = keep the assigned one).
+
+## Data: adding an item
+Add an entry to `Runtime/Generated/CosmeticCatalog.asset`: unique `id` (never rename), name, slot, prefab (no colliders), anchor:
+- `Body`: player pivot (lower capsule sphere centre; radius 0.4, ground y -0.4).
+- `Head`: upper capsule sphere centre (y 0.35), turns with look yaw AND pitch (so it never sinks into the capsule); eyes at y +0.1.
+- `Hands`: one copy per hand, hand centre, in metres. Hands themselves are never scaled.
+Placeholders + palette: `FriendSloppy/Cosmetics/Build Assets` (`CosmeticsAssetBuilder`, overwrites its own 21 entries, keeps others;
+palette written only when empty). `FPSTestSceneBuilder` calls `CosmeticsAssetBuilder.AddTo` and uses `Sunglasses()` for the dummies.
+
+## Owner view / cameras
+No layer. `PlayerFeatures/OwnerViewHider` makes the listed roots (`BodyVisual`, `BodyOutfit`, `HeadOutfit`) shadows-only while the
+local player's `ViewCamera` renders; every other camera (a mirror) sees the full player. Hand items stay visible to the owner.
+
+## Remove
+Delete the folder, the `CosmeticsAssetBuilder` lines + asmdef ref in the FPS test builder, rebuild. Hands turn white.
+
+Tests: `Tests/Editor/CosmeticTests.cs`.

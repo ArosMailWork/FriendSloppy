@@ -960,8 +960,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             cam.gameObject.AddComponent<FMODUnity.StudioListener>(); // 3D voice is heard from the camera
             var manager = new GameObject("VoiceChatManager");
             manager.AddComponent<VoiceChatManager>();
-            manager.AddComponent<VoiceHudIcon>();
-            Report.Add("Voice: VoiceChatManager + VoiceHudIcon + StudioListener; VoicePlayer + VoiceSpeakingIcon on FPSPlayer (hold the PTT key or just talk)");
+            SetObject(manager.AddComponent<VoiceHudIcon>(), "font", LoadFont("Rolade-Bold"));
+            Report.Add("Voice: VoiceChatManager + VoiceHudIcon + StudioListener; VoicePlayer + VoiceSpeakingIcon on FPSPlayer (hold the voice key to talk)");
         }
 
         private static void BuildNetworkManager(GameObject playerPrefab)

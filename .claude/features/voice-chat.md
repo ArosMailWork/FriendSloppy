@@ -10,7 +10,7 @@ UniVoice does capture, Opus, networking and per-peer routing. This module only a
 flowchart LR
   subgraph Local client
     MIC[UniMic Mic.Device<br/>20 ms frames] --> IN[UniMicInput]
-    IN --> VAD[SimpleVadFilter<br/>only in VoiceActivation mode]
+    IN --> VAD[SimpleVadFilter<br/>only in open mic mode]
     VAD --> PROBE[SpeakingProbeFilter]
     PROBE --> ENC[ConcentusEncodeFilter<br/>Opus VOIP]
     ENC --> TX[MirrorClient.SendAudioFrame]
@@ -38,7 +38,9 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 
 | File | Role |
 |---|---|
-| `VoiceChatManager` | Singleton. Creates `MirrorServer`, `MirrorClient`, `UniMicInput`, `ClientSession<int>` (with `FmodVoiceOutput.Factory`), filters. API: PTT, mute, per-peer volume/mute, presets, mic device, speaking events |
+| `VoiceChatManager` | Singleton. Creates `MirrorServer`, `MirrorClient`, `UniMicInput`, `ClientSession<int>` (with `FmodVoiceOutput.Factory`), filters. API: talk modes, mic level, mute, per-peer volume/mute, presets, mic device, speaking events |
+| `TalkGate` | pure state: talk mode + voice key -> mic open? |
+| `MicLevelMeter` | pure maths: raw samples -> smoothed 0..1 loudness (-50..-10 dB) |
 | `FmodVoiceOutput` | `IAudioOutput` (UniVoice) + nested `Factory : IAudioOutputFactory`. One per remote peer |
 | `FmodVoicePlayback` | FMOD user-stream sound per peer, shared `Voice` channel group, mono down-mix, pre-buffer / underrun handling |
 | `PcmRingBuffer` | lock-free SPSC ring (main thread writes, FMOD thread reads) |
@@ -53,15 +55,22 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 3. Scene: a Mirror `NetworkManager` must exist. Add `VoiceChatManager` to the first scene (DontDestroyOnLoad by default; auto-created otherwise). It sets UniVoice up on the first frame where `NetworkManager.singleton != null`.
 4. Add `VoicePlayer` to the **player prefab** (next to `NetworkIdentity`). Optional: `Voice Anchor` (head), min/max distance.
 5. FMOD: the scene needs an `FMOD Studio Listener`; `RuntimeManager` must be initialised.
-6. Push-to-talk: `settings.inputMode = PushToTalk` and set `VoiceChatManager.Instance.PushToTalkHeld` from input code.
+6. Voice key: set `VoiceChatManager.Instance.PushToTalkHeld` from input code (raw held state, in every mode).
 7. Presets: `Create > FriendSloppy > Voice FX Preset`, list them in `VoiceChatManager.presets` (index 0 = no effect). Empty list = built-ins 0 Default, 1 Chipmunk, 2 Deep, 3 Radio, 4 Wobble, 5 Robot, 6 Drunk. **Every client needs the same order**, the index is what is synced.
 
 ## API
 
-- `VoiceChatManager.Instance`: `Settings`, `IsReady`, `Session` / `Client` / `AudioServer` (raw UniVoice objects), `LocalPeerId`, `PushToTalkHeld`, `Settings.muteSelf`, `ApplyInputSettings()` (call after changing input mode / bitrate / frequency / gain), `SetMicrophoneDevice(name)`, `GetMicrophoneDevices()`, `SetPeerVolume/GetPeerVolume(peerId)` (local), `SetPeerMuted/IsPeerMuted(peerId)` (via UniVoice voice settings, server stops relaying), `SpeakingChanged(peerId, bool)`, `IsLocalSpeaking`, `IsPeerSpeaking(peerId)`, `TryGetPlayer(peerId, out VoicePlayer)`, `PresetCount/GetPreset/GetPresetName/IsValidPresetIndex`.
+- `VoiceChatManager.Instance`: `Settings`, `IsReady`, `Session` / `Client` / `AudioServer` (raw UniVoice objects), `LocalPeerId`, `PushToTalkHeld`, `IsMicOpen`, `MicLevel`, `Settings.muteSelf`, `ApplyInputSettings()` (call after changing input mode / bitrate / frequency / gain), `SetMicrophoneDevice(name)`, `GetMicrophoneDevices()`, `SetPeerVolume/GetPeerVolume(peerId)` (local), `SetPeerMuted/IsPeerMuted(peerId)` (via UniVoice voice settings, server stops relaying), `SpeakingChanged(peerId, bool)`, `IsLocalSpeaking`, `IsPeerSpeaking(peerId)`, `TryGetPlayer(peerId, out VoicePlayer)`, `PresetCount/GetPreset/GetPresetName/IsValidPresetIndex`.
 - `VoicePlayer`: `PeerId`, `IsSpeaking`, `FxPresetIndex`, `IsGlobalVoice`, `[Server] SetFx(index, duration=0)`, `[Server] SetGlobalVoice(bool)`, `RequestFx(index)` -> `[Command] CmdRequestFx` (owner only, index validated, cooldown, reverts after `clientRequestedFxDuration`).
 - `FmodVoicePlayback.VoiceGroup`: FMOD `ChannelGroup` "Voice" (global DSPs / bus routing).
 - Extra filters: `Session.AddOutputFilter<T>` / `Session.InputFilters` (UniVoice API) still work, e.g. RNNoise.
+
+## Talk modes and microphone
+`settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic with VAD (the key mutes, starts unmuted). A mode change resets the toggle/mute.
+- `bool IsMicOpen`: the ONE place that decides if you may be heard (microphone present, not `muteSelf`, `TalkGate` open). Drives `Session.InputEnabled` and the HUD icon.
+- `float MicLevel` (0..1): smoothed local loudness from raw frames after gain (`Mic.Device.OnFrameCollected`), so it also moves while the mic is closed (use it for a menu mic test).
+- Device: `SetMicrophoneDevice(name)` restarts capture only if the effective device changes; an unplugged device falls back to the first one (checked every 1 s) and returns when plugged back. "Default" = first entry of `Microphone.devices`.
+- UniMic 3.4.0 `Mic.AvailableDevices` throws `InvalidOperationException` when a device was removed; `VoiceChatManager.AvailableDevices()` retries.
 
 ## Test with ParrelSync
 
@@ -83,12 +92,12 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 `VoiceChatManager.OnDestroy` disposes outputs, session, server. When Play stops `NetworkManager` may already be destroyed, and UniVoice's `MirrorServer.Dispose` then throws on `NetworkManager.singleton.transport` after it has removed its listeners; only that exact case is ignored.
 
 ## Settings seam
-`VoiceChatManager.Current` = existing instance or null (never creates). The Settings module writes `Settings` (mode/gain/volume), calls `ApplyInputSettings()` and feeds `InputEvents.OnPushToTalkEvent` into `PushToTalkHeld` ([settings.md](settings.md)).
+`VoiceChatManager.Current` = existing instance or null (never creates). The Settings module writes `Settings` (mode/gain/volume), the microphone, calls `ApplyInputSettings()` and feeds `InputEvents.OnPushToTalkEvent` into `PushToTalkHeld` ([settings.md](settings.md)).
 
 ## Icons (`Features/VoiceIcons`, asmdef `FriendSloppy.Features.VoiceIcons`)
-Optional module, Voice does not know it. Icons are drawn in code (`VoiceIconSprites.Mic` / `MicOff`, white, tinted by the components); assign your own sprite to replace them.
+Optional module, Voice does not know it. Needs Voice, Input (key name) and TMP. Sprites are drawn in code (`VoiceIconSprites.Mic` / `Slash` / `KeyCap`); assign your own to replace them.
 - `VoiceSpeakingIcon` (player prefab, needs `VoicePlayer`): billboard mic above the head (height 2.2 m, 0.35 m) while `VoicePlayer.IsSpeaking`; never shown on yourself.
-- `VoiceHudIcon` (any scene object): own overlay canvas, bottom-left. Green = you transmit, grey = idle / PTT not held, red + slash = `Settings.muteSelf`. Hidden until `VoiceChatManager.IsReady`.
+- `VoiceHudIcon` (any scene object): own overlay canvas, bottom-left. Closed = faded white mic + red slash; open = solid mic; green fills it from the bottom by `MicLevel`; key cap bottom-right shows the current `PushToTalk` binding (updates after a rebind; long names shortened in `ShortNames`). Sprites, colours and font are serialized. Hidden until `VoiceChatManager.IsReady`.
 Remove: delete the folder and the two components (FPS test: `BuildVoice` + the two lines in `BuildPlayerPrefab`).
 FPS test scene now has `VoiceChatManager`, `VoiceHudIcon`, an FMOD `StudioListener` on the camera and `VoicePlayer` + `VoiceSpeakingIcon` on `FPSPlayer`.
 

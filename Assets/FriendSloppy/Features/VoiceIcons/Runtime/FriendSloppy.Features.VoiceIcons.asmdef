@@ -3,6 +3,8 @@
     "rootNamespace": "FriendSloppy.Features.VoiceIcons",
     "references": [
         "FriendSloppy.Voice",
+        "FriendSloppy.Input",
+        "Unity.TextMeshPro",
         "Adrenak.UniVoice.Runtime",
         "Adrenak.UniMic.Runtime",
         "UnityEngine.UI",

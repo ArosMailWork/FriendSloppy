@@ -1,44 +1,56 @@
-// VoiceIcons: microphone / muted-microphone sprites drawn in code (white, tint them with Image.color / SpriteRenderer.color), so no art files are needed.
-// To use real art instead: assign your own sprites in VoiceSpeakingIcon / VoiceHudIcon and this class is not called.
+// VoiceIcons: microphone, "closed" slash and key-cap sprites drawn in code (white, tint them with Image.color / SpriteRenderer.color), so no art files are needed.
+// To use real art instead: assign your own sprites in VoiceSpeakingIcon / VoiceHudIcon.
 using UnityEngine;
 
 namespace FriendSloppy.Features.VoiceIcons
 {
     public static class VoiceIconSprites
     {
-        private const int Size = 64; // texture edge (px)
-        private static Sprite _mic, _micOff;
+        private const int Size = 64;    // texture edge (px)
+        private const int CapSize = 24; // key cap texture edge (px)
+        private const float CapRadius = 7f;
+
+        /// <summary>Lowest / highest point of the drawn mic as a fraction of the sprite height (for fill meters).</summary>
+        public const float MicBottom = 9f / Size, MicTop = 53f / Size;
+
+        private static Sprite _mic, _slash, _keyCap;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { _mic = null; _micOff = null; }
+        private static void ResetStatics() { _mic = null; _slash = null; _keyCap = null; }
 
-        public static Sprite Mic => _mic != null ? _mic : (_mic = Build(false));
-        public static Sprite MicOff => _micOff != null ? _micOff : (_micOff = Build(true));
+        public static Sprite Mic => _mic != null ? _mic : (_mic = Build("Mic", Size, 0f, p => Fill(MicDistance(p), 1f)));
 
-        private static Sprite Build(bool slash)
+        /// <summary>Diagonal line with its own dark rim; tinting colours the line and leaves the rim dark.</summary>
+        public static Sprite Slash => _slash != null ? _slash : (_slash = Build("MicSlash", Size, 0f, p =>
         {
-            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = slash ? "MicOff" : "Mic" };
-            var pixels = new Color32[Size * Size];
-            for (int y = 0; y < Size; y++)
+            float line = SegmentDistance(p, new Vector2(13f, 53f), new Vector2(49f, 15f));
+            return Fill(line - 5f, Mathf.Lerp(0.08f, 1f, Mathf.Clamp01(0.5f - (line - 2.5f))));
+        }));
+
+        /// <summary>White rounded square, 9-sliced so it can be any width.</summary>
+        public static Sprite KeyCap => _keyCap != null ? _keyCap : (_keyCap = Build("KeyCap", CapSize, CapRadius + 1f, p =>
+        {
+            float half = CapSize * 0.5f;
+            var q = new Vector2(Mathf.Abs(p.x - half), Mathf.Abs(p.y - half)) - Vector2.one * (half - CapRadius);
+            return Fill(Vector2.Max(q, Vector2.zero).magnitude - CapRadius, 1f);
+        }));
+
+        // Anti-aliased colour of a shape from its signed distance (negative inside).
+        private static Color Fill(float distance, float shade) => new Color(shade, shade, shade, Mathf.Clamp01(0.5f - distance));
+
+        private static Sprite Build(string name, int size, float border, System.Func<Vector2, Color> pixel)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = name };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
             {
-                for (int x = 0; x < Size; x++)
-                {
-                    var p = new Vector2(x + 0.5f, y + 0.5f);
-                    float sd = MicDistance(p);
-                    float alpha = Mathf.Clamp01(0.5f - sd);
-                    if (slash)
-                    {
-                        float line = SegmentDistance(p, new Vector2(10f, 56f), new Vector2(54f, 8f));
-                        alpha *= Mathf.Clamp01(line - 4f + 0.5f);              // transparent gap around the slash
-                        alpha = Mathf.Max(alpha, Mathf.Clamp01(0.5f - (line - 2.5f))); // the slash itself
-                    }
-                    pixels[y * Size + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(alpha * 255f));
-                }
+                for (int x = 0; x < size; x++) pixels[y * size + x] = pixel(new Vector2(x + 0.5f, y + 0.5f));
             }
 
             tex.SetPixels32(pixels);
             tex.Apply(false, true);
-            return Sprite.Create(tex, new Rect(0, 0, Size, Size), new Vector2(0.5f, 0.5f), Size);
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size, 0, SpriteMeshType.FullRect,
+                new Vector4(border, border, border, border));
         }
 
         // Signed distance (px, negative inside) to the union of: capsule body, lower holder arc, stem, base.

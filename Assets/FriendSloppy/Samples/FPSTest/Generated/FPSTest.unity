@@ -13523,7 +13523,8 @@ MonoBehaviour:
   size: {x: 4, y: 2}
   viewer: {fileID: 0}
   textureHeight: 1024
-  maxDistance: 8
+  fullDistance: 10
+  offDistance: 13
   maxFrameRate: 0
   farClip: 60
 --- !u!4 &1084759456

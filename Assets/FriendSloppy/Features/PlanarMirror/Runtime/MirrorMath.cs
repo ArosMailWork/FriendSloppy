@@ -6,9 +6,26 @@ namespace FriendSloppy.Features.PlanarMirror
 {
     public static class MirrorMath
     {
-        /// <summary>True when an eye (mirror local) is in front of the glass and close enough.</summary>
-        public static bool CanSee(Vector3 localEye, float maxDistance) =>
-            localEye.z > 0f && localEye.sqrMagnitude <= maxDistance * maxDistance;
+        /// <summary>Distance from an eye (mirror local) to the nearest point of the glass.</summary>
+        public static float DistanceToGlass(Vector3 localEye, Vector2 size)
+        {
+            float x = Mathf.Max(Mathf.Abs(localEye.x) - size.x * 0.5f, 0f);
+            float y = Mathf.Max(Mathf.Abs(localEye.y) - size.y * 0.5f, 0f);
+            return Mathf.Sqrt(x * x + y * y + localEye.z * localEye.z);
+        }
+
+        /// <summary>
+        /// How much of the reflection to show, 0..1: full up to fullDistance, fading smoothly to none at offDistance.
+        /// Always 0 behind the glass. It depends only on where the eye is, so it cannot flicker at an edge.
+        /// </summary>
+        public static float ReflectionAmount(Vector3 localEye, Vector2 size, float fullDistance, float offDistance)
+        {
+            if (localEye.z <= 0f) return 0f;
+
+            float distance = DistanceToGlass(localEye, size);
+            if (distance >= offDistance) return 0f;
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(fullDistance, offDistance, distance));
+        }
 
         /// <summary>
         /// The reflected eye looks straight along +z through the glass: everything it sees there is what the real eye sees

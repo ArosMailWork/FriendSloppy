@@ -1,4 +1,4 @@
-// Editor: builds a framed wall mirror from primitives. glassMat must be an unlit material with _BaseMap (the reflection).
+// Editor: builds a framed wall mirror from primitives. glassMat must use the FriendSloppy/PlanarMirrorGlass shader.
 using UnityEditor;
 using UnityEngine;
 

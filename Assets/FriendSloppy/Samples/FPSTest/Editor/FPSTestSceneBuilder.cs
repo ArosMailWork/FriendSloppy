@@ -549,7 +549,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 MakeMaterial("TubRim", new Color(0.92f, 0.93f, 0.95f)), MakeMaterial("Paint", Color.white), splashMat);
 
             var glassMat = SaveMaterial(GeneratedDir + "/Materials/MirrorGlass.mat",
-                Shader.Find("Universal Render Pipeline/Unlit"), Color.white);
+                Shader.Find("FriendSloppy/PlanarMirrorGlass"), Color.white);
             PlanarMirrorBuilder.Build(MirrorPosition, Vector3.right, MirrorSize, MakeMaterial("MirrorFrame", new Color(0.8f, 0.62f, 0.25f)), glassMat);
             WardrobeBuilder.Build(WardrobePosition, Quaternion.Euler(0f, WardrobeYaw, 0f), catalog,
                 MakeMaterial("WardrobeWood", new Color(0.45f, 0.26f, 0.14f)), MakeMaterial("WardrobeBack", new Color(0.2f, 0.12f, 0.09f)),

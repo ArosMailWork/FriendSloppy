@@ -6,12 +6,41 @@ namespace FriendSloppy.Features.PlanarMirror.Tests
 {
     public class MirrorMathTests
     {
+        private static readonly Vector2 Glass = new Vector2(4f, 2f);
+
+        private static float Amount(float x, float z) =>
+            MirrorMath.ReflectionAmount(new Vector3(x, 0f, z), Glass, 10f, 13f);
+
         [Test]
-        public void CanSeeOnlyFromTheFrontAndNearby()
+        public void DistanceIsMeasuredFromTheNearestPointOfTheGlass()
         {
-            Assert.IsTrue(MirrorMath.CanSee(new Vector3(1f, 0f, 2f), 8f));
-            Assert.IsFalse(MirrorMath.CanSee(new Vector3(0f, 0f, -2f), 8f));
-            Assert.IsFalse(MirrorMath.CanSee(new Vector3(0f, 0f, 9f), 8f));
+            Assert.AreEqual(3f, MirrorMath.DistanceToGlass(new Vector3(1.9f, -0.9f, 3f), Glass), 1e-5f);
+            Assert.AreEqual(5f, MirrorMath.DistanceToGlass(new Vector3(-6f, 0f, 3f), Glass), 1e-5f);
+        }
+
+        [Test]
+        public void ReflectionIsFullNearAndGoneFarAndBehind()
+        {
+            Assert.AreEqual(1f, Amount(0f, 0.2f));
+            Assert.AreEqual(1f, Amount(0f, 10f));
+            Assert.AreEqual(1f, Amount(8f, 7f)); // 9.2 m from the edge of the glass, 10.6 m from its centre
+            Assert.AreEqual(0f, Amount(0f, 13f));
+            Assert.AreEqual(0f, Amount(0f, 30f));
+            Assert.AreEqual(0f, Amount(0f, -2f));
+        }
+
+        [Test]
+        public void ReflectionFadesWithoutJumpsAcrossTheBand()
+        {
+            Assert.AreEqual(0.5f, Amount(0f, 11.5f), 1e-5f);
+            float previous = 1f;
+            for (float z = 9.5f; z <= 13.5f; z += 0.05f)
+            {
+                float amount = Amount(0f, z);
+                Assert.LessOrEqual(amount, previous);
+                Assert.Less(previous - amount, 0.03f);
+                previous = amount;
+            }
         }
 
         [Test]

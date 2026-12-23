@@ -1,5 +1,6 @@
 // Flat mirror for any URP scene: renders a real reflection into a texture and shows it on `surface`, only while the
-// viewer is near, in front of it and the glass is on screen. Root: origin = centre of the glass, +z = into the room.
+// viewer is near, in front of it and the glass is on screen; otherwise the glass shows its plain "off" look.
+// `surface` must use the FriendSloppy/PlanarMirrorGlass shader. Root: origin = centre of the glass, +z = into the room.
 // Extend: tune the fields; set `viewer` if it is not Camera.main. Docs: .claude/features/planar-mirror.md
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -10,23 +11,26 @@ namespace FriendSloppy.Features.PlanarMirror
     [DefaultExecutionOrder(1000)] // after cameras and characters have moved
     public class PlanarMirror : MonoBehaviour
     {
-        [SerializeField] private Renderer surface;           // Unity quad filling `size`, unlit material with _BaseMap
+        [SerializeField] private Renderer surface;           // Unity quad filling `size`, PlanarMirrorGlass material
         [SerializeField] private Vector2 size = new Vector2(3f, 2f); // glass width and height, meters
         [SerializeField] private Camera viewer;              // empty = Camera.main
         [SerializeField] private int textureHeight = 1024;   // pixels; width follows the glass shape
-        [SerializeField] private float maxDistance = 8f;     // viewer farther than this = not rendered
+        [SerializeField] private float fullDistance = 10f;   // viewer up to this far from the glass = full reflection
+        [SerializeField] private float offDistance = 13f;    // from here on = plain glass, nothing rendered
         [SerializeField] private float maxFrameRate = 0f;    // reflection updates per second, 0 = every frame
         [SerializeField] private float farClip = 60f;        // how far the reflection reaches, meters
 
         private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
         private static readonly int BaseMapStId = Shader.PropertyToID("_BaseMap_ST");
+        private static readonly int ReflectionId = Shader.PropertyToID("_Reflection");
 
         private readonly Plane[] _planes = new Plane[6];
         private Camera _camera;
         private RenderTexture _texture;
+        private MaterialPropertyBlock _block;
         private float _nextRender;
 
-        /// <summary>True when the reflection was up to date in the last frame.</summary>
+        /// <summary>True while a live reflection (full or fading) is on the glass.</summary>
         public bool IsActive { get; private set; }
 
         private void OnDisable() => Release();
@@ -34,31 +38,48 @@ namespace FriendSloppy.Features.PlanarMirror
         private void LateUpdate()
         {
             Camera eye = viewer != null ? viewer : Camera.main;
-            IsActive = surface != null && eye != null && Visible(eye);
+            float amount = surface != null && eye != null ? Amount(eye) : 0f;
+            bool wasActive = IsActive;
+            IsActive = amount > 0f && Draw(eye);
             if (!IsActive)
             {
                 _nextRender = 0f; // render at once when it comes back into view
+                if (wasActive) Show(0f); // never leave an old picture on the glass
                 return;
             }
 
+            Show(amount);
+        }
+
+        private float Amount(Camera eye)
+        {
+            float amount = MirrorMath.ReflectionAmount(transform.InverseTransformPoint(eye.transform.position), size,
+                fullDistance, offDistance);
+            if (amount <= 0f) return 0f;
+
+            GeometryUtility.CalculateFrustumPlanes(eye, _planes);
+            return GeometryUtility.TestPlanesAABB(_planes, surface.bounds) ? amount : 0f;
+        }
+
+        /// <summary>Brings the texture up to date (unless the frame cap says not yet). False if this camera cannot render.</summary>
+        private bool Draw(Camera eye)
+        {
             if (maxFrameRate > 0f)
             {
-                if (Time.unscaledTime < _nextRender) return;
+                if (Time.unscaledTime < _nextRender) return true;
                 _nextRender = Mathf.Max(_nextRender + 1f / maxFrameRate, Time.unscaledTime);
             }
 
-            Render(eye);
+            return Render(eye);
         }
 
-        private bool Visible(Camera eye)
+        private void Show(float amount)
         {
-            if (!MirrorMath.CanSee(transform.InverseTransformPoint(eye.transform.position), maxDistance)) return false;
-
-            GeometryUtility.CalculateFrustumPlanes(eye, _planes);
-            return GeometryUtility.TestPlanesAABB(_planes, surface.bounds);
+            _block.SetFloat(ReflectionId, amount);
+            surface.SetPropertyBlock(_block);
         }
 
-        private void Render(Camera eye)
+        private bool Render(Camera eye)
         {
             if (_camera == null) Create();
 
@@ -75,11 +96,12 @@ namespace FriendSloppy.Features.PlanarMirror
             _camera.projectionMatrix = Matrix4x4.Frustum(left, right, bottom, top, near, near + farClip);
 
             var request = new UniversalRenderPipeline.SingleCameraRequest { destination = _texture };
-            if (!RenderPipeline.SupportsRenderRequest(_camera, request)) return;
+            if (!RenderPipeline.SupportsRenderRequest(_camera, request)) return false;
 
             surface.forceRenderingOff = true; // never sample the texture while drawing into it
             RenderPipeline.SubmitRenderRequest(_camera, request);
             surface.forceRenderingOff = false;
+            return true;
         }
 
         private void Create()
@@ -93,11 +115,10 @@ namespace FriendSloppy.Features.PlanarMirror
             _texture = new RenderTexture(width, height, 24) { name = "MirrorReflection", antiAliasing = 4 };
             _texture.Create();
 
-            var block = new MaterialPropertyBlock();
-            block.SetTexture(BaseMapId, _texture);
+            _block = new MaterialPropertyBlock();
+            _block.SetTexture(BaseMapId, _texture);
             // The quad faces the room, so its u axis runs opposite to the reflected camera's right: flip it.
-            block.SetVector(BaseMapStId, new Vector4(-1f, 1f, 1f, 0f));
-            surface.SetPropertyBlock(block);
+            _block.SetVector(BaseMapStId, new Vector4(-1f, 1f, 1f, 0f));
         }
 
         private void Release()
@@ -113,6 +134,7 @@ namespace FriendSloppy.Features.PlanarMirror
 
             _camera = null;
             _texture = null;
+            _block = null;
         }
     }
 }

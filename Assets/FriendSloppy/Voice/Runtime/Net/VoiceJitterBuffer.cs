@@ -1,9 +1,9 @@
 // Receive side of one speaker: puts packets back in order, waits just long enough to ride out network jitter (grows fast,
-// shrinks slowly), and hides lost or late packets with Opus concealment that fades out. Push() on the main thread,
+// shrinks slowly), rebuilds a lost packet from the next one (in-band FEC) and hides other lost or late ones with Opus
+// concealment that fades out. Push() on the main thread,
 // Read() on the audio thread.
 using System;
 using System.Collections.Generic;
-using Concentus;
 
 namespace FriendSloppy.Voice
 {
@@ -19,8 +19,8 @@ namespace FriendSloppy.Voice
         const int Fade = 240;             // 5 ms fade after silence
 
         readonly object gate = new object();
-        readonly IOpusDecoder decoder = VoiceCodec.CreateDecoder();
-        readonly PeakLimiter limiter = new PeakLimiter(); // the codec overshoots the peaks it was given (up to 1.5 dB)
+        readonly IVoiceDecoder decoder = VoiceCodec.CreateDecoder();
+        readonly PeakLimiter limiter = PeakLimiter.ForReceive();
         readonly SortedList<long, byte[]> queue = new SortedList<long, byte[]>();
         readonly long[] offsets = new long[HistorySize];
         readonly float[] pcm = new float[Frame * 6], next = new float[Frame * 6];
@@ -107,7 +107,7 @@ namespace FriendSloppy.Voice
             long missing = (queue.Keys[0] - expected) / FrameTicks;
             if (missing > 0 && missing <= BurstGap)
             {
-                Conceal(); // lost: a later packet is already here
+                Conceal(missing == 1 ? queue.Values[0] : null); // lost: a later packet is already here
                 expected += FrameTicks;
                 return true;
             }
@@ -128,14 +128,20 @@ namespace FriendSloppy.Voice
                 pcmCount = n;
             }
 
+            RampIn();
+            pcmPos = 0;
+            return true;
+        }
+
+        // Real audio after silence or a fade starts gently.
+        void RampIn()
+        {
             if (level < 1f)
             {
                 for (int i = 0; i < Fade && i < pcmCount; i++) pcm[i] *= level + (1f - level) * i / Fade;
                 level = 1f;
             }
             concealed = 0;
-            pcmPos = 0;
-            return true;
         }
 
         int Take(float[] into)
@@ -147,10 +153,12 @@ namespace FriendSloppy.Voice
             return n;
         }
 
-        void Conceal()
+        /// <summary>One missing frame. <paramref name="following"/> = the packet right after it, when it is already here.</summary>
+        void Conceal(byte[] following = null)
         {
-            pcmCount = decoder.Decode(ReadOnlySpan<byte>.Empty, pcm.AsSpan(0, Frame), Frame, false);
+            pcmCount = decoder.Decode(following, pcm, Frame, following != null);
             pcmPos = 0;
+            if (following != null) { RampIn(); return; } // rebuilt, not guessed: no fade
             // One lost frame stays at full level; a longer hole fades to silence by the last concealed frame.
             float to = concealed == 0 ? 1f : Math.Max(0f, 1f - (float)concealed / (MaxConcealed - 1));
             float from = level;

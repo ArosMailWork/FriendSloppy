@@ -31,7 +31,7 @@ namespace FriendSloppy.Settings.Tests
             float[] output = Run(new VoiceCaptureChain(), VoiceSignals.Speech(12f, Mathf.Pow(10, inputDb / 20)));
             float[] heard = VoiceSignals.ThroughCodec(output);
             Assert.That(VoiceSignals.Lufs(heard, 6 * 48000), Is.InRange(-8.5f, -7f), "as the others hear it");
-            Assert.That(heard.Max(Math.Abs), Is.LessThanOrEqualTo(0.8301f));
+            Assert.That(heard.Max(Math.Abs), Is.LessThanOrEqualTo(0.8601f));
         }
 
         [TestCase(false)]

@@ -71,14 +71,17 @@ namespace FriendSloppy.Settings.Tests
         {
             var encoder = FriendSloppy.Voice.VoiceCodec.CreateEncoder();
             var decoder = FriendSloppy.Voice.VoiceCodec.CreateDecoder();
-            var limiter = new FriendSloppy.Voice.PeakLimiter();
+            var limiter = FriendSloppy.Voice.PeakLimiter.ForReceive();
             var heard = new float[x.Length / 960 * 960];
             var frame = new float[960];
-            var packet = new byte[1000];
+            var input = new float[960];
+            var packet = new byte[1200];
             for (int f = 0; f < heard.Length / 960; f++)
             {
-                int bytes = encoder.Encode(new ReadOnlySpan<float>(x, f * 960, 960), 960, packet, packet.Length);
-                decoder.Decode(new ReadOnlySpan<byte>(packet, 0, bytes), frame, 960, false);
+                Array.Copy(x, f * 960, input, 0, 960);
+                var data = new byte[encoder.Encode(input, 960, packet)];
+                Array.Copy(packet, data, data.Length);
+                decoder.Decode(data, frame, 960, false);
                 limiter.Process(frame, 960);
                 Array.Copy(frame, 0, heard, f * 960, 960);
             }

@@ -33,6 +33,10 @@ namespace FriendSloppy.Voice
             return taps;
         }
 
+        /// <summary>For decoded audio: the codec overshoots the peaks it was given, so they are bent softly instead of
+        /// ducking the whole voice.</summary>
+        public static PeakLimiter ForReceive() => new PeakLimiter(0.86f, 0.7f);
+
         /// <summary>Highest level around the newest samples, the reconstructed wave between them included.</summary>
         float TruePeak(float sample)
         {

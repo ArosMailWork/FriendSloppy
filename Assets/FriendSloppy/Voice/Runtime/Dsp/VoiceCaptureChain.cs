@@ -13,7 +13,7 @@ namespace FriendSloppy.Voice
         /// <summary>How loud processed speech should be, in LUFS. Higher (closer to 0) = louder and more distorted.</summary>
         public const float TargetLoudness = -8f;
         const float SaturationKnee = 0.45f;
-        const float CodecLossDb = 1.9f; // the codec and the receive limiter take this much off the loudness again
+        const float CodecLossDb = 2.1f; // the codec and the receive limiter take this much off the loudness again
         const int ResamplerQuality = 8; // 0..10, the library default of 2 loses treble
 
         readonly HighPassFilter highPass = new HighPassFilter(SampleRate);

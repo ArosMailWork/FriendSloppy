@@ -6,7 +6,7 @@ namespace FriendSloppy.Voice
 {
     public sealed class LoudnessDriver
     {
-        const float StartDb = 14f, MinDb = 4f, MaxDb = 22f;
+        const float StartDb = 14f, MinDb = 4f, MaxDb = 24f;
         const float RateDb = 4f;           // dB per second
         const float AverageTime = 2f;      // seconds of speech the loudness estimate averages over
         const float PauseCutDb = 24f;      // turned down by this much when nobody is talking

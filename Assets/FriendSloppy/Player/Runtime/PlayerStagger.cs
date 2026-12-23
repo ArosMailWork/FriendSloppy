@@ -38,6 +38,7 @@ namespace FriendSloppy.Player
 
         private Rigidbody _rb;
         private PlayerController _controller;
+        private PlayerFeatureHost _host;
         private PlayerSettings _ps;
         private NetworkTransformBase[] _syncs;
         private SyncDirection[] _originalDirections;
@@ -53,6 +54,7 @@ namespace FriendSloppy.Player
         {
             _rb = GetComponent<Rigidbody>();
             _controller = GetComponent<PlayerController>();
+            _host = GetComponent<PlayerFeatureHost>();
             _ps = Resources.Load<PlayerSettings>("PlayerSettings");
             _syncs = GetComponents<NetworkTransformBase>();
             _originalDirections = new SyncDirection[_syncs.Length];
@@ -89,6 +91,8 @@ namespace FriendSloppy.Player
                 _staggered = true;
                 Apply(true);
                 _rb.linearVelocity = velocity;
+                // Only on entering stagger: features react (HandItems knocks the held item out). Argument = where the body is heading.
+                if (_host != null) _host.Context.RaiseServerKnockedBack(velocity + impulse);
             }
 
             _rb.AddForce(impulse, ForceMode.VelocityChange);
@@ -164,6 +168,9 @@ namespace FriendSloppy.Player
 
             bool simulatesBody = staggered ? isServer : isLocalPlayer; // who runs physics on the body in this mode
             if (staggered) ApplyStaggerPhysics(simulatesBody); else ApplyNormalPhysics(simulatesBody);
+
+            // A remote owner's controller state does not block the server copy, so block it here: server commands check it.
+            if (isServer && _host != null) _host.Context.SetBlocked(this, staggered);
 
             // 2) The owner's controller state (blocks input, features, camera rides the body). Not touched on other copies: State replicates.
             if (isLocalPlayer)

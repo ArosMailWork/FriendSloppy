@@ -40,7 +40,7 @@ namespace FriendSloppy.PlayerFeatures
         /// <summary>Product of all speed multipliers set by features (1 = normal). Read by the controller.</summary>
         public float SpeedMultiplier { get; private set; } = 1f;
 
-        /// <summary>Server only: raised when the player was knocked back; argument = player velocity (e.g. to drop held items).</summary>
+        /// <summary>Server only: raised when the player was knocked back or staggered; argument = player velocity after the hit (e.g. to drop held items).</summary>
         public event Action<Vector3> ServerKnockedBack;
 
         internal PlayerContext(GameObject root, NetworkIdentity identity, Transform viewPoint, Rigidbody body)
@@ -106,7 +106,7 @@ namespace FriendSloppy.PlayerFeatures
             SpeedMultiplier = total;
         }
 
-        /// <summary>Called by the controller on the server after a knockback.</summary>
+        /// <summary>Called on the server after a knockback or on entering stagger.</summary>
         public void RaiseServerKnockedBack(Vector3 velocity) => ServerKnockedBack?.Invoke(velocity);
 
         /// <summary>Finds another feature/component on the player (root + children, inactive too). Null if absent.</summary>

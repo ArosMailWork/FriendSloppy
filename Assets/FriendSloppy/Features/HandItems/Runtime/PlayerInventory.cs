@@ -63,6 +63,9 @@ namespace FriendSloppy.Features.HandItems
         /// <summary>Local check before sending "use item": presses are ignored while blocked, releases always pass.</summary>
         public bool CanUseItem(bool isPressed) => enabled && _context != null && (!isPressed || !_context.IsActionBlocked);
 
+        /// <summary>Server check: a blocked (staggered) player gets nothing into the hand, whatever the client asked.</summary>
+        public bool IsBlockedOnServer => _context != null && _context.IsActionBlocked;
+
         private bool HandsFreeForUs => !_context.HandsBusy || _context.HandsOwner == (object)this;
 
         private void Awake()
@@ -200,13 +203,21 @@ namespace FriendSloppy.Features.HandItems
         }
 
         [Server]
-        public void ServerThrowItemRandomly(Vector3 holderVelocity) =>
+        public void ServerThrowItemRandomly(Vector3 holderVelocity)
+        {
+            if (!holdingItem) return;
+
+            // Knocked out of the hand: it starts where it is held, follows the hit (capped) and pops upwards.
+            Transform held = holdingItem.transform;
             ServerThrowItem(
-                holderVelocity,
+                held.position,
+                held.rotation,
+                Vector3.ClampMagnitude(holderVelocity, _ps.knockOutMaxVelocity),
                 (UnityEngine.Random.insideUnitSphere + Vector3.up).normalized,
-                _ps.maxForce,
+                _ps.knockOutForce,
                 _ps.maxTorque
             );
+        }
 
         [Server]
         public void ServerRemoveItemFromPocket(Item item)
@@ -278,7 +289,7 @@ namespace FriendSloppy.Features.HandItems
         [Command]
         private void CmdSelectSlot(int slot)
         {
-            if (slot < 0 || slot >= Pockets.Count) return;
+            if (slot < 0 || slot >= Pockets.Count || IsBlockedOnServer) return;
 
             if (holdingItem == null)
             {
@@ -344,6 +355,7 @@ namespace FriendSloppy.Features.HandItems
 
             if (isPressed)
             {
+                _isThrowCancelled = false; // a cancel whose release was lost (item knocked away) must not eat this throw
                 if (_throwRoutine != null) StopCoroutine(_throwRoutine);
                 _throwRoutine = StartCoroutine(ThrowRoutine());
                 return;
@@ -421,7 +433,7 @@ namespace FriendSloppy.Features.HandItems
             velocity = Vector3.ClampMagnitude(velocity, _ps.maxInheritedVelocity);
             force = Mathf.Clamp(force, _ps.minForce, _ps.maxForce);
             torque = Mathf.Clamp(torque, _ps.minTorque, _ps.maxTorque);
-            ServerThrowItem(velocity, direction.normalized, force, torque);
+            ServerThrowItem(throwPosition.position, throwPosition.rotation, velocity, direction.normalized, force, torque);
         }
 
         private static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
@@ -429,7 +441,7 @@ namespace FriendSloppy.Features.HandItems
         private static bool IsFinite(Vector3 value) => IsFinite(value.x) && IsFinite(value.y) && IsFinite(value.z);
 
         [Server]
-        private void ServerThrowItem(Vector3 velocity, Vector3 direction, float force, float torque)
+        private void ServerThrowItem(Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 direction, float force, float torque)
         {
             if (!holdingItem) return;
 
@@ -437,7 +449,7 @@ namespace FriendSloppy.Features.HandItems
             float totalMass = currentItem.Mass + _ps.constantMass;
             Vector3 throwVelocity = velocity + direction * force / totalMass;
             Vector3 angularVelocity = UnityEngine.Random.insideUnitSphere * torque / totalMass;
-            currentItem.ServerThrow(throwPosition.position, throwPosition.rotation, throwVelocity, angularVelocity);
+            currentItem.ServerThrow(position, rotation, throwVelocity, angularVelocity);
         }
     }
 }

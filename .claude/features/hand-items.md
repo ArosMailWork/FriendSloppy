@@ -17,7 +17,8 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 - While an item is in the hand `PlayerInventory` owns the hands (`context.TryClaimHands(this)`), released when the hand is empty. Because of that Grab (right mouse) does nothing while an item is held, and while Grab owns the hands the inventory has no held item, so Q belongs to exactly one of them (the hands lock decides). Left mouse stays with `Item.OnUseItem`.
 - Pick up / slot change / throw press are ignored when `context.IsActionBlocked` or when another feature owns the hands (`PlayerInventory.CanPickUp`, local check; the server cannot see the client-side hands lock).
 - While holding it sets `context.SetSpeedMultiplier(this, 1 - item.slowPercent)` (the controller multiplies its speed by `context.SpeedMultiplier`).
-- On knockback the controller raises `context.ServerKnockedBack`; the inventory (server) throws the held item randomly.
+- On knockback or on entering stagger `context.ServerKnockedBack(velocity after the hit)` is raised; the inventory (server) knocks the held item out: it starts where it is held, inherits that velocity (capped by `knockOutMaxVelocity` 4.5) plus `knockOutForce` 6 upwards with randomness (`ItemThrowSettings`). Bat in FPSTest lands about 5-10 m away. Pockets are untouched.
+- While blocked on the server (staggered) `Item.ServerOnInteract` and `CmdSelectSlot` refuse (`IsBlockedOnServer`); a refused pick-up shows the model again on the client (`TargetPickUpRefused`).
 
 ## Files
 | File | Purpose |

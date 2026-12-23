@@ -23,5 +23,9 @@ namespace FriendSloppy.Features.HandItems
         public float constantMass = 1f;
         [Tooltip("Server-side cap (m/s) on the holder velocity a client may add to an item throw.")]
         public float maxInheritedVelocity = 50f;
+        [Tooltip("Force on an item knocked out of the hand (stagger), aimed upwards with some randomness.")]
+        public float knockOutForce = 6f;
+        [Tooltip("Cap (m/s) on the body velocity (movement + hit) a knocked-out item inherits.")]
+        public float knockOutMaxVelocity = 4.5f;
     }
 }

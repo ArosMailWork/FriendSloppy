@@ -394,7 +394,20 @@ namespace FriendSloppy.Features.HandItems
             if (Holder) return;
             if (!playerInteract.TryGetComponent(out PlayerInventory playerInventory)) return;
 
+            if (playerInventory.IsBlockedOnServer)
+            {
+                TargetPickUpRefused(playerInventory.connectionToClient);
+                return;
+            }
+
             ServerPickup(playerInventory);
+        }
+
+        // The client hid the model when it pressed E; show it again.
+        [TargetRpc]
+        private void TargetPickUpRefused(NetworkConnectionToClient conn)
+        {
+            if (!Holder && modelTransform) modelTransform.gameObject.SetActive(true);
         }
 
         [Server]

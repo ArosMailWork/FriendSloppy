@@ -1,5 +1,6 @@
 // Grab feature - player side. IPlayerFeature on the player prefab: HOLD right mouse (Grab action) = carry, release = drop,
 // HOLD Throw key while carrying = charge, release = throw (tap = small throw), scroll = distance.
+// Too heavy = no charge. With several holders a release is only a vote: we stay holding until the server resolves it.
 // Local player only: it aims, asks the server (CmdRequestGrab), then streams the hold target (CmdUpdateHold). The server simulates the prop.
 using FriendSloppy.Input;
 using FriendSloppy.PlayerFeatures;
@@ -40,9 +41,10 @@ namespace FriendSloppy.Features.Grab
 
         public bool IsHolding => _state == State.Holding && _target != null;
         public Grabbable HeldProp => IsHolding ? _target : null;
-        /// <summary>Throw charge 0..1 while the throw key is held, else 0.</summary>
-        public float Charge01 => _charging ? Mathf.Clamp01((Time.time - _chargeStart) / Mathf.Max(chargeTime, 0.01f)) : 0f;
-        public bool IsCharging => _charging;
+        /// <summary>Throw charge 0..1 while the throw key is held or a joint throw is pending (the voted charge), else 0.</summary>
+        public float Charge01 => IsVoting ? _voteCharge : _charging ? Mathf.Clamp01((Time.time - _chargeStart) / Mathf.Max(chargeTime, 0.01f)) : 0f;
+        public bool IsCharging => _charging || IsVoting;
+        private bool IsVoting => _voteUntil > 0f;
 
         private PlayerContext _context;
         private State _state;
@@ -56,6 +58,9 @@ namespace FriendSloppy.Features.Grab
         private float _nextSend;
         private bool _charging;
         private float _chargeStart;
+        private float _voteCharge;
+        private float _voteUntil; // > 0 while a joint throw waits for the server
+        private const float VoteReplyMargin = 1f; // give up waiting this long after the window (the server normally answers)
         private readonly RaycastHit[] _hits = new RaycastHit[16];
 
         // ---- IPlayerFeature ----
@@ -96,7 +101,7 @@ namespace FriendSloppy.Features.Grab
         private void OnGrab(bool pressed)
         {
             if (pressed) TryGrab();
-            else if (_state != State.Idle) Drop(); // Holding: let go. Pending: give up, a late grant is released by the safety net in Update
+            else if (_state != State.Idle) Drop(keepVote: true); // Holding: let go. Pending: give up, a late grant is released by the safety net in Update
         }
 
         // While grabbing, the throw key belongs to the grab (the inventory owns it only while an Item is in the hand: hands lock).
@@ -104,7 +109,7 @@ namespace FriendSloppy.Features.Grab
         {
             if (pressed)
             {
-                if (_state != State.Holding) return;
+                if (_state != State.Holding || _target == null || _target.IsTooHeavy || IsVoting) return;
                 _charging = true;
                 _chargeStart = Time.time;
             }
@@ -188,7 +193,7 @@ namespace FriendSloppy.Features.Grab
             // Safety net: a grant that arrived after we cancelled/timed out must not leave us holding the prop.
             if (_state == State.Idle && _lastRequested != null)
             {
-                if (_lastRequested.IsHeldBy(me)) { _lastRequested.CmdRelease(); _lastRequested = null; }
+                if (_lastRequested.IsHeldBy(me)) { _lastRequested.CmdRelease(false); _lastRequested = null; }
                 else if (Time.time > _lastRequestedUntil) _lastRequested = null;
             }
 
@@ -202,7 +207,12 @@ namespace FriendSloppy.Features.Grab
                     // Server dropped us (too far, despawn, ...) or the input layer changed (the release event may be lost).
                     if (_target == null || !_target.IsHeldBy(me)) EndHold();
                     else if (InputEvents.ActiveLayer != InputLayer.Default) Drop();
-                    else SendTarget();
+                    else
+                    {
+                        if (_charging && _target.IsTooHeavy) _charging = false; // somebody let go: cancel without a throw
+                        if (IsVoting && Time.time > _voteUntil) _voteUntil = 0f;
+                        SendTarget();
+                    }
                     break;
             }
         }
@@ -231,22 +241,37 @@ namespace FriendSloppy.Features.Grab
             Grabbable prop = _target;
             float charge = Charge01;
             _charging = false;
-            if (_state != State.Holding || prop == null || _context == null) return;
-            _lastRequested = null;
+            if (_state != State.Holding || prop == null || _context == null || prop.IsTooHeavy) return;
             prop.CmdThrow(_context.ViewPoint.forward, charge);
+
+            if (prop.HolderCount > 1) // joint throw: keep holding until the server resolves it
+            {
+                _voteCharge = charge;
+                _voteUntil = Time.time + prop.ThrowWindow + VoteReplyMargin;
+                return;
+            }
+            _lastRequested = null;
+            prop.CmdRelease(keepVote: true); // no-op after an instant throw; covers another holder we have not seen yet
             EndHold();
         }
 
-        // Let go (also cancels a pending request).
-        private void Drop()
+        /// <summary>The server did not throw (not enough voters): still holding, may charge again.</summary>
+        public void OnThrowFailed(Grabbable prop)
         {
-            if (_state == State.Holding && _target != null) { _target.CmdRelease(); _lastRequested = null; }
+            if (prop == _target) _voteUntil = 0f;
+        }
+
+        // Let go (also cancels a pending request).
+        private void Drop(bool keepVote = false)
+        {
+            if (_state == State.Holding && _target != null) { _target.CmdRelease(keepVote); _lastRequested = null; }
             EndHold();
         }
 
         private void EndHold()
         {
             _charging = false;
+            _voteUntil = 0f;
             _state = State.Idle;
             _target = null;
             _cooldownUntil = Time.time + regrabCooldown;

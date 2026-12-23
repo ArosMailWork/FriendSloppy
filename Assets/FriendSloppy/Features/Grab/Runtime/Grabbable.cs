@@ -1,6 +1,7 @@
 // Grab feature - prop side. Put on a networked prop (NetworkIdentity + Rigidbody + NetworkTransformUnreliable ServerToClient, see .claude/features/grab.md).
 // SERVER-AUTHORITATIVE: only the server simulates the prop. Every holder (several players at once) pulls the prop toward its own
 // target with a damped spring applied at the point it grabbed, each capped by its lift strength; clients just show the result + a beam per holder.
+// Throwing: one strong-enough holder throws at once; several holders vote inside a short window (ThrowVote); too weak = no throw.
 // To extend: subscribe to Grabbed / Released, tune the serialized fields, or change the force rule in ServerApplyHoldForces.
 using System;
 using System.Collections.Generic;
@@ -55,8 +56,8 @@ namespace FriendSloppy.Features.Grab
         [SerializeField] private float throwMinSpeed = 3f;
         [Tooltip("Throw speed (m/s) at full charge for a prop within the thrower's strength.")]
         [SerializeField] private float throwMaxSpeed = 16f;
-        [Tooltip("Heaviest props are never thrown with less than this fraction of the speed.")]
-        [SerializeField] private float minThrowScale = 0.1f;
+        [Tooltip("Several holders: seconds after the first throw release in which the others' releases count together.")]
+        [SerializeField] private float throwWindow = 0.5f;
 
         [Header("Beam (all clients)")]
         [Tooltip("Look and feel of the energy beam each holder gets (see GrabBeam).")]
@@ -85,6 +86,8 @@ namespace FriendSloppy.Features.Grab
         /// <summary>Server release distance, also used by the beam to show stretching.</summary>
         public float BreakDistance => breakDistance;
         public bool IsTooHeavy => holders.Count > 0 && Body.mass > LiftCapacity;
+        /// <summary>How long a joint throw waits for the other holders.</summary>
+        public float ThrowWindow => throwWindow;
 
         public bool IsHeldBy(uint playerNetId)
         {
@@ -101,6 +104,7 @@ namespace FriendSloppy.Features.Grab
         {
             public Vector3 target;
             public float startTime, lastUpdate, lastCommand;
+            public bool released; // let go while its throw vote is pending: removed when the window resolves
             public IOwnerVelocity player;
         }
 
@@ -109,6 +113,8 @@ namespace FriendSloppy.Features.Grab
         private readonly Dictionary<uint, ServerHold> _serverHolds = new Dictionary<uint, ServerHold>();
         private readonly List<uint> _toRemove = new List<uint>();
         private readonly Dictionary<uint, float> _releaseTimes = new Dictionary<uint, float>(); // server: when each player let go
+        private readonly Dictionary<uint, float> _lastVotes = new Dictionary<uint, float>(); // server: rate limit per player
+        private readonly ThrowVote _vote = new ThrowVote(); // server
 
         // Per copy: beam + ignored collisions of every holder, reconciled against the SyncList each LateUpdate.
         private class HolderView
@@ -171,6 +177,8 @@ namespace FriendSloppy.Features.Grab
                     _toRemove.Add(h.playerNetId);
             }
             foreach (uint id in _toRemove) ServerRemoveHolder(id);
+
+            if (_vote.IsDue(Time.time, holders.Count)) ServerResolveVote();
         }
 
         private void FixedUpdate()
@@ -227,6 +235,7 @@ namespace FriendSloppy.Features.Grab
                 break;
             }
             _serverHolds.Remove(playerNetId);
+            _vote.Remove(playerNetId);
             if (holders.Count == 0) _gate?.ServerHeldChanged(false);
         }
 
@@ -241,6 +250,8 @@ namespace FriendSloppy.Features.Grab
             if (player == netIdentity) return; // nobody grabs themselves
             uint id = player.netId;
 
+            // Pressed again before the pending throw resolved: keep the hold instead of dropping it then.
+            if (_serverHolds.TryGetValue(id, out ServerHold current)) current.released = false;
             if (holders.Count >= maxHolders || IsHeldBy(id)) return;
             if (_lastRequests.TryGetValue(id, out float last) && Time.time - last < MinRequestInterval) return;
             _lastRequests[id] = Time.time;
@@ -283,28 +294,74 @@ namespace FriendSloppy.Features.Grab
             hold.target = targetWorld;
         }
 
-        /// <summary>Holder -> server: let go (also used for blocked player, UI layer, ...).</summary>
+        /// <summary>
+        /// Holder -> server: let go (also used for blocked player, UI layer, ...). keepVote = the grab button was released:
+        /// a pending throw vote still counts and the holder is removed when the window resolves.
+        /// </summary>
         [Command(requiresAuthority = false)]
-        public void CmdRelease(NetworkConnectionToClient sender = null)
+        public void CmdRelease(bool keepVote, NetworkConnectionToClient sender = null)
         {
             if (sender == null || sender.identity == null || !IsHeldBy(sender.identity.netId)) return;
-            ServerRemoveHolder(sender.identity.netId);
+            uint id = sender.identity.netId;
+            if (keepVote && _vote.HasVoted(id) && _serverHolds.TryGetValue(id, out ServerHold hold)) hold.released = true;
+            else ServerRemoveHolder(id);
         }
 
-        /// <summary>Holder -> server: let go and throw along direction. charge 0..1 (tap = small throw); heavy props fly slower.</summary>
+        /// <summary>
+        /// Holder -> server: the throw key was released. A single strong-enough holder throws at once; with several holders it is a
+        /// vote (see ThrowVote). Too heavy for the current holders: nothing happens and everybody keeps holding.
+        /// </summary>
         [Command(requiresAuthority = false)]
         public void CmdThrow(Vector3 direction, float charge, NetworkConnectionToClient sender = null)
         {
             if (sender == null || sender.identity == null || !IsHeldBy(sender.identity.netId)) return;
             uint id = sender.identity.netId;
-            ServerRemoveHolder(id); // always let go, even when the data below is bad
-            if (!IsFinite(direction) || !float.IsFinite(charge) || direction.sqrMagnitude < 0.0001f) return;
-
+            bool valid = IsFinite(direction) && float.IsFinite(charge) && direction.sqrMagnitude >= 0.0001f;
             charge = Mathf.Clamp01(charge);
-            float strengthScale = Mathf.Clamp(playerStrength * strengthMultiplier / Mathf.Max(Body.mass, 0.0001f), minThrowScale, 1f);
-            float speed = Mathf.Lerp(throwMinSpeed, throwMaxSpeed, charge) * strengthScale;
-            Body.AddForce(direction.normalized * speed, ForceMode.VelocityChange);
+
+            if (holders.Count == 1 && !IsTooHeavy)
+            {
+                ServerRemoveHolder(id); // always let go, even when the data is bad
+                if (valid) ServerLaunch(direction.normalized, charge);
+                return;
+            }
+
+            if (_vote.HasVoted(id)) return; // one vote per window
+            bool tooSoon = _lastVotes.TryGetValue(id, out float last) && Time.time - last < MinRequestInterval;
+            _lastVotes[id] = Time.time;
+            if (!valid || tooSoon || IsTooHeavy || !_vote.Add(id, direction, charge, Time.time, throwWindow))
+                TargetThrowFailed(sender);
+        }
+
+        // The voters' strength decides; a successful throw releases every holder, or their springs would fight it.
+        [Server]
+        private void ServerResolveVote()
+        {
+            bool thrown = _vote.TryResolve(playerStrength * strengthMultiplier, Body.mass, out Vector3 direction, out float charge);
+            for (int i = holders.Count - 1; i >= 0; i--)
+            {
+                uint id = holders[i].playerNetId;
+                bool released = _serverHolds.TryGetValue(id, out ServerHold hold) && hold.released;
+                if (thrown || released) ServerRemoveHolder(id);
+                else if (_vote.HasVoted(id) && NetworkServer.spawned.TryGetValue(id, out NetworkIdentity player)) TargetThrowFailed(player.connectionToClient);
+            }
+            _vote.Clear();
+            if (thrown) ServerLaunch(direction, charge);
+        }
+
+        // direction is at most 1 long: shorter = weaker. Weight only decides WHETHER a prop can be thrown, not how fast.
+        [Server]
+        private void ServerLaunch(Vector3 direction, float charge)
+        {
+            Body.AddForce(direction * Mathf.Lerp(throwMinSpeed, throwMaxSpeed, charge), ForceMode.VelocityChange);
             Body.WakeUp();
+        }
+
+        // Server -> a voter: nothing was thrown, you still hold the prop and may charge again.
+        [TargetRpc]
+        private void TargetThrowFailed(NetworkConnectionToClient target)
+        {
+            if (PlayerGrabber.Local != null) PlayerGrabber.Local.OnThrowFailed(this);
         }
 
         // Anchor must be on/near the prop so a client cannot grab a far point and drag it around like a lever.

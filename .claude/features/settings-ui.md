@@ -5,7 +5,8 @@ Code: `Assets/FriendSloppy/UI/Settings/` (asmdef `FriendSloppy.UI.Settings`). Da
 ## Files
 | File | Purpose |
 |---|---|
-| `UiKit.cs` | Colors + tiny UGUI builders (box, label, button, slider, toggle), `MenuStyle` (Rolade-Bold / Rolade-Medium font fields, null = TMP default), `FadePanel` (CanvasGroup fade, unscaled time). Restyle here. |
+| `MenuStyle.cs` | Rolade-Bold / Rolade-Medium font fields, null = TMP default. Must stay in its own file: a component in another class's file cannot be saved in a scene reliably (caused NullReference in both menus). |
+| `UiKit.cs` | Colors + tiny UGUI builders (box, label, button, slider, toggle), `FadePanel` (CanvasGroup fade, unscaled time). Restyle here. |
 | `EscapeMenu.cs` | Resume / Settings / Leave / Quit. Subscribes `InputEvents.OnEscapeMenuEvent`. |
 | `SettingsMenu.cs` | Tabs + rows built at runtime from `SettingsService` (no prefabs). |
 | `ConfirmDialog.cs` | Modal Yes/No with optional countdown. |

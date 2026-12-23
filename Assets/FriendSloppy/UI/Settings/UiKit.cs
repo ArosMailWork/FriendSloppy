@@ -1,4 +1,4 @@
-// Tiny UGUI builders shared by the menu files (panel, label, button, slider, toggle) + the look (colors, MenuStyle fonts, FadePanel).
+// Tiny UGUI builders shared by the menu files (panel, label, button, slider, toggle) + the look (colors, FadePanel).
 // To restyle the menus change the colors below or the two fonts on MenuStyle; no sprites needed (UGUI default sprite + tint).
 using System;
 using TMPro;
@@ -8,13 +8,6 @@ using UnityEngine.UI;
 
 namespace FriendSloppy.UI.Settings
 {
-    /// <summary>Fonts for all menu texts (null = TMP default). Lives on the menu canvas next to EscapeMenu.</summary>
-    public class MenuStyle : MonoBehaviour
-    {
-        public TMP_FontAsset boldFont;   // titles, buttons
-        public TMP_FontAsset mediumFont; // rows, messages
-    }
-
     /// <summary>Fades a panel (CanvasGroup) in/out with unscaled time and deactivates it at the end.</summary>
     [RequireComponent(typeof(CanvasGroup))]
     internal class FadePanel : MonoBehaviour

@@ -27,9 +27,15 @@ namespace FriendSloppy.Game
         [Tooltip("Server: switch Lobby -> Playing as soon as PlayerSpawnManager reports all players spawned.")]
         [SerializeField] private bool startPlayingWhenAllSpawned = true;
 
+        [Tooltip("Test money: every new host session starts with this much in the team shop wallet, saved unlocks stay. " +
+                 "0 = off (the saved wallet, else the shop's own start money).")]
+        [SerializeField, Min(0)] private int startMoney;
+
         [SyncVar(hook = nameof(OnStateSynced))] private GameState _state = GameState.Lobby;
 
         public GameState State => _state;
+        /// <summary>Test money for the team shop; 0 = off.</summary>
+        public int StartMoney => startMoney;
 
         /// <summary>Raised on the server and on every client when the state changed. Args: previous, current.</summary>
         public event Action<GameState, GameState> OnStateChanged;

@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using Mirror;
 using UnityEngine;
+using FriendSloppy.Audio;
 using FriendSloppy.Input;
 using FriendSloppy.PlayerFeatures;
 
@@ -223,6 +224,7 @@ namespace FriendSloppy.Features.Interact
             }
 
             ReachForTarget();
+            ClickTarget();
 
             TargetInteractable?.OnInteract(this);
         }
@@ -248,6 +250,25 @@ namespace FriendSloppy.Features.Interact
 
         [ClientRpc(includeOwner = false)]
         private void RpcReach(Vector3 point, bool leftHand) => _context?.Get<IHandReach>()?.Reach(point, leftHand);
+
+        // The click of a button, for every button at once: here at once, for the others through the server.
+        private void ClickTarget()
+        {
+            if (TargetInteractable is not InteractableBase { ClicksOnPress: true }) return;
+
+            GameSfx.Play(GameSfx.ButtonPress, _targetPoint);
+            CmdClick(_targetPoint);
+        }
+
+        [Command]
+        private void CmdClick(Vector3 point)
+        {
+            if ((point - transform.position).sqrMagnitude > 100f) return;
+            RpcClick(point);
+        }
+
+        [ClientRpc(includeOwner = false)]
+        private void RpcClick(Vector3 point) => GameSfx.Play(GameSfx.ButtonPress, point);
 
         private void ResetInteract()
         {

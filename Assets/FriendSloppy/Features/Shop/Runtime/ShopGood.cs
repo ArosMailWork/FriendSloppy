@@ -1,4 +1,4 @@
-// One box of goods on the shelf: a grabbable prop whose content (a catalogue item) the server chooses. Empty = hidden.
+// One good on its round pedestal on the shelf: a grabbable prop whose content (a catalogue item) the server chooses. Empty = hidden.
 using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.Features.Grab;
 using Mirror;
@@ -13,6 +13,7 @@ namespace FriendSloppy.Features.Shop
         [SerializeField] private Transform display; // the item model goes under this
         [SerializeField] private TMP_Text label;    // name and price
         [SerializeField] private float displaySize = 0.25f; // meters, largest side of the model
+        [SerializeField] private GameObject pedestal;       // the disc under the item
 
         [SyncVar(hook = nameof(OnItemChanged))] private string _itemId = "";
 
@@ -31,7 +32,7 @@ namespace FriendSloppy.Features.Shop
 
         public override void OnStartClient() => Show();
 
-        // After Grabbable made the body dynamic: a sold-out box has no collider and must not fall.
+        // After Grabbable made the body dynamic: a sold-out good has no collider and must not fall.
         public override void OnStartServer() => GetComponent<Rigidbody>().isKinematic = ItemId.Length == 0;
 
         /// <summary>Server: back on the shelf, holding this item ("" = sold out).</summary>
@@ -64,7 +65,7 @@ namespace FriendSloppy.Features.Shop
             }
 
             foreach (Collider c in GetComponents<Collider>()) c.enabled = full;
-            GetComponent<Renderer>().enabled = full;
+            pedestal.SetActive(full);
             label.gameObject.SetActive(full);
             CosmeticItem item = full && shop.Catalog != null ? shop.Catalog.Find(ItemId) : null;
             if (item == null) return;
@@ -92,9 +93,11 @@ namespace FriendSloppy.Features.Shop
             float largest = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
             if (largest <= 0f) return model;
 
+            // Scale round the display point, then stand the model's bottom centre on it.
             float scale = displaySize / largest;
             model.transform.localScale = Vector3.one * scale;
-            model.transform.position += (display.position - bounds.center) * scale;
+            Vector3 bottom = bounds.center - display.up * bounds.extents.y;
+            model.transform.position += (display.position - bottom) * scale;
             return model;
         }
     }

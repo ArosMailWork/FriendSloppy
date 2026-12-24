@@ -19,6 +19,8 @@ namespace FriendSloppy.Features.PaintTub
         private Vector3 _rest;
         private float _pressed = PressTime;
 
+        public override bool ClicksOnPress => true;
+
         protected override void OnAwake()
         {
             _rest = transform.localPosition;

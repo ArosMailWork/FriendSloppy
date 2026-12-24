@@ -10,6 +10,7 @@ namespace FriendSloppy.Audio
     /// 32-bit id (<see cref="GetId"/>), never a string path. Ids are a deterministic hash of the name, so
     /// server and clients agree as long as they ship the same library asset; reordering entries is safe.
     /// Create via Assets > Create > FriendSloppy > Audio > Sound Library.
+    /// The game's own asset is Audio/Resources/SoundLibrary: it also lists every <see cref="GameSfx"/> sound.
     /// </summary>
     [CreateAssetMenu(fileName = "SoundLibrary", menuName = "FriendSloppy/Audio/Sound Library")]
     public class SoundLibrary : ScriptableObject
@@ -18,6 +19,8 @@ namespace FriendSloppy.Audio
         public struct Entry
         {
             public string name;
+            [Range(0f, 1f)] public float volume;
+            [Tooltip("Empty = GameSfx plays StreamingAssets/Sfx/<name>.wav instead.")]
             public EventReference eventRef;
         }
 
@@ -59,6 +62,20 @@ namespace FriendSloppy.Audio
 
                 return (int)hash;
             }
+        }
+
+        public bool TryGetEntry(string name, out Entry entry)
+        {
+            foreach (Entry candidate in entries)
+            {
+                if (candidate.name != name) continue;
+
+                entry = candidate;
+                return true;
+            }
+
+            entry = default;
+            return false;
         }
 
         public bool TryGet(string name, out EventReference eventRef) => TryGet(GetId(name), out eventRef);

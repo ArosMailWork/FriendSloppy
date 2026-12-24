@@ -1,5 +1,6 @@
-// Placeholder game sounds: WAV files in StreamingAssets/Sfx played 3D through FMOD core, local only (callers already run on every client).
-// Replace a sound: overwrite its file. Add one: a field + a row in Table.
+// Game sounds, played through FMOD, local only (callers already run on every client). Volume and an optional FMOD event per
+// sound live in the SoundLibrary asset (Audio/Resources/SoundLibrary); without an event StreamingAssets/Sfx/<name>.wav plays.
+// Add one: a constant + its name in Names, a library entry and a wav.
 using System.Collections.Generic;
 using System.Linq;
 using FMOD;
@@ -23,31 +24,20 @@ namespace FriendSloppy.Audio
         public const string WdOff = "wd_off";
         public const string ShopBuy = "shop_buy";
         public const string ShopDeny = "shop_deny";
-        public const string ShopRoll = "shop_roll";
+        public const string ShopRefresh = "shop_refresh";
+        public const string ButtonPress = "button_press";
+        public const string DoorOpen = "door_open";
+        public const string UiHover = "ui_hover";
+        public const string UiClick = "ui_click";
 
-        private struct Def
+        /// <summary>Every sound of the game: each has a SoundLibrary entry and a wav of the same name.</summary>
+        public static readonly string[] Names =
         {
-            public string File;
-            public float Volume; // 0..1, files peak at -6 dBFS
-        }
-
-        // Sound -> file (in StreamingAssets/Sfx) and volume.
-        private static readonly Dictionary<string, Def> Table = new Dictionary<string, Def>
-        {
-            { BatSwing,     new Def { File = "bat_swing.wav",      Volume = 0.6f } },
-            { BatHitPlayer, new Def { File = "bat_hit_player.wav", Volume = 0.9f } },
-            { BatHitObject, new Def { File = "bat_hit_object.wav", Volume = 0.7f } },
-            { Stagger,      new Def { File = "stagger.wav",        Volume = 0.7f } },
-            { ItemImpact,   new Def { File = "item_impact.wav",    Volume = 0.8f } },
-            { WdTab,       new Def { File = "wd_tab.wav",           Volume = 0.7f } },
-            { WdClose,     new Def { File = "wd_close.wav",         Volume = 0.7f } },
-            { WdOpen,      new Def { File = "wd_open.wav",          Volume = 0.7f } },
-            { WdWear,      new Def { File = "wd_wear.wav",          Volume = 0.7f } },
-            { WdOff,       new Def { File = "wd_off.wav",           Volume = 0.7f } },
-            { ShopBuy,     new Def { File = "shop_buy.wav",         Volume = 0.7f } },
-            { ShopDeny,    new Def { File = "shop_deny.wav",        Volume = 0.7f } },
-            { ShopRoll,    new Def { File = "shop_roll.wav",        Volume = 0.7f } },
+            BatSwing, BatHitPlayer, BatHitObject, Stagger, ItemImpact, WdTab, WdClose, WdOpen, WdWear, WdOff,
+            ShopBuy, ShopDeny, ShopRefresh, ButtonPress, DoorOpen, UiHover, UiClick
         };
+
+        private const float FallbackVolume = 0.7f; // used when the library has no entry for a sound
 
         private const float MinDistance = 2f;   // full volume up to here (m)
         private const float MaxDistance = 30f;  // silent from here (m)
@@ -56,6 +46,7 @@ namespace FriendSloppy.Audio
 
         private static readonly Dictionary<string, Sound> Loaded = new Dictionary<string, Sound>();
         private static readonly Dictionary<string, Queue<float>> Recent = new Dictionary<string, Queue<float>>();
+        private static readonly HashSet<string> Warned = new HashSet<string>();
 
         /// <summary>Number of sounds started since play began (for tests / diagnostics).</summary>
         public static int PlayCount { get; private set; }
@@ -67,6 +58,7 @@ namespace FriendSloppy.Audio
         {
             Loaded.Clear(); // handles died with the previous FMOD system
             Recent.Clear();
+            Warned.Clear();
             PlayCount = 0;
             Played = null;
         }
@@ -79,29 +71,90 @@ namespace FriendSloppy.Audio
             pitch = Mathf.Lerp(0.9f, 1.1f, t);
         }
 
-        public static void Play(string name, Vector3 position, float volume = 1f, float pitch = 1f)
+        /// <summary>A sound in the world, heard by distance.</summary>
+        public static void Play(string name, Vector3 position, float volume = 1f, float pitch = 1f) =>
+            Start(name, position, volume, pitch, false);
+
+        /// <summary>A menu sound: not positioned. Works while the game is paused.</summary>
+        public static void PlayUi(string name) => Start(name, default, 1f, 1f, true);
+
+        private static void Start(string name, Vector3 position, float volume, float pitch, bool ui)
         {
-            if (!Application.isPlaying || volume <= 0f || !Table.TryGetValue(name, out Def def) || !Allow(name)) return;
-            if (!TryLoad(name, def, out Sound sound)) return;
+            if (!Application.isPlaying || volume <= 0f || System.Array.IndexOf(Names, name) < 0 || !Allow(name)) return;
+
+            SoundLibrary library = SoundLibrary.Default;
+            SoundLibrary.Entry entry = default;
+            float level = FallbackVolume;
+            if (library != null && library.TryGetEntry(name, out entry)) level = entry.volume;
+            else Warn(name, $"GameSfx: no '{name}' entry in the SoundLibrary (Audio/Resources/SoundLibrary); playing the wav.");
+            level *= Mathf.Clamp01(volume);
+
+            if ((!entry.eventRef.IsNull && TryPlayEvent(name, entry.eventRef, position, level, pitch, ui))
+                || TryPlayWav(name, position, ref level, pitch, ui))
+            {
+                PlayCount++;
+                Played?.Invoke(name, position, level);
+            }
+        }
+
+        // A missing event or bank falls back to the wav, with one warning per sound.
+        private static bool TryPlayEvent(string name, EventReference eventRef, Vector3 position, float volume, float pitch, bool ui)
+        {
+            try
+            {
+                FMOD.Studio.EventInstance instance = RuntimeManager.CreateInstance(eventRef);
+                if (ui)
+                {
+                    RuntimeManager.CoreSystem.get3DListenerAttributes(0, out VECTOR ear, out _, out _, out _);
+                    position = new Vector3(ear.x, ear.y, ear.z);
+                }
+
+                instance.set3DAttributes(position.To3DAttributes());
+                instance.setVolume(volume); // the event's own routing applies the bus volumes
+                instance.setPitch(pitch);
+                RESULT result = instance.start();
+                instance.release(); // frees itself when it ends: use one-shot events
+                if (result == RESULT.OK) return true;
+
+                Warn(name, $"GameSfx: FMOD event of '{name}' did not start ({result}); playing the wav.");
+            }
+            catch (System.Exception e)
+            {
+                Warn(name, $"GameSfx: FMOD event of '{name}' is not available ({e.Message}); playing the wav. Check the FMOD banks.");
+            }
+
+            return false;
+        }
+
+        private static bool TryPlayWav(string name, Vector3 position, ref float volume, float pitch, bool ui)
+        {
+            if (!TryLoad(name, out Sound sound)) return false;
 
             var core = RuntimeManager.CoreSystem;
             core.getMasterChannelGroup(out ChannelGroup master); // the Master volume slider applies here
-            if (core.playSound(sound, master, true, out Channel channel) != RESULT.OK) return;
+            if (core.playSound(sound, master, true, out Channel channel) != RESULT.OK) return false;
 
             // An "SFX" volume slider exists once the FMOD banks have such a bus.
             DynamicAudioManager audio = DynamicAudioManager.Instance; // asking for a missing bus logs an error
-            float sfx = audio != null && audio.BusNames.Contains("SFX") ? audio.GetBusVolume("SFX") : -1f;
-            float total = def.Volume * Mathf.Clamp01(volume) * (sfx >= 0f ? sfx : 1f);
+            if (audio != null && audio.BusNames.Contains("SFX")) volume *= Mathf.Max(0f, audio.GetBusVolume("SFX"));
 
-            VECTOR pos = position.ToFMODVector();
-            VECTOR still = default;
-            channel.set3DAttributes(ref pos, ref still);
-            channel.setVolume(total);
+            if (ui) channel.set3DLevel(0f); // no distance, no direction
+            else
+            {
+                VECTOR pos = position.ToFMODVector();
+                VECTOR still = default;
+                channel.set3DAttributes(ref pos, ref still);
+            }
+
+            channel.setVolume(volume);
             channel.setPitch(pitch);
             channel.setPaused(false);
+            return true;
+        }
 
-            PlayCount++;
-            Played?.Invoke(name, position, total);
+        private static void Warn(string name, string message)
+        {
+            if (Warned.Add(name)) Debug.LogWarning(message);
         }
 
         private static bool Allow(string name)
@@ -115,11 +168,11 @@ namespace FriendSloppy.Audio
             return true;
         }
 
-        private static bool TryLoad(string name, Def def, out Sound sound)
+        private static bool TryLoad(string name, out Sound sound)
         {
             if (Loaded.TryGetValue(name, out sound)) return sound.hasHandle();
 
-            string path = Application.streamingAssetsPath + "/Sfx/" + def.File;
+            string path = Application.streamingAssetsPath + "/Sfx/" + name + ".wav";
             RESULT result = RuntimeManager.CoreSystem.createSound(path, MODE._3D | MODE._3D_LINEARSQUAREROLLOFF | MODE.CREATESAMPLE, out sound);
             if (result == RESULT.OK) sound.set3DMinMaxDistance(MinDistance, MaxDistance);
             else

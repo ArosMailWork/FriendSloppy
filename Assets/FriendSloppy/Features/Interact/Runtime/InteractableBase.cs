@@ -23,6 +23,9 @@ namespace FriendSloppy.Features.Interact
         /// <summary>False = no hand press animation when pressed (e.g. pick-up items). Read by PlayerInteract.</summary>
         public virtual bool PlaysPressAnimation => true;
 
+        /// <summary>True = a button: E on it makes a click at it that players nearby hear. Played by PlayerInteract.</summary>
+        public virtual bool ClicksOnPress => false;
+
         public virtual bool HoldInteract { get; set; }
         public virtual float HoldDuration { get; set; } = 0.25f;
         public virtual bool IsBeingHovered { get; set; }

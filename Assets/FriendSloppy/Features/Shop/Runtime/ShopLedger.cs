@@ -11,6 +11,9 @@ namespace FriendSloppy.Features.Shop
         public static int Total(IEnumerable<string> basket, ShopSettings settings, ICollection<string> unlocked) =>
             basket.Distinct().Where(id => !Owned(id, settings, unlocked)).Sum(settings.PriceOf);
 
+        /// <summary>Wallet of a new host session. <paramref name="test"/> above 0 wins over everything (test money).</summary>
+        public static int StartMoney(int test, int? saved, int normal) => test > 0 ? test : saved ?? normal;
+
         public static bool Owned(string id, ShopSettings settings, ICollection<string> unlocked) =>
             settings.IsFree(id) || unlocked.Contains(id);
 

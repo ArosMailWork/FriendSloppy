@@ -1,6 +1,7 @@
 // Interact feature, sample interactable: a door that swings open/closed around a hinge. Press E toggles it on the server; the open flag is a
 // SyncVar so every client (and late joiners) turns the hinge smoothly on its own. Extend: call ServerSetOpen/ServerToggle from code,
 // or hook onToggled (all copies) for sounds. Prefab: NetworkIdentity + Door + a collider on this object (the player aims at it).
+using FriendSloppy.Audio;
 using Mirror;
 using UnityEngine;
 using UnityEngine.Events;
@@ -65,6 +66,7 @@ namespace FriendSloppy.Features.Interact
             {
                 _lastIsOpen = _isOpen;
                 onToggled?.Invoke(_isOpen);
+                if (_isOpen && isClient) GameSfx.Play(GameSfx.DoorOpen, hinge.position + Vector3.up);
             }
 
             float target = _isOpen ? openAngle : 0f;

@@ -2,6 +2,7 @@
     "name": "FriendSloppy.Features.Interact",
     "rootNamespace": "FriendSloppy.Features.Interact",
     "references": [
+        "FriendSloppy.Audio",
         "FriendSloppy.Input",
         "FriendSloppy.VFX",
         "FriendSloppy.PlayerFeatures",

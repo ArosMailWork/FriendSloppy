@@ -11,10 +11,12 @@ namespace FriendSloppy.Features.Shop.Editor
 {
     public static class ShopBuilder
     {
-        private const int Goods = 6;            // boxes on the shelf
+        private const int Goods = 6;            // goods on the shelf
         private const float Spacing = 0.55f;
-        private const float ButtonX = 1.35f;    // far enough out that the pedestals hide no box
-        private const float BoxSize = 0.28f;
+        private const float ButtonX = 1.35f;    // far enough out that the button posts hide no good
+        private const float DiscSize = 0.36f;   // diameter of a good's round pedestal
+        private const float DiscHeight = 0.05f;
+        private const float ItemHeight = 0.25f; // room for the item on top (ShopGood.displaySize)
         private const float ShelfTop = 0.5f;
 
         public static GameObject Build(Vector3 position, Quaternion rotation, CosmeticCatalog catalog, Material woodMat,
@@ -39,17 +41,18 @@ namespace FriendSloppy.Features.Shop.Editor
 
             TMP_Text sign = Text(t, "Sign", new Vector3(0f, 1.45f, -0.8f), new Vector2(2f, 0.6f), 1.6f, font);
             Button(t, shop, "Buy", new Vector3(ButtonX, 0f, 0.6f), false, buyMat, woodMat, font);
-            Button(t, shop, "Refresh", new Vector3(-ButtonX, 0f, 0.6f), true, refreshMat, woodMat, font);
+            TMP_Text refreshLabel = Button(t, shop, "Refresh", new Vector3(-ButtonX, 0f, 0.6f), true, refreshMat, woodMat, font);
 
             var goods = new ShopGood[Goods];
             for (int i = 0; i < Goods; i++)
                 goods[i] = Good(shop, root.transform, i, new Vector3((i - (Goods - 1) * 0.5f) * Spacing,
-                    ShelfTop + BoxSize * 0.5f + 0.01f, -0.8f), boxMat, font);
+                    ShelfTop + DiscHeight * 0.5f + 0.005f, -0.8f), boxMat, font);
 
             var so = new SerializedObject(shop);
             so.FindProperty("catalog").objectReferenceValue = catalog;
             so.FindProperty("basket").objectReferenceValue = basket;
             so.FindProperty("sign").objectReferenceValue = sign;
+            so.FindProperty("refreshLabel").objectReferenceValue = refreshLabel;
             SerializedProperty list = so.FindProperty("goods");
             list.arraySize = Goods;
             for (int i = 0; i < Goods; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = goods[i];
@@ -60,39 +63,60 @@ namespace FriendSloppy.Features.Shop.Editor
         // Goods are separate scene objects: a NetworkIdentity must not sit inside another one.
         private static ShopGood Good(TeamShop shop, Transform frame, int index, Vector3 local, Material mat, TMP_FontAsset font)
         {
-            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "Shop good " + index;
+            var go = new GameObject("Shop good " + index);
             go.transform.SetPositionAndRotation(frame.TransformPoint(local), frame.rotation);
-            go.transform.localScale = Vector3.one * BoxSize;
-            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
             go.AddComponent<NetworkIdentity>();
-            go.AddComponent<Rigidbody>().mass = 2f;
+            var body = go.AddComponent<Rigidbody>();
+            body.mass = 2f;
+            body.constraints = RigidbodyConstraints.FreezeRotation; // never rolls or tips, the label keeps facing the front
+            go.AddComponent<BoxCollider>();
             var sync = go.AddComponent<NetworkTransformUnreliable>();
             sync.target = go.transform;
             sync.syncDirection = SyncDirection.ServerToClient;
             go.AddComponent<Grabbable>();
             var good = go.AddComponent<ShopGood>();
 
-            // Children are in box units (the box is scaled by BoxSize).
-            var display = new GameObject("Display").transform;
-            display.SetParent(go.transform, false);
-            display.localPosition = new Vector3(0f, 1.1f, 0f);
-            TMP_Text label = Text(go.transform, "Label", new Vector3(0f, 0f, 0.51f), new Vector2(1f, 0.9f), 1.6f, font);
-
             var so = new SerializedObject(good);
             so.FindProperty("shop").objectReferenceValue = shop;
-            so.FindProperty("display").objectReferenceValue = display;
-            so.FindProperty("label").objectReferenceValue = label;
             so.ApplyModifiedPropertiesWithoutUndo();
+            Pedestal(good, mat, font);
             return good;
         }
 
-        private static void Button(Transform parent, TeamShop shop, string name, Vector3 local, bool refresh, Material mat,
+        /// <summary>The look and hit box of a good (its origin is the centre of the disc): disc, place for the item, label.</summary>
+        public static void Pedestal(ShopGood good, Material mat, TMP_FontAsset font)
+        {
+            Transform t = good.transform;
+            var box = good.GetComponent<BoxCollider>(); // disc and item together, so the item can be aimed at
+            box.center = new Vector3(0f, ItemHeight * 0.5f, 0f);
+            box.size = new Vector3(DiscSize, ItemHeight + DiscHeight, DiscSize);
+
+            GameObject disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Object.DestroyImmediate(disc.GetComponent<Collider>());
+            disc.name = "Pedestal";
+            disc.transform.SetParent(t, false);
+            disc.transform.localScale = new Vector3(DiscSize, DiscHeight * 0.5f, DiscSize); // a cylinder is 2 units high
+            disc.GetComponent<MeshRenderer>().sharedMaterial = mat;
+
+            var display = new GameObject("Display").transform;
+            display.SetParent(t, false);
+            display.localPosition = new Vector3(0f, DiscHeight * 0.5f, 0f);
+            TMP_Text label = Text(t, "Label", new Vector3(0f, ItemHeight + 0.13f, 0f), new Vector2(0.52f, 0.22f), 0.75f, font);
+
+            var so = new SerializedObject(good);
+            so.FindProperty("display").objectReferenceValue = display;
+            so.FindProperty("label").objectReferenceValue = label;
+            so.FindProperty("pedestal").objectReferenceValue = disc;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static TMP_Text Button(Transform parent, TeamShop shop, string name, Vector3 local, bool refresh, Material mat,
             Material postMat, TMP_FontAsset font)
         {
             Cube(parent, name + " post", local + new Vector3(0f, 0.35f, 0f), new Vector3(0.12f, 0.7f, 0.12f), postMat);
             GameObject top = Cube(parent, name + " button", local + new Vector3(0f, 0.76f, 0f), new Vector3(0.22f, 0.12f, 0.22f), mat);
-            Text(parent, name + " text", local + new Vector3(0f, 0.95f, 0f), new Vector2(0.5f, 0.2f), 1f, font).text = name.ToUpperInvariant();
+            TMP_Text label = Text(parent, name + " text", local + new Vector3(0f, 0.95f, 0f), new Vector2(0.8f, 0.2f), 1f, font);
+            label.text = name.ToUpperInvariant(); // TeamShop adds the price to the refresh one
 
             // The button has its own identity, outside the shop's hierarchy.
             top.transform.SetParent(null, true);
@@ -103,6 +127,7 @@ namespace FriendSloppy.Features.Shop.Editor
             so.FindProperty("interactableName").stringValue = name;
             so.FindProperty("tooltipMessage").stringValue = refresh ? "Press [E] to refresh the goods" : "Press [E] to buy the basket";
             so.ApplyModifiedPropertiesWithoutUndo();
+            return label;
         }
 
         // 3D text readable from local +Z.

@@ -146,6 +146,7 @@ namespace FriendSloppy.UI.Settings
             var b = img.gameObject.AddComponent<Button>();
             b.targetGraphic = img;
             Tint(b, color);
+            img.gameObject.AddComponent<UiSound>();
             if (onClick != null) b.onClick.AddListener(onClick);
             label = Label(img.transform, text, font, fontSize, TextColor, TextAlignmentOptions.Center);
             Stretch(label.rectTransform);
@@ -177,6 +178,7 @@ namespace FriendSloppy.UI.Settings
             bg.gameObject.SetActive(false); // TMP_InputField must find its texts when it is first enabled
             var input = bg.gameObject.AddComponent<TMP_InputField>();
             input.targetGraphic = bg;
+            bg.gameObject.AddComponent<UiSound>();
 
             RectTransform area = NewRect("Text Area", bg.transform);
             Place(area, Vector2.zero, Vector2.one, new Vector2(18f, 4f), new Vector2(-18f, -4f));
@@ -203,6 +205,7 @@ namespace FriendSloppy.UI.Settings
         {
             RectTransform root = NewRect("Slider", parent);
             var slider = root.gameObject.AddComponent<Slider>();
+            root.gameObject.AddComponent<UiSound>();
 
             Image bg = Box(root, "Background", new Color(1f, 1f, 1f, 0.12f));
             Place(bg.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -4f), new Vector2(0f, 4f));
@@ -230,6 +233,7 @@ namespace FriendSloppy.UI.Settings
         {
             Image bg = Box(parent, "Toggle", new Color(1f, 1f, 1f, 0.15f));
             var toggle = bg.gameObject.AddComponent<Toggle>();
+            bg.gameObject.AddComponent<UiSound>();
             Image check = Box(bg.transform, "Check", Accent);
             Place(check.rectTransform, Vector2.zero, Vector2.one, new Vector2(6f, 6f), new Vector2(-6f, -6f));
             toggle.targetGraphic = bg;

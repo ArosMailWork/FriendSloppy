@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FriendSloppy.Audio;
 using FriendSloppy.Features.Cosmetics;
+using FriendSloppy.Game;
 using Mirror;
 using TMPro;
 using UnityEngine;
@@ -19,6 +20,7 @@ namespace FriendSloppy.Features.Shop
         [SerializeField] private Transform basket;        // centre of the drop zone
         [SerializeField] private Vector3 basketSize = new Vector3(1.2f, 1f, 1f);
         [SerializeField] private TMP_Text sign;
+        [SerializeField] private TMP_Text refreshLabel;   // on the refresh button: shows the price
 
         private const string SaveKey = "shop.team";
 
@@ -33,6 +35,8 @@ namespace FriendSloppy.Features.Shop
         private readonly SyncList<string> _unlocked = new SyncList<string>();
         private readonly System.Random _random = new System.Random();
 
+        private int? _keptMoney; // while test money is on, the saved wallet stays what it was
+
         public static TeamShop Instance { get; private set; }
         public int Money => _money;
         public CosmeticCatalog Catalog => catalog;
@@ -44,6 +48,7 @@ namespace FriendSloppy.Features.Shop
         {
             Instance = this;
             PlayerCosmetics.UnlockRule = IsUnlocked;
+            if (refreshLabel != null) refreshLabel.text = $"REFRESH ${settings.refreshCost}";
         }
 
         private void OnDestroy()
@@ -56,14 +61,15 @@ namespace FriendSloppy.Features.Shop
 
         public override void OnStartServer()
         {
-            _money = settings.startMoney;
             _unlocked.Clear();
             Save save = settings.saveProgress ? JsonUtility.FromJson<Save>(PlayerPrefs.GetString(SaveKey, "")) : null;
-            if (save != null)
-            {
-                _money = save.money;
-                if (save.unlocked != null) _unlocked.AddRange(save.unlocked);
-            }
+            if (save?.unlocked != null) _unlocked.AddRange(save.unlocked);
+
+            // A serialized value of a scene object: readable whatever starts first (it may still be inactive).
+            var game = FindAnyObjectByType<GameManager>(FindObjectsInactive.Include);
+            int test = game != null ? game.StartMoney : 0;
+            _money = ShopLedger.StartMoney(test, save?.money, settings.startMoney);
+            _keptMoney = test > 0 ? save?.money ?? settings.startMoney : (int?)null;
 
             Restock();
         }
@@ -119,7 +125,7 @@ namespace FriendSloppy.Features.Shop
             _money -= settings.refreshCost;
             Restock();
             Store();
-            RpcSound(GameSfx.ShopRoll);
+            RpcSound(GameSfx.ShopRefresh);
         }
 
         // Goods somebody is carrying stay as they are.
@@ -148,7 +154,7 @@ namespace FriendSloppy.Features.Shop
         {
             if (!settings.saveProgress) return;
 
-            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(new Save { money = _money, unlocked = _unlocked.ToList() }));
+            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(new Save { money = _keptMoney ?? _money, unlocked = _unlocked.ToList() }));
             PlayerPrefs.Save();
         }
 
@@ -160,7 +166,7 @@ namespace FriendSloppy.Features.Shop
             if (!isClient || sign == null) return;
 
             int total = ShopLedger.Total(InBasket().Select(g => g.ItemId), settings, _unlocked);
-            string text = $"Team money ${_money}\nBasket ${total}\n<size=60%>refresh ${settings.refreshCost}</size>";
+            string text = $"Team money ${_money}\nBasket ${total}";
             if (sign.text != text) sign.text = text;
         }
     }

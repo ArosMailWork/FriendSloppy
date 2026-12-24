@@ -9,6 +9,8 @@ namespace FriendSloppy.Features.Shop
         [SerializeField] private TeamShop shop;
         [SerializeField] private bool refresh; // false = buy
 
+        public override bool ClicksOnPress => true;
+
         public override void ServerOnInteract(PlayerInteract playerInteract)
         {
             if (!IsPlayerInRange(playerInteract, transform.position, 5f)) return;

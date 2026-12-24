@@ -6,6 +6,8 @@
         "FriendSloppy.Features.Cosmetics",
         "FriendSloppy.Features.Grab",
         "FriendSloppy.Features.Interact",
+        "FriendSloppy.Game",
+        "FriendSloppy.Networking",
         "Mirror",
         "Mirror.Components",
         "Unity.TextMeshPro"

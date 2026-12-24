@@ -28,15 +28,27 @@ namespace FriendSloppy.Audio.Tests
         }
 
         [Test]
-        public void PlaceholderFiles_PeakBelowFullScale()
+        public void EverySound_HasAWavThatPeaksBelowFullScale()
         {
             string dir = Application.streamingAssetsPath + "/Sfx";
-            foreach (string name in new[] { GameSfx.BatSwing, GameSfx.BatHitPlayer, GameSfx.BatHitObject, GameSfx.Stagger, GameSfx.ItemImpact })
+            foreach (string name in GameSfx.Names)
             {
                 byte[] bytes = File.ReadAllBytes($"{dir}/{name}.wav");
                 int peak = 0;
                 for (int i = 44; i + 1 < bytes.Length; i += 2) peak = Mathf.Max(peak, Mathf.Abs((short)(bytes[i] | bytes[i + 1] << 8)));
                 Assert.That(peak, Is.InRange(1000, 32000), name);
+            }
+        }
+
+        [Test]
+        public void SoundLibraryAsset_ListsEverySoundWithAVolume()
+        {
+            var library = Resources.Load<SoundLibrary>("SoundLibrary");
+            Assert.IsNotNull(library, "Audio/Resources/SoundLibrary.asset is missing");
+            foreach (string name in GameSfx.Names)
+            {
+                Assert.IsTrue(library.TryGetEntry(name, out SoundLibrary.Entry entry), name);
+                Assert.That(entry.volume, Is.InRange(0.05f, 1f), name);
             }
         }
     }

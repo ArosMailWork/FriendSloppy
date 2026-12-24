@@ -1054,6 +1054,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             Report.Add("Voice: VoiceChatManager + VoiceHudIcon + StudioListener; VoicePlayer + VoiceSpeakingIcon on FPSPlayer (hold the voice key to talk)");
         }
 
+        private const int TestStartMoney = 9999; // team shop money of every session; 0 = normal wallet (GameManager.startMoney)
+
         /// <summary>
         /// Server objects of the online session. Under the main menu (FriendSloppyNetworkManager) they spawn the players and run
         /// the game state; under this scene's plain NetworkManager nothing calls the spawn manager, so they stay idle.
@@ -1063,7 +1065,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var go = new GameObject("Managers");
             go.AddComponent<NetworkIdentity>();
             go.AddComponent<PlayerSpawnManager>();
-            go.AddComponent<GameManager>();
+            SetProp(go.AddComponent<GameManager>(), "startMoney", p => p.intValue = TestStartMoney);
         }
 
         private static void BuildNetworkManager(GameObject playerPrefab)

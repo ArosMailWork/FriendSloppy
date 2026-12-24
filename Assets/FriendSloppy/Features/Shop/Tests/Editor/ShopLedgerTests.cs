@@ -19,5 +19,17 @@ namespace FriendSloppy.Features.Shop.Tests
             List<string> stock = ShopLedger.PickStock(all, _settings, _unlocked, 6, new System.Random(1));
             CollectionAssert.AreEquivalent(new[] { "hat.crown", "shoes.boots" }, stock);
         }
+
+        [Test]
+        public void TestMoneyWinsOverSavedWallet_ZeroTurnsItOff()
+        {
+            Assert.AreEqual(9999, ShopLedger.StartMoney(9999, 120, 500));
+            Assert.AreEqual(9999, ShopLedger.StartMoney(9999, null, 500));
+            Assert.AreEqual(120, ShopLedger.StartMoney(0, 120, 500));
+            Assert.AreEqual(500, ShopLedger.StartMoney(0, null, 500));
+        }
+
+        [Test]
+        public void RefreshCostsFive() => Assert.AreEqual(5, _settings.refreshCost);
     }
 }

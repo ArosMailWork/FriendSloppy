@@ -14,8 +14,8 @@ namespace FriendSloppy.Features.Shop
             public int amount;
         }
 
-        public int startMoney = 500;    // team wallet of a new save
-        public int refreshCost = 10;    // price of one "refresh" press
+        public int startMoney = 500;    // team wallet of a new save (GameManager.startMoney overrides it for tests)
+        public int refreshCost = 5;     // price of one "refresh" press
         public int defaultPrice = 100;  // every item without its own price
         public bool saveProgress = true; // the host keeps wallet and unlocks between sessions
 

@@ -36,6 +36,8 @@ namespace FriendSloppy.Features.Interact
         private Vector3 _restLocalPosition;
         private Coroutine _pressRoutine;
 
+        public override bool ClicksOnPress => true;
+
         protected override void OnAwake()
         {
             if (!visual) visual = transform;

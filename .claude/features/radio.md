@@ -5,23 +5,18 @@ A hand item that plays a music loop. Asmdef `FriendSloppy.Features.Radio` (+ `.E
 ## Behaviour
 - Normal hand item (E pick up, Q throw, pockets). Left mouse toggles the music; off at start.
 - Keeps playing when dropped, thrown or pocketed; the sound follows the object.
-- Loudness over distance = `VoiceSpatial.DistanceGain` (the voice curve), left/right = `VoiceSpatial.Ears`; FMOD 2D sound, placed every frame like a voice.
+- Loudness over distance = `VoiceSpatial.Rolloff` (same law as voices) with its own `Radio.referenceDistance` 1.5 m and `silentDistance` 15 m; left/right = `VoiceSpatial.Ears`; FMOD 2D sound, placed every frame like a voice.
+- Your own radio (held or pocketed) is not placed by its transform: it is under 1 m from the ears (both nearly equal, full level = "headphones"). It sits at the right side: `carriedSide` 0.8, `carriedVolume` 0.6.
+- A pocketed radio of another player is heard from their `pocketTransform` (a late joiner's copy of the item itself ends up in the wrong place).
+- Levels glide (0.1 s for a full change). A channel is started paused at volume 0 and only unpaused once placed; an older one is stopped first.
 - Volume setting: the `Music` FMOD bus, else `SFX`, plus `Master` (played on the master group). Never the voice setting. Today the FMOD project has no banks, so only Master exists.
-- One tweakable value: `Radio.volume` (0.36) = radio next to voice. The loop is -11 dBFS RMS, voice is levelled to about -16 LUFS, so the radio is roughly 4 dB quieter. The FPSTest scene still stores 0.9: set it to 0.36 in the Editor.
+- Level: `Radio.volume` 0.3 (loop is -11 dBFS RMS, voice is levelled to about -16 LUFS: at 2 m the radio is background music, well under a voice). Own radio = `carriedVolume` 0.6 x that.
 
-| Distance (m) | 1 | 8 | 20 | 35 | 50 |
-|---|---|---|---|---|---|
-| Voice gain | 1 | 1 | 0.80 | 0.29 | 0 |
-| Radio gain (x 0.36) | 0.36 | 0.36 | 0.29 | 0.10 | 0 |
+| Distance (m) | 1 | 2 | 4 | 8 | 12 | 16 |
+|---|---|---|---|---|---|---|
+| Radio gain incl. volume (dB) | -10 | -13 | -19 | -25 | -35 | silent |
 
-Measured in Play Mode at the earlier levels (voice -8 LUFS, `Radio.volume` 0.9; both are now 8 dB lower) (master output RMS, FMOD to a silent output; voice = 1 kHz tone at -8 dBFS through the real voice playback):
-
-| Distance (m) | 1 | 8 | 20 | 35 | 50 |
-|---|---|---|---|---|---|
-| Radio (dBFS) | -11.8 | -11.8 | -13.8 | -22.5 | silent |
-| Voice (dBFS) | -8.0 | -8.0 | -9.9 | -18.7 | -88 (floor) |
-
-Heard from a second player (2026-12-24, LAN, 1 kHz test loop): at 1, 8, 20, 35, 49, 51 m, left and right, radio lying, held by the other player and carried away, the channel volume matched `DistanceGain x 0.9` exactly (0.90, 0.90, 0.72, 0.26, 0.002, 0); the near ear is about 9 dB louder. No code change needed.
+Checked offline (FMOD writing to a WAV, same calls as `Radio`): pitch changes and seeks keep the left/right levels; an unplaced channel would play equally loud in both ears. The new distance numbers are not yet heard in game.
 
 ## Sync
 `Radio._onSince` (SyncVar): network time the music was switched on, -1 = off. Left mouse -> `CmdToggle` (holder's connection only, item in hand) -> server flips it. Every client plays at `(NetworkTime.time - onSince) % length` and jumps if it drifts more than 0.25 s. Smaller offsets over 50 ms are eased out by playing 1 % faster or slower (`RadioMaths.CatchUpPitch`), so late joiners converge without a jump. Switching on again starts from the beginning.
@@ -46,7 +41,7 @@ Late joiner: 58 ms from the host at join, under 10 ms after about 5 s.
 Use toggles, off by default, release on destroy / scene change / stop host.
 
 ## Not verified
-Sound and hold pose judged by a person, two machines.
+Sound and hold pose judged by a person, two machines. The new curve, carried placement and glide have not been heard in Unity.
 
 ## Remove the feature
 Delete `Features/Radio/`, `StreamingAssets/Music/`, the builder line and asmdef references, this file and its README row.

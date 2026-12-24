@@ -18,10 +18,19 @@ namespace FriendSloppy.Features.Radio
         public const string MusicFile = "Music/radio_loop.wav";
 
         private const double MaxDrift = 0.25; // s; further than this from the shared position = jump there, closer = adjust speed
+        private const float GlideTime = 0.1f; // s; a full level change takes this long, so pick up / throw / teleport do not click
 
         [Header("Sound")]
-        [Tooltip("Loudness of the radio next to voice chat: it fades with distance exactly like a voice, times this.")]
-        [Range(0f, 1f)] public float volume = 0.36f;
+        [Tooltip("Loudness of the radio close by (within the reference distance), before the player's volume settings.")]
+        [Range(0f, 1f)] public float volume = 0.3f;
+        [Tooltip("Metres up to which the radio is at full loudness; -6 dB per doubling of distance after that.")]
+        public float referenceDistance = 1.5f;
+        [Tooltip("Metres from which the radio is silent.")]
+        public float silentDistance = 15f;
+        [Tooltip("Your own radio: how far to the right you hear it (0 = both ears equal, 1 = as far as a sound can be).")]
+        [Range(0f, 1f)] public float carriedSide = 0.8f;
+        [Tooltip("Your own radio: its loudness next to the same radio right beside you.")]
+        [Range(0f, 1f)] public float carriedVolume = 0.6f;
 
         [SyncVar] private double _onSince = -1; // network time the music was switched on; negative = off
 
@@ -31,6 +40,7 @@ namespace FriendSloppy.Features.Radio
         private Channel _channel;
         private uint _lengthMs;
         private bool _loadFailed;
+        private float _left, _right, _gain; // levels the channel has now; they glide towards the wanted ones
         private static bool _warned;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -71,37 +81,51 @@ namespace FriendSloppy.Features.Radio
             {
                 if (RadioMaths.Drift(ms / 1000.0, expected, length) > MaxDrift) Seek(expected);
                 else _channel.setPitch(RadioMaths.CatchUpPitch(ms / 1000.0, expected, length));
-                Place();
+                if (!Place(Time.unscaledDeltaTime / GlideTime)) StopMusic();
                 return;
             }
 
             // Not playing yet (or FMOD dropped the channel): start at the shared position.
+            StopMusic(); // never leave an older channel playing
             var core = RuntimeManager.CoreSystem;
             core.getMasterChannelGroup(out ChannelGroup master); // the Master volume slider applies here
             if (core.playSound(_sound, master, true, out _channel) != RESULT.OK) return;
 
+            // Silent and paused until it is placed: a channel must never be heard at FMOD's default levels.
+            _channel.setVolume(0f);
             Seek(expected);
-            Place();
-            _channel.setPaused(false);
+            if (Place(float.MaxValue)) _channel.setPaused(false); // no glide: start at the right levels
+            else StopMusic();
         }
 
         private void Seek(double seconds) => _channel.setPosition((uint)(seconds * 1000.0) % _lengthMs, TIMEUNIT.MS);
 
         // 2D sound with distance and direction applied here, the same way as a voice (see FmodVoicePlayback.Place).
-        private void Place()
+        // step: how far the levels may move towards the new ones now (1 = all the way from silent to full).
+        private bool Place(float step)
         {
-            RuntimeManager.CoreSystem.get3DListenerAttributes(0, out VECTOR p, out _, out VECTOR f, out VECTOR u);
-            Vector3 to = transform.position - new Vector3(p.x, p.y, p.z);
+            if (RuntimeManager.CoreSystem.get3DListenerAttributes(0, out VECTOR p, out _, out VECTOR f, out VECTOR u) != RESULT.OK)
+                return false;
+
+            Vector3 to = SourcePosition() - new Vector3(p.x, p.y, p.z);
             float distance = to.magnitude;
             Vector3 earRight = Vector3.Cross(new Vector3(u.x, u.y, u.z), new Vector3(f.x, f.y, f.z)).normalized;
-            VoiceSpatial.Ears(distance > 0f ? Vector3.Dot(to / distance, earRight) : 0f, distance, out float left, out float right);
+            float gain = RadioMaths.Hear(Holder && Holder.isLocalPlayer, distance > 0f ? Vector3.Dot(to / distance, earRight) : 0f,
+                distance, VoiceSpatial.Rolloff(distance, referenceDistance, silentDistance), carriedSide, carriedVolume, out float left, out float right);
 
             DynamicAudioManager audio = DynamicAudioManager.Instance;
             float setting = audio != null ? RadioMaths.SettingVolume(audio.busConfigurations) : 1f;
 
-            _channel.setMixLevelsOutput(left, right, 0f, 0f, 0f, 0f, 0f, 0f);
-            _channel.setVolume(RadioMaths.Gain(distance, volume, setting));
+            _left = Mathf.MoveTowards(_left, left, step);
+            _right = Mathf.MoveTowards(_right, right, step);
+            _gain = Mathf.MoveTowards(_gain, gain * volume * setting, step);
+
+            return _channel.setMixLevelsOutput(_left, _right, 0f, 0f, 0f, 0f, 0f, 0f) == RESULT.OK
+                && _channel.setVolume(_gain) == RESULT.OK;
         }
+
+        // A pocketed item's own transform is not reliable: a late joiner has it far from the holder.
+        private Vector3 SourcePosition() => Holder && isInPocket ? Holder.pocketTransform.position : transform.position;
 
         private bool LoadSound()
         {

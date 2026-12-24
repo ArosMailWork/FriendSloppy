@@ -20,7 +20,7 @@ namespace ProximityVoice
         [SerializeField] float fullVolumeDistance = VoiceSpatial.FullDistance;
         [Tooltip("Metres from which the voice is silent.")]
         [SerializeField] float silentDistance = VoiceSpatial.SilentDistance;
-        [Tooltip("Volume (0..1) from the full volume distance (left) to the silent distance (right).")]
+        [Tooltip("Leave empty for the natural fade (-6 dB per doubling of distance). Keys override it: volume (0..1) from full (left) to silent (right) distance.")]
         [SerializeField] AnimationCurve falloff = VoiceSpatial.DefaultFalloff();
 
         [Header("Client requests")]

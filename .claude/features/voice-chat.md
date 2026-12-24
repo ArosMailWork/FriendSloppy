@@ -78,11 +78,12 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 ## Distance and loudness
 Per-peer level (`FmodVoicePlayback.Level`): measured on the decoded audio in the FMOD read callback, before volume and distance, smoothed by `MicLevelMeter`. FMOD stops reading the stream of a voice at volume 0 (it turns "virtual"), so channel and group volume never go below -80 dB (`InaudibleVolume`).
 
-Gains are computed by `VoiceSpatial` (not FMOD 3D): full volume up to 8 m, silent from 50 m, in between along `VoicePlayer.falloff` (AnimationCurve, default ease in/out, editable on the player prefab). Other modules that should fade like a voice call `VoiceSpatial.DistanceGain(distance)` (default distances and curve, not a prefab's edited one). A speaker fully to one side: near ear 100 %, far ear 35 %; inside 1 m the direction matters less.
+Gains are computed by `VoiceSpatial` (not FMOD 3D): full volume up to 2 m, then `VoiceSpatial.Rolloff` = inverse distance law (-6 dB per doubling), faded smoothly to silence between 60 % and 100 % of the silent distance (18 m). `VoicePlayer.falloff` is empty by default; give it keys to replace the law with a hand-drawn curve. No treble loss with distance.
 
-| distance | 0-8 m | 10 m | 15 m | 20 m | 30 m | 40 m | 45 m | 50 m |
-|---|---|---|---|---|---|---|---|---|
-| dB (default curve) | 0 | -0.1 | -0.7 | -1.9 | -6.7 | -17 | -28 | silent |
+| distance | 0-2 m | 4 m | 8 m | 12 m | 16 m | 18 m |
+|---|---|---|---|---|---|---|
+| gain (default) | 0 dB | -6 dB | -12 dB | -16 dB | -33 dB | silent |
+| dB | 0 | -4.4 | -9.1 | -16.5 | -28 | silent |
 
 Boost per speaker like VRChat's voice gain: `[Server] VoicePlayer.SetVoiceGain(db)`, 0..24 dB, default 0. FMOD only turns voices down (channel volume <= 1); whatever goes above 100 % (boost, per-peer or voice volume) is amplified in the jitter buffer in front of its limiter.
 

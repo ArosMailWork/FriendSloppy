@@ -125,14 +125,22 @@ namespace ProximityVoice.Tests
         [Test]
         public void SpatialVoiceIsFullNearFadesAndStopsAtTheMaximum()
         {
-            AnimationCurve curve = VoiceSpatial.DefaultFalloff();
-            float At(float metres) => VoiceSpatial.DistanceGain(metres, 8f, 50f, curve);
-            Assert.That(VoiceSpatial.DistanceGain(29f), Is.EqualTo(At(29f)), "the shared entry uses the same curve");
-            Assert.That(At(8f), Is.EqualTo(1f));
-            Assert.That(At(10f), Is.GreaterThan(0.98f), "eases out of full volume");
-            Assert.That(At(29f), Is.EqualTo(0.5f).Within(0.01f));
-            Assert.That(At(48f), Is.LessThan(0.01f), "eases into silence");
-            Assert.That(At(50f), Is.EqualTo(0f));
+            float At(float metres) => VoiceSpatial.DistanceGain(metres);
+            Assert.That(At(1f), Is.EqualTo(1f));
+            Assert.That(At(2f), Is.EqualTo(1f));
+            Assert.That(At(4f), Is.EqualTo(0.5f).Within(1e-5f), "-6 dB per doubling");
+            Assert.That(At(8f), Is.EqualTo(0.25f).Within(1e-5f));
+            Assert.That(At(18f), Is.EqualTo(0f));
+
+            float previous = 1f;
+            for (float metres = 0f; metres <= 19f; metres += 0.05f)
+            {
+                float gain = At(metres);
+                Assert.That(gain, Is.LessThanOrEqualTo(previous), $"never louder further away ({metres} m)");
+                Assert.That(previous - gain, Is.LessThan(0.03f), $"no step at {metres} m");
+                previous = gain;
+            }
+
             VoiceSpatial.Ears(1f, 2f, out float left, out float right);
             Assert.That(right, Is.EqualTo(1f));
             Assert.That(left, Is.InRange(0.3f, 0.4f));

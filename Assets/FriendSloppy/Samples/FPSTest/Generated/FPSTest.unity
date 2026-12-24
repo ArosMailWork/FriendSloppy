@@ -24730,7 +24730,7 @@ MonoBehaviour:
   itemActions: []
   slowPercent: 0
   isInPocket: 0
-  volume: 0.9
+  volume: 0.3
 --- !u!114 &1808067486
 MonoBehaviour:
   m_ObjectHideFlags: 0

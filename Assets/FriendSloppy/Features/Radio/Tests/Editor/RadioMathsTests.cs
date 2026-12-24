@@ -26,14 +26,23 @@ namespace FriendSloppy.Features.Radio.Tests
             Assert.AreEqual(3.0, RadioMaths.Drift(4.0, 7.0, 32.0), 1e-9);
         }
 
-        [TestCase(1f)]
-        [TestCase(8f)]
-        [TestCase(20f)]
-        [TestCase(35f)]
-        [TestCase(50f)]
-        public void Gain_IsTheVoiceCurveTimesTrimAndSetting(float distance)
+        [Test]
+        public void Hear_OwnCarriedRadioSitsAtTheRightSideAndIsQuieter()
         {
-            Assert.AreEqual(VoiceSpatial.DistanceGain(distance) * 0.9f * 0.5f, RadioMaths.Gain(distance, 0.9f, 0.5f), 1e-6f);
+            float gain = RadioMaths.Hear(true, -1f, 0.6f, 1f, 0.8f, 0.6f, out float left, out float right);
+            Assert.AreEqual(0.6f, gain);
+            Assert.AreEqual(1f, right);
+            Assert.AreEqual(1f - 0.65f * 0.8f, left, 1e-5f);
+        }
+
+        [TestCase(-1f)]
+        [TestCase(1f)]
+        public void Hear_AnyOtherRadioComesFromWhereItIs(float side)
+        {
+            float gain = RadioMaths.Hear(false, side, 4f, 0.7f, 0.8f, 0.6f, out float left, out float right);
+            Assert.AreEqual(0.7f, gain);
+            Assert.AreEqual(1f, side > 0f ? right : left);
+            Assert.AreEqual(0.35f, side > 0f ? left : right, 1e-5f);
         }
 
         [Test]

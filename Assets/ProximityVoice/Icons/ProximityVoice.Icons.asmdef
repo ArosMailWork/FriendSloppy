@@ -1,0 +1,23 @@
+{
+    "name": "ProximityVoice.Icons",
+    "rootNamespace": "ProximityVoice.Icons",
+    "references": [
+        "ProximityVoice",
+        "FriendSloppy.Input",
+        "FriendSloppy.UI.Settings",
+        "Unity.TextMeshPro",
+        "Adrenak.UniVoice.Runtime",
+        "Adrenak.UniMic.Runtime",
+        "UnityEngine.UI",
+        "Mirror"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

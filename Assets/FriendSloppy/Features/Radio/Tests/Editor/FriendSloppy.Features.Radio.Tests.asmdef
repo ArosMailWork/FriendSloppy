@@ -4,7 +4,7 @@
     "references": [
         "FriendSloppy.Features.Radio",
         "FriendSloppy.Audio",
-        "FriendSloppy.Voice",
+        "ProximityVoice",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

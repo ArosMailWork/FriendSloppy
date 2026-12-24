@@ -1,0 +1,27 @@
+{
+    "name": "ProximityVoice.Tests",
+    "rootNamespace": "ProximityVoice.Tests",
+    "references": [
+        "ProximityVoice",
+        "ProximityVoice.Icons",
+        "Adrenak.UniVoice.Runtime",
+        "Concentus-Unity.Runtime",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

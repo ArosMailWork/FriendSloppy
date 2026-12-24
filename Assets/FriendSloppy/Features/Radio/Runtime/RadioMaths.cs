@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using FriendSloppy.Audio;
-using FriendSloppy.Voice;
+using ProximityVoice;
 
 namespace FriendSloppy.Features.Radio
 {

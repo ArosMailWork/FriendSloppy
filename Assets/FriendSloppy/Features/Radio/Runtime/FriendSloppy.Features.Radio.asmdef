@@ -4,7 +4,7 @@
     "references": [
         "FriendSloppy.Core",
         "FriendSloppy.Audio",
-        "FriendSloppy.Voice",
+        "ProximityVoice",
         "FriendSloppy.PlayerFeatures",
         "FriendSloppy.Features.Interact",
         "FriendSloppy.Features.HandItems",

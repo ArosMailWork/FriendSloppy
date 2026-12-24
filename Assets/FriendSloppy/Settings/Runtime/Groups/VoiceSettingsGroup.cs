@@ -4,7 +4,7 @@
 using System;
 using System.Linq;
 using FriendSloppy.Input;
-using FriendSloppy.Voice;
+using ProximityVoice;
 using UnityEngine;
 
 namespace FriendSloppy.Settings

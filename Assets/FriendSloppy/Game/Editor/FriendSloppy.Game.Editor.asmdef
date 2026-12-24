@@ -7,7 +7,7 @@
         "FriendSloppy.Networking",
         "FriendSloppy.SceneFlow",
         "FriendSloppy.UI.Settings",
-        "FriendSloppy.Voice",
+        "ProximityVoice",
         "FMODUnity",
         "Mirror",
         "Mirror.Transports",

@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using FriendSloppy.Audio;
-using FriendSloppy.Voice;
+using ProximityVoice;
 using NUnit.Framework;
 
 namespace FriendSloppy.Features.Radio.Tests

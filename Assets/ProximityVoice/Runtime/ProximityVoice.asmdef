@@ -1,0 +1,20 @@
+{
+    "name": "ProximityVoice",
+    "rootNamespace": "ProximityVoice",
+    "references": [
+        "Adrenak.UniVoice.Runtime",
+        "Adrenak.BRW",
+        "Concentus-Unity.Runtime",
+        "Mirror",
+        "FMODUnity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

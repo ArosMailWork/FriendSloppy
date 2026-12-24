@@ -3,9 +3,7 @@
     "rootNamespace": "FriendSloppy.Settings.Tests",
     "references": [
         "FriendSloppy.Settings",
-        "FriendSloppy.Voice",
-        "Adrenak.UniVoice.Runtime",
-        "Concentus-Unity.Runtime",
+        "ProximityVoice",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

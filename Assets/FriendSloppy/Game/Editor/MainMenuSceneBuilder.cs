@@ -7,7 +7,7 @@ using FriendSloppy.Lobby;
 using FriendSloppy.Networking;
 using FriendSloppy.SceneFlow;
 using FriendSloppy.UI.Settings;
-using FriendSloppy.Voice;
+using ProximityVoice;
 using kcp2k;
 using Mirror;
 using Mirror.FizzySteam;

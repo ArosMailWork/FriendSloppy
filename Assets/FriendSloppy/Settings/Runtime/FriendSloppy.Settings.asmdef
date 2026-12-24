@@ -4,7 +4,7 @@
     "references": [
         "FriendSloppy.Input",
         "FriendSloppy.Audio",
-        "FriendSloppy.Voice",
+        "ProximityVoice",
         "FriendSloppy.PlayerFeatures",
         "Mirror",
         "FMODUnity",

@@ -5,7 +5,7 @@ using FMOD;
 using FMODUnity;
 using FriendSloppy.Audio;
 using FriendSloppy.Features.HandItems;
-using FriendSloppy.Voice;
+using ProximityVoice;
 using Mirror;
 using UnityEngine;
 using Debug = UnityEngine.Debug;

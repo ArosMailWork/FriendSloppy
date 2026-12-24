@@ -20,8 +20,16 @@
     ],
     "autoReferenced": false,
     "defineConstraints": [
+        "PROXIMITYVOICE_UNIVOICE",
+        "MIRROR",
         "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.adrenak.univoice",
+            "expression": "",
+            "define": "PROXIMITYVOICE_UNIVOICE"
+        }
+    ],
     "noEngineReferences": false
 }

@@ -14,7 +14,16 @@
     "overrideReferences": false,
     "precompiledReferences": [],
     "autoReferenced": true,
-    "defineConstraints": [],
-    "versionDefines": [],
+    "defineConstraints": [
+        "PROXIMITYVOICE_UNIVOICE",
+        "MIRROR"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.adrenak.univoice",
+            "expression": "",
+            "define": "PROXIMITYVOICE_UNIVOICE"
+        }
+    ],
     "noEngineReferences": false
 }

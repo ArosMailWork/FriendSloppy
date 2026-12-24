@@ -21,6 +21,8 @@ Measured in Play Mode (master output RMS, FMOD to a silent output; voice = 1 kHz
 | Radio (dBFS) | -11.8 | -11.8 | -13.8 | -22.5 | silent |
 | Voice (dBFS) | -8.0 | -8.0 | -9.9 | -18.7 | -88 (floor) |
 
+Heard from a second player (2026-12-24, LAN, 1 kHz test loop): at 1, 8, 20, 35, 49, 51 m, left and right, radio lying, held by the other player and carried away, the channel volume matched `DistanceGain x 0.9` exactly (0.90, 0.90, 0.72, 0.26, 0.002, 0); the near ear is about 9 dB louder. No code change needed.
+
 ## Sync
 `Radio._onSince` (SyncVar): network time the music was switched on, -1 = off. Left mouse -> `CmdToggle` (holder's connection only, item in hand) -> server flips it. Every client plays at `(NetworkTime.time - onSince) % length` and jumps if it drifts more than 0.25 s. Smaller offsets over 50 ms are eased out by playing 1 % faster or slower (`RadioMaths.CatchUpPitch`), so late joiners converge without a jump. Switching on again starts from the beginning.
 

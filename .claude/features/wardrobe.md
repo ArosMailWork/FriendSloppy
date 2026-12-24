@@ -18,7 +18,7 @@ PlayerFeatures, VFX, Mirror, TMP). Uses only the public API of Cosmetics. Lockin
 - Aiming at an item: yellow outline + name/prompt + `PlayerCosmetics.Preview` (only you; visible in the mirror).
   Looking away, walking off or a blocked state cancels it.
 - E wears the item (synced by `PlayerCosmetics`); E on the worn item takes it off. Worn = green "WORN" plate.
-- Items not bought yet (see [shop](shop.md)) show "LOCKED" (dark red plate, `WardrobeCell.lockedMaterial`): try-on works, E does not wear. Sounds `wd_*` via `GameSfx`.
+- Items not bought yet (see [shop](shop.md)) show "LOCKED" (dark red plate, `WardrobeCell.lockedMaterial`): try-on works, E does not wear. Sounds `wd_*` via `GameSfx` ([audio](audio.md)).
 - Page, marks and preview are local, so several players can use it at once.
 
 ## Files

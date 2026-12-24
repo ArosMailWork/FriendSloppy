@@ -38,6 +38,7 @@ Invite accepted during a game: leave first, then join once the menu is loaded. L
 | `LobbyCode` (Lobby, pure) | 6 characters without 0/O/1/I/L; `TryParse` (code or numeric id); `FromLaunchArguments`. Tests in `Lobby/Tests`. |
 | `NetworkBootstrap` (Game) | `HostLan()`, `JoinLan(ip)`, `CreateLobby(friendsOnly)`, `Join(codeOrId)`, `StartGame()`, `InviteFriends()`, `Leave()`, `IsRunning`, `IsBusy`, static `Status` / `StatusIsError` (survive the menu reload). |
 | `GameManager : NetworkSingleton` (Game) | `State`, event `OnStateChanged(old, new)`, `[Server] ServerSetState`; `GameState { Lobby, Playing, Minigame, Ending }`. |
+| `GameManager.StartMoney` | Test money of the team shop, 0 = off ([shop.md](shop.md)). |
 | `NetworkLoadingBridge` (Game) | Shows the SceneFlow `LoadingUIController` around Mirror scene loads; the loading UI object is inactive otherwise (an invisible cover would swallow clicks). |
 
 Removed: the old `MainMenuController` button forwarders (`HostSteam`, `JoinSteamFromText`, ...); `MainMenuController` now is the menu itself.

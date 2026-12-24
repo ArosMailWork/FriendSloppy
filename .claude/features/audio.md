@@ -43,5 +43,34 @@ Chosen fix: **server-authoritative**. World props are simulated by the server (S
 ## Settings seam
 `DynamicAudioManager.BusesReady`, event `BusesDiscovered` (raised after discovery reset all buses to 1) and `BusNames`; the Settings module registers one volume slider per bus and re-applies saved volumes there ([settings.md](settings.md)).
 
-## Placeholder game sounds (`GameSfx`)
-`Audio/Runtime/GameSfx.cs`: WAV files in `StreamingAssets/Sfx` played 3D through FMOD core, local only (callers already run on every client). No FMOD events or library needed. Sounds: `bat_swing`, `bat_hit_player`, `bat_hit_object`, `stagger`, `item_impact`. Replace a sound = overwrite its file; add one = a constant + a row in `Table`. Full volume to 2 m, silent from 30 m, at most 4 starts of one sound per 0.2 s. Uses the `SFX` bus volume only if that bus exists, plays on the master group. Tests: `Audio/Tests`.
+## Game sounds (`GameSfx`)
+`Audio/Runtime/GameSfx.cs`, FMOD only, local (callers already run on every client). `Play(name, position)` = 3D (full to 2 m, silent from 30 m), `PlayUi(name)` = 2D, works while paused. At most 4 starts of one sound per 0.2 s. Every name in `GameSfx.Names` has an entry (volume + optional FMOD event) in `Audio/Resources/SoundLibrary.asset` and a wav `StreamingAssets/Sfx/<name>.wav`. No event = the wav; event missing / bank not loaded = the wav plus one warning. Wav volume follows Master (and `SFX` when that bus exists); an event follows its own bus routing. `GameSfx.Played` reports every start.
+
+| Name | Plays when |
+|---|---|
+| `bat_swing` | a bat is swung |
+| `bat_hit_player` / `bat_hit_object` | the bat hits a player / a prop |
+| `stagger` | a player is staggered |
+| `item_impact` | a loose prop or item hits something (louder when faster) |
+| `wd_tab` | a wardrobe category tab is pressed |
+| `wd_close` / `wd_open` | wardrobe doors shut / swing open (each tab or page press) |
+| `wd_wear` / `wd_off` | an outfit item is put on / taken off |
+| `shop_buy` / `shop_deny` | purchase done / refused (also: locked item in the wardrobe) |
+| `shop_refresh` | the shop goods change (one deep thump) |
+| `button_press` | E on a world button (shop, door button, paint colours) |
+| `door_open` | a `Door` starts opening |
+| `ui_hover` / `ui_click` | menu widgets (main menu, Esc menu, settings) |
+
+### Replace a sound, no code
+**A. Overwrite the wav** (keep the file name; mono, 16 bit; existing files peak at -6 dBFS):
+1. Unity Project window: `Assets/StreamingAssets/Sfx/`.
+2. In Explorer, copy your file over `<name>.wav`. Press Play, or rebuild. In a built game the same file is `FriendSloppy_Data/StreamingAssets/Sfx/<name>.wav` (restart the game, no rebuild).
+
+**B. Use an FMOD event** (needs an FMOD Studio project with banks; this repo has none yet):
+1. FMOD Studio: make a one-shot event (not looping; 3D spatialiser for world sounds, 2D for `ui_*`), assign it to a bank, File > Build.
+2. Unity: FMOD > Edit Settings, set the Studio Project Path, then FMOD > Refresh Banks.
+3. Project window: `Assets/FriendSloppy/Audio/Resources/SoundLibrary`, click it. Inspector: Entries, open the entry with the sound's name.
+4. `Event Ref`: press the magnifier and pick the event. `Volume` 0..1 applies to it too. Empty it to go back to the wav.
+
+The synthesized files (`shop_refresh`, `button_press`, `door_open`, `wd_open`, `ui_hover`, `ui_click`) come from `Audio/Tools~/make_sfx.py`; running it overwrites them.
+Add a sound: constant + `Names` in `GameSfx`, a library entry, a wav (tests check all three). Menu widgets get their sounds from `UiKit` (`UI/Settings/UiSound`).

@@ -31,6 +31,9 @@ Code: `Assets/FriendSloppy/UI/Settings/` (asmdef `FriendSloppy.UI.Settings`). Da
 - Footer: Reset tab (confirm -> `SettingsService.ResetCategory`), Back.
 - Panels fade with a code `CanvasGroup` fade; the copied clips in `Art/UI/Animation` (toggle/button animator) are NOT used (they animate legacy Toggle/Button states, not panels).
 
+## Menu sounds
+`UiKit.MakeButton/MakeSlider/MakeToggle/MakeInput` add `UiSound` (hover `ui_hover`, press `ui_click`, 2D, [audio](audio.md)); widgets built with UiKit need nothing else. Silent when a menu appears under a resting mouse; a slider drag clicks once.
+
 ## Extend
 - New setting = new `SettingDef` in a group (see settings.md), no UI work. New widget type = add `SettingType` + one `Build*` method + a case in `SettingsMenu.BuildRow`. New escape-menu entry = one `AddButton` line in `EscapeMenu.BuildFrame`.
 - Remove: delete the `UI/Settings` folder and the `BuildMenus()` call + asmdef reference in `FPSTestSceneBuilder`.

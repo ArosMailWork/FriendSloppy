@@ -32,6 +32,9 @@ Hover/hold commands follow the same pattern (`CmdOnHover`, `CmdOnHold`...). `Pla
 ## Press reach (visual)
 On a press of anything with `PlaysPressAnimation`, `PlayerInteract` reaches a free hand to the aim hit point ([hands.md](hands.md)): at once locally, `CmdReach` -> `RpcReach` for the others (server drops points farther than 10 m). Right hand; left one while an item is held; none while the hands are claimed by something else.
 
+## Button click and door sound
+`InteractableBase.ClicksOnPress` (false by default; true for `PressButton`, `ShopButton`, `PaintColorButton`): `PlayerInteract` plays `button_press` at the aim point, at once locally and through `CmdClick` / `RpcClick` for the others. A new button only overrides the property. Wardrobe targets have their own sounds. `Door` plays `door_open` on every client when it starts opening.
+
 ## Prefab setup
 - Player: add `PlayerInteract` (set `raycastLayer`) to the root or a child; add `PlayerHandButtonAnimation` (optional). Controller untouched.
 - Door: root object with `NetworkIdentity`, `Door`, a (non-trigger) collider on the object the player aims at; set `Hinge` (child whose pivot is the hinge edge; empty = the object itself), `Axis`, `Open Angle`. Register the prefab for spawning if spawned at runtime; scene objects need the NetworkIdentity only.

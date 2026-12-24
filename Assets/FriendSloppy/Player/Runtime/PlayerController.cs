@@ -526,6 +526,12 @@ namespace FriendSloppy.Player
 
             Vector3 desiredVel = slopeDir * targetSpeed;
             Vector3 currentFlatVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
+            if (_host && _host.Context.HasLeash) // tethered (holding something too heavy): no walking farther away
+            {
+                desiredVel = _host.Context.LimitByLeashes(_rb.position, desiredVel);
+                currentFlatVel = _host.Context.LimitByLeashes(_rb.position, currentFlatVel);
+                _rb.linearVelocity = new Vector3(currentFlatVel.x, _rb.linearVelocity.y, currentFlatVel.z);
+            }
             Vector3 force = (desiredVel - currentFlatVel) * _ps.acceleration;
             _rb.AddForce(force, ForceMode.Acceleration);
         }

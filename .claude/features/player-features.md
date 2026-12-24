@@ -26,6 +26,7 @@ graph LR
 `event ViewCameraChanged(Camera)`, `HandsOwner`, `HandsBusy`, `TryClaimHands(owner)`, `ReleaseHands(owner)`, `event HandsChanged(object)`,
 `IsActionBlocked`, `SetBlocked(source, bool)`, `event BlockedChanged(bool)`, `IsLookBlocked` + `SetLookBlocked(source, bool)` (camera does not turn while any source blocks; cursor/movement unaffected; `PlayerController.OnAim` reads it; used by the emote wheel), `SpeedMultiplier` + `SetSpeedMultiplier(source, mult)` (product of all sources, read by the controller; 1 removes), `event ServerKnockedBack(Vector3)` + `RaiseServerKnockedBack` (server, raised by the controller), `Get<T>()` (root + children, inactive too, null if absent).
 
+`PlayerContext.SetLeash/ClearLeash` (math in `MoveLeash`) stops the player from walking farther than a radius from a point; `IRoomResettable.ServerOnRoomReset()` is called before a room reset.
 Also in this module: `OwnerViewHider` (hides listed roots from the owner's first-person camera only), `IHandTint`, `IStaggerable` (server-side "knock this into a tumbling ragdoll", implemented by `PlayerStagger`, see [stagger.md](stagger.md)), `IGrabGate` (optional condition a component next to a `Grabbable` gives, e.g. "only while staggered"), `IHandledProp` ("does/did this player carry you?", implemented by `Grabbable`), `Upright.Nearest` (get-up rotation), `IPlayerName` (player supplies a display name; `PlayerProfile` implements it, [ping.md](ping.md) reads it), `IHandTint` (player supplies a hand colour; `PlayerProfile` implements it, HandItems reads it).
 
 ## Init timing

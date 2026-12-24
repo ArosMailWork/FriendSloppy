@@ -56,6 +56,7 @@ Throw release -> CmdThrowItem(vel, dir, force, torque) -> clamps -> Item.ServerT
 - HUD: unchanged panels; `HandItemsHudBinding` (App) connects them when the player has a `PlayerInventory`.
 
 ## CarryPlayer add-on (`Features/CarryPlayer`, asmdef `FriendSloppy.Features.CarryPlayer`)
+Unused: not on any prefab/scene; staggered players are carried by Grab (RMB or E, [grab.md](grab.md)).
 `PlayerCarry : Item` (pick up a ragdolled player). It references Player, Interact and HandItems; Player knows nothing about it and signals through `PlayerController.StateChanged`. Delete the folder + the component to remove carrying.
 
 ## Events (plug-ins, e.g. `Features/ItemSounds`)

@@ -3,7 +3,7 @@
 Code: `Assets/FriendSloppy/Player/Runtime/PlayerStagger.cs`, `StaggerImpactDetector.cs` (module Player), `Features/SlamStagger/Runtime/SlamStagger.cs`, `PlayerFeatures/Runtime/IStaggerable.cs`, `IGrabGate.cs`, `IHandledProp.cs`, `Upright.cs`, `StaggerRecovery.cs` (get-up rule + ground contact; tests in `PlayerFeatures/Tests`), small hooks in `Features/Grab` (`Grabbable`, `PlayerGrabber`). Sample: `Samples/FPSTest/Runtime/Stagger/StaggerDummy.cs`.
 
 ## What it does
-A hard hit knocks the player into the existing Ragdoll state: the body tumbles and rolls for at least `defaultDuration` seconds, then the player gets up once it rests on the ground. No input movement, jump or crouch while down; the camera rides the body. Getting up is smooth (see Get up). One other player can lift the staggered body (RMB), carry it and throw it (see [grab.md](grab.md)).
+A hard hit knocks the player into the existing Ragdoll state: the body tumbles and rolls for at least `defaultDuration` seconds, then the player gets up once it rests on the ground. No input movement, jump or crouch while down; the camera rides the body. Getting up is smooth (see Get up). One other player can lift the staggered body (hold RMB, or E to pick up and E to put down), carry it and throw it (see [grab.md](grab.md)).
 
 ## Get-up rule (server, `StaggerRecovery.CanGetUp`, players and dummies)
 Gets up when ALL are true:
@@ -47,6 +47,8 @@ Every way out of Ragdoll (stagger end, ragdoll timer, WakeUp) goes through `Begi
 
 ## Grab a staggered player
 `PlayerStagger` implements `IGrabGate`: the player's `Grabbable` (builder-added, `manageBodyMode` off) is grabbable only while `_staggered`. Server checks it on every grab request, closes all holds when it turns false, and calls `ServerHeldChanged` so the timer waits. Players cannot grab themselves, and a staggered player cannot hold anything (server releases and refuses). `strengthMultiplier` 8 on the body's `Grabbable` (360 kg): ONE player lifts and throws it, several may still hold it.
+
+A held body swings less (`Grabbable.calmHeldBody`, see [grab.md](grab.md)); free tumbling is unchanged.
 
 ## Tunables (defaults)
 `PlayerStagger`: `defaultDuration` 3.5 s, `recoverDelayAfterRelease` 1.2 s, `tumbleSpin` 5 rad/s, `linearDamping` 0.4, `angularDamping` 0.6, `staggerFriction` 0.7 (the normal capsule is frictionless). `PlayerController.getUpDuration` 0.6 s. `StaggerImpactDetector`: `momentumThreshold` 35, `knockPerMomentum` 0.08, `minKnockSpeed` 3, `maxKnockSpeed` 9, `upBias` 0.35, `minPropSpeed` 3, `ownPropGrace` 0.5 s, `cooldown` 1 s, `duration` 0. Player and dummy `Grabbable.strengthMultiplier` 8 (builder `BodyStrength`; needed because staggered players fall with gravity 20). `PlayerStagger.fallLimitY` -30. `StaggerRecovery.GroundContactSeconds` 0.3 s. `StaggerDummy`: `defaultDuration` 3, `recoverDelayAfterRelease` 1, `rightingSpeed` 360 deg/s.

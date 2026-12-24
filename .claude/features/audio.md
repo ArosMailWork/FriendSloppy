@@ -42,3 +42,6 @@ Chosen fix: **server-authoritative**. World props are simulated by the server (S
 
 ## Settings seam
 `DynamicAudioManager.BusesReady`, event `BusesDiscovered` (raised after discovery reset all buses to 1) and `BusNames`; the Settings module registers one volume slider per bus and re-applies saved volumes there ([settings.md](settings.md)).
+
+## Placeholder game sounds (`GameSfx`)
+`Audio/Runtime/GameSfx.cs`: WAV files in `StreamingAssets/Sfx` played 3D through FMOD core, local only (callers already run on every client). No FMOD events or library needed. Sounds: `bat_swing`, `bat_hit_player`, `bat_hit_object`, `stagger`, `item_impact`. Replace a sound = overwrite its file; add one = a constant + a row in `Table`. Full volume to 2 m, silent from 30 m, at most 4 starts of one sound per 0.2 s. Uses the `SFX` bus volume only if that bus exists, plays on the master group. Tests: `Audio/Tests`.

@@ -2503,6 +2503,7 @@ GameObject:
   - component: {fileID: 242999048}
   - component: {fileID: 242999047}
   - component: {fileID: 242999046}
+  - component: {fileID: 242999053}
   m_Layer: 0
   m_Name: Crate 0 (0.5 kg)
   m_TagString: Untagged
@@ -2722,6 +2723,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 242999044}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &242999053
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 242999044}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &258044052
 GameObject:
   m_ObjectHideFlags: 0
@@ -3132,6 +3151,7 @@ GameObject:
   - component: {fileID: 284578850}
   - component: {fileID: 284578849}
   - component: {fileID: 284578848}
+  - component: {fileID: 284578855}
   m_Layer: 0
   m_Name: Crate 1 (1 kg)
   m_TagString: Untagged
@@ -3351,6 +3371,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 284578846}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &284578855
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 284578846}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &320971037
 GameObject:
   m_ObjectHideFlags: 0
@@ -4133,6 +4171,7 @@ GameObject:
   - component: {fileID: 419365186}
   - component: {fileID: 419365185}
   - component: {fileID: 419365184}
+  - component: {fileID: 419365191}
   m_Layer: 0
   m_Name: Heavy Block (120 kg)
   m_TagString: Untagged
@@ -4352,6 +4391,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 419365182}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &419365191
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 419365182}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &442496029
 GameObject:
   m_ObjectHideFlags: 0
@@ -4368,6 +4425,7 @@ GameObject:
   - component: {fileID: 442496033}
   - component: {fileID: 442496032}
   - component: {fileID: 442496031}
+  - component: {fileID: 442496038}
   m_Layer: 0
   m_Name: Crate 5 (60 kg)
   m_TagString: Untagged
@@ -4587,6 +4645,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 442496029}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &442496038
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 442496029}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &451392330
 GameObject:
   m_ObjectHideFlags: 0
@@ -6029,7 +6105,7 @@ ParticleSystem:
           m_PostInfinity: 2
           m_RotationOrder: 4
       cycleCount: 1
-      repeatInterval: 0.0001
+      repeatInterval: 0.01
       probability: 1
   SizeModule:
     enabled: 0
@@ -10224,6 +10300,8 @@ GameObject:
   - component: {fileID: 583612813}
   - component: {fileID: 583612812}
   - component: {fileID: 583612811}
+  - component: {fileID: 583612818}
+  - component: {fileID: 583612819}
   m_Layer: 0
   m_Name: HandBall
   m_TagString: Untagged
@@ -10427,6 +10505,40 @@ Transform:
   - {fileID: 640157848}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &583612818
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 583612810}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
+--- !u!114 &583612819
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 583612810}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a1583ef26f6cc84aa18dbd3cc679d68, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemPush::FriendSloppy.Features.ItemPush.HeldItemPush
+  maxSpeed: 1.5
+  fullPushMass: 5
+  ignoreMass: 30
+  margin: 0.05
 --- !u!1 &592629364
 GameObject:
   m_ObjectHideFlags: 0
@@ -10872,6 +10984,7 @@ GameObject:
   - component: {fileID: 625437346}
   - component: {fileID: 625437345}
   - component: {fileID: 625437344}
+  - component: {fileID: 625437351}
   m_Layer: 0
   m_Name: Crate 4 (20 kg)
   m_TagString: Untagged
@@ -11091,6 +11204,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 625437342}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &625437351
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 625437342}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &626057003
 GameObject:
   m_ObjectHideFlags: 0
@@ -12846,6 +12977,7 @@ GameObject:
   - component: {fileID: 988850934}
   - component: {fileID: 988850933}
   - component: {fileID: 988850932}
+  - component: {fileID: 988850939}
   m_Layer: 0
   m_Name: Box (5 kg)
   m_TagString: Untagged
@@ -13065,6 +13197,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 988850930}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &988850939
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 988850930}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &990328802
 GameObject:
   m_ObjectHideFlags: 0
@@ -13684,6 +13834,7 @@ GameObject:
   - component: {fileID: 1106550372}
   - component: {fileID: 1106550371}
   - component: {fileID: 1106550370}
+  - component: {fileID: 1106550374}
   m_Layer: 0
   m_Name: NetworkManager
   m_TagString: Untagged
@@ -13794,6 +13945,18 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1106550374
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106550369}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8aea0e7e97cb8345883cb2051d27fc0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Smooth.SmoothControllerMirror
 --- !u!1 &1135507652
 GameObject:
   m_ObjectHideFlags: 0
@@ -14270,6 +14433,7 @@ GameObject:
   - component: {fileID: 1210203537}
   - component: {fileID: 1210203536}
   - component: {fileID: 1210203535}
+  - component: {fileID: 1210203542}
   m_Layer: 0
   m_Name: Crate 3 (8 kg)
   m_TagString: Untagged
@@ -14489,6 +14653,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1210203533}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1210203542
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1210203533}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &1215749852
 GameObject:
   m_ObjectHideFlags: 0
@@ -15519,6 +15701,7 @@ GameObject:
   - component: {fileID: 1398262772}
   - component: {fileID: 1398262771}
   - component: {fileID: 1398262770}
+  - component: {fileID: 1398262777}
   m_Layer: 0
   m_Name: Ball (1 kg)
   m_TagString: Untagged
@@ -15738,6 +15921,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1398262768}
   m_Mesh: {fileID: 10207, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1398262777
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1398262768}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &1418517791
 GameObject:
   m_ObjectHideFlags: 0
@@ -15753,6 +15954,8 @@ GameObject:
   - component: {fileID: 1418517794}
   - component: {fileID: 1418517793}
   - component: {fileID: 1418517792}
+  - component: {fileID: 1418517799}
+  - component: {fileID: 1418517800}
   m_Layer: 0
   m_Name: Bat
   m_TagString: Untagged
@@ -15850,7 +16053,9 @@ MonoBehaviour:
   playerImpulse: 9
   upwardBias: 3
   staggerDuration: 2
-  propImpulse: 12
+  propImpulse: 20
+  maxPropSpeed: 11
+  sweepSide: 0.35
   swing:
     pivot: {x: 0.14, y: -0.18, z: 0.1}
     axisTilt: {x: 0, y: 7}
@@ -15996,6 +16201,40 @@ Transform:
   - {fileID: 270494388}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1418517799
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1418517791}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
+--- !u!114 &1418517800
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1418517791}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a1583ef26f6cc84aa18dbd3cc679d68, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemPush::FriendSloppy.Features.ItemPush.HeldItemPush
+  maxSpeed: 1.5
+  fullPushMass: 5
+  ignoreMass: 30
+  margin: 0.05
 --- !u!1 &1424903024
 GameObject:
   m_ObjectHideFlags: 0
@@ -16589,6 +16828,7 @@ GameObject:
   - component: {fileID: 1567525687}
   - component: {fileID: 1567525686}
   - component: {fileID: 1567525685}
+  - component: {fileID: 1567525692}
   m_Layer: 0
   m_Name: Barrel (20 kg)
   m_TagString: Untagged
@@ -16810,6 +17050,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1567525683}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1567525692
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1567525683}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &1576195081
 GameObject:
   m_ObjectHideFlags: 0
@@ -19777,6 +20035,7 @@ GameObject:
   - component: {fileID: 1978444198}
   - component: {fileID: 1978444197}
   - component: {fileID: 1978444196}
+  - component: {fileID: 1978444203}
   m_Layer: 0
   m_Name: Crate 2 (3 kg)
   m_TagString: Untagged
@@ -19996,6 +20255,24 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1978444194}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1978444203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1978444194}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6166f91a554ebdf41b84893a69aaf88b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.ItemSounds::FriendSloppy.Features.ItemSounds.PropImpactSound
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  minSpeed: 1.5
+  maxSpeed: 9
+  cooldown: 0.2
 --- !u!1 &1979336186
 GameObject:
   m_ObjectHideFlags: 0
@@ -21164,13 +21441,12 @@ MonoBehaviour:
     inputMode: 0
     microphoneDevice: 
     inputGain: 1
+    noiseSuppression: 1
+    echoCancellation: 1
+    autoVolume: 1
     openMicThreshold: 0.3
     masterVoiceVolume: 1
     muteSelf: 0
-    encodeFrequency: 24000
-    bitrate: 32000
-    prebufferMs: 80
-    maxBufferedMs: 400
   presets: []
   clientRequestedFxDuration: 5
 --- !u!4 &2145809631

@@ -41,3 +41,7 @@ Delete `Features/ItemSounds/` and the `ItemSounds` components on prefabs, remove
 ## Known notes
 - Late join: `Item.ServerOnPlayerLateJoined` re-calls `ServerHandEnter` for every held item (pre-existing), so a pocketed item's held loop can start for that moment.
 - FPSTest: no FMOD events exist in the project cache yet, so HandBall gets `ItemSounds` with empty slots (silent). Re-run the builder to add it to the scene file.
+
+## Prop impact (`PropImpactSound`)
+For any loose networked rigidbody, no `Item` or library needed: the server takes the speed along the contact normal, `ClientRpc` (unreliable), every client plays `GameSfx.ItemImpact` with volume and pitch by speed (silent below 1.5 m/s, full from 9, cooldown 0.2 s, quiet 0.5 s after spawn). Skipped while held, or when the object's `ItemSounds` has an impact sound of its own. On every prop, HandBall and Bat in FPSTest.
+Tested 2026-12-24 over LAN: low drop 0.18, 3.5 m drop 0.73 volume; impacts started on the client too (checked by events, not by ear).

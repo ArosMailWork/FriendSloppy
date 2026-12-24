@@ -15,6 +15,7 @@
         "FriendSloppy.Features.Grab",
         "FriendSloppy.Features.HandItems",
         "FriendSloppy.Features.ItemSounds",
+        "FriendSloppy.Features.ItemPush",
         "FriendSloppy.Features.Weapons",
         "FriendSloppy.Features.ThrowChargeHud",
         "FriendSloppy.Features.SlamStagger",

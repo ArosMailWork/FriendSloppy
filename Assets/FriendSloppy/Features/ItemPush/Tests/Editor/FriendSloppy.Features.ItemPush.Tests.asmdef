@@ -1,0 +1,14 @@
+{
+    "name": "FriendSloppy.Features.ItemPush.Tests",
+    "rootNamespace": "FriendSloppy.Features.ItemPush.Tests",
+    "references": [
+        "FriendSloppy.Features.ItemPush",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "overrideReferences": true,
+    "precompiledReferences": [ "nunit.framework.dll" ],
+    "autoReferenced": false,
+    "defineConstraints": [ "UNITY_INCLUDE_TESTS" ]
+}

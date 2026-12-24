@@ -802,6 +802,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             nt.target = go.transform;
             nt.syncDirection = SyncDirection.ServerToClient; // the server simulates grabbed props
             go.AddComponent<Grabbable>();
+            go.AddComponent<FriendSloppy.Features.ItemSounds.PropImpactSound>();
             return go;
         }
 
@@ -882,6 +883,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 nt.target = go.transform;
                 nt.syncDirection = SyncDirection.ServerToClient;
                 go.AddComponent<Grabbable>();
+                go.AddComponent<FriendSloppy.Features.ItemSounds.PropImpactSound>();
             }
             Report.Add("Props: " + CarryProps.Length + " co-op carry props (1/5/20/120 kg) at z=" + CarryPropsZ);
         }
@@ -974,6 +976,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             // Item sounds: all slots left empty (silent) because the project has no FMOD events / SoundLibrary yet.
             // Later: create Resources/SoundLibrary, add entries, then pick them in the ItemSounds dropdowns.
             go.AddComponent<FriendSloppy.Features.ItemSounds.ItemSounds>();
+            go.AddComponent<FriendSloppy.Features.ItemSounds.PropImpactSound>();
+            go.AddComponent<FriendSloppy.Features.ItemPush.HeldItemPush>();
         }
 
         /// <summary>
@@ -1009,6 +1013,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             SetString(bat, "interactableName", "Bat");
             SetString(bat, "tooltipMessage", "[E] Pick Up");
             go.AddComponent<FriendSloppy.Features.ItemSounds.ItemSounds>(); // silent until a SoundLibrary exists (usePress = swing whoosh)
+            go.AddComponent<FriendSloppy.Features.ItemSounds.PropImpactSound>();
+            go.AddComponent<FriendSloppy.Features.ItemPush.HeldItemPush>();
             Report.Add("Weapon: Bat (MeleeWeapon) at (1.5, -6): E pick up, LMB swing");
         }
 

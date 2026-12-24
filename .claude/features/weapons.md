@@ -14,7 +14,8 @@ E on the weapon = pick up (it is an `Item`). Left mouse = swing (press only). It
 | `cooldown` | 0.7 s | min time between swings (the swing itself lasts `swing.Duration` = 0.55 s) |
 | `playerImpulse` / `upwardBias` | 9 / 3 m/s | velocity change on a staggerable target: horizontal look direction * 9 + up * 3 |
 | `staggerDuration` | 2 s | tumble time (0 = the target's default) |
-| `propImpulse` | 12 N*s | `ForceMode.Impulse` on a loose non-kinematic Rigidbody (mass matters: a 1 kg prop gets 12 m/s, 20 kg gets 0.6 m/s), direction = look + 0.2 up |
+| `propImpulse` / `maxPropSpeed` | 20 N*s / 11 m/s | loose Rigidbody: new speed = min(max, impulse / mass) (1 kg: 11 m/s, 5 kg: 4, 20 kg: 1) via `PushMath` ([item-push.md](item-push.md)); keep impulse below 35 |
+| `sweepSide` | 0.35 | share of the push sideways with the right-to-left sweep (plus 0.2 up) |
 | `gripPoint` / `gripEuler` (from `Item`) | 0 / 0 (Bat: (0,0.15,0) / (35,0,5)) | where the hand holds the weapon / its rotation in the hand (+Y of the model = along the weapon), see [hand-items.md](hand-items.md) |
 | `swing` (`HorizontalSwing`) | see below | the hand sweep; the server waits `swing.HitTime` (~0.21 s, the moment the bat head crosses the screen centre) before the hit check, no separate hit delay number |
 
@@ -26,11 +27,11 @@ CmdSwing (server): sender must own the holder, item in hand, server cooldown (co
     RpcSwing() (visual on every client except the holder) + coroutine: wait swing.HitTime ->
     still held? -> OverlapSphere from the HOLDER'S ViewPoint on the server (client sends no aim) ->
     per collider: skip own body + the weapon; IStaggerable (GetComponentInParent) -> ServerStagger once per target;
-    else non-kinematic Rigidbody (not a player) -> AddForce Impulse once per body ->
-    any hit -> RpcHit(point) -> `MeleeWeapon.Hit` C# event on every client (hook sounds / VFX).
+    else non-kinematic Rigidbody (not a player, not behind a wall) -> velocity change once per body ->
+    any hit -> RpcHit(point, player, prop) -> hit sounds + `MeleeWeapon.Hit` C# event on every client (hook VFX).
 ```
 Props must be server-simulated (NetworkTransform/Rigidbody `syncDirection = ServerToClient`, see hand-items.md).
-The swing sound: use `ItemSounds.usePress` (plays on every client on press), no code needed.
+Sounds (`GameSfx`, see [audio.md](audio.md)): `bat_swing` on every copy when the swing starts, `bat_hit_player` / `bat_hit_object` from `RpcHit`. An `ItemSounds.usePress` sound would play on top.
 
 ## Visuals (`HorizontalSwing.cs`)
 Right-to-left sweep computed in view space: the hand orbits a virtual shoulder `pivot` (0.14, -0.18, 0.1) on a plane tilted by `axisTilt` (0, 7 deg); the bat axis = hand angle + `wristLag`, at `elevation`. Rotations are quaternions, only position + rotation, never scale.
@@ -59,3 +60,5 @@ Delete `Features/Weapons/`, the `Bat` object (`BuildBat` + `_batMat` in `FPSTest
 - Hit direction is the server's copy of the holder's ViewPoint (pitch synced by `PlayerController`, may lag a little).
 - A player that does not implement `IStaggerable` is ignored (its owner simulates it); props held by Grab are server bodies and can be knocked.
 - Tested 2026-12-23 (host, device input, horizontal sweep): bat tip x range 2.09 m vs y 0.65 m, bat crosses the centre at 0.21 s, hand scale stays 0.12, rest pose identical after. Dummy hit once (9.4 m/s, reacts 0.235 s after press), 5 kg box moves 0.23 m. Remote hits tested over LAN (Editor + build), both directions; the remote swing animation was not judged by eye.
+
+- Tested 2026-12-24 (two Windows builds over LAN on one PC, scripted): swing and both hit sounds started on host and client; 1 / 5 / 20 / 120 kg props left at about 11 / 4-5 / 1.5 / 0 m/s (a swing can add the held-item nudge on top). Sounds were checked by their start events (speakers muted), not by ear.

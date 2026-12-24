@@ -2,6 +2,7 @@
     "name": "FriendSloppy.Player",
     "rootNamespace": "FriendSloppy.Player",
     "references": [
+        "FriendSloppy.Audio",
         "FriendSloppy.Core",
         "FriendSloppy.Input",
         "FriendSloppy.Lobby",

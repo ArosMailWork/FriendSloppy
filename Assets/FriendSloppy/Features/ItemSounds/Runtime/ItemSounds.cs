@@ -59,6 +59,8 @@ namespace FriendSloppy.Features.ItemSounds
         private readonly HashSet<string> _warned = new HashSet<string>();
 
         public bool StateLoopOn => _stateLoopOn;
+        /// <summary>True when the impact slot names a library sound (PropImpactSound then stays quiet).</summary>
+        public bool HasImpactSound => enabled && !impact.sound.IsEmpty;
 
         private void Awake()
         {

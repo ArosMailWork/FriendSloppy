@@ -10,6 +10,7 @@
         "FriendSloppy.PlayerFeatures",
         "FriendSloppy.Features.Interact",
         "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.ItemPush",
         "Mirror"
     ],
     "includePlatforms": [],

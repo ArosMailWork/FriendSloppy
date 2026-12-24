@@ -1,0 +1,14 @@
+{
+    "name": "FriendSloppy.Audio.Tests",
+    "rootNamespace": "FriendSloppy.Audio.Tests",
+    "references": [
+        "FriendSloppy.Audio",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "overrideReferences": true,
+    "precompiledReferences": [ "nunit.framework.dll" ],
+    "autoReferenced": false,
+    "defineConstraints": [ "UNITY_INCLUDE_TESTS" ]
+}

@@ -1,0 +1,11 @@
+{
+    "name": "FriendSloppy.Features.ItemPush",
+    "rootNamespace": "FriendSloppy.Features.ItemPush",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "Mirror"
+    ],
+    "autoReferenced": true
+}

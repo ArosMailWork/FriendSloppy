@@ -5,7 +5,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using FriendSloppy.Audio;
 using FriendSloppy.Features.HandItems;
+using FriendSloppy.Features.ItemPush;
 using FriendSloppy.PlayerFeatures;
 using Mirror;
 using UnityEngine;
@@ -33,8 +35,12 @@ namespace FriendSloppy.Features.Weapons
         public float upwardBias = 3f;
         [Tooltip("How long the target tumbles (s). 0 = the target's own default.")]
         public float staggerDuration = 2f;
-        [Tooltip("Impulse (N*s, ForceMode.Impulse: heavy props move less) applied to a loose rigidbody.")]
-        public float propImpulse = 12f;
+        [Tooltip("Impulse (N*s) on a loose rigidbody: its new speed = impulse / mass, so heavy props move less. Keep below 35 or hit props can stagger players.")]
+        public float propImpulse = 20f;
+        [Tooltip("Fastest a very light prop flies (m/s).")]
+        public float maxPropSpeed = 11f;
+        [Tooltip("How much of the push goes sideways with the sweep (the bat swings right to left).")]
+        public float sweepSide = 0.35f;
 
         [Header("Swing visual (hand sweep around the grip point; the model's +Y axis should run along the weapon)")]
         public HorizontalSwing swing = new HorizontalSwing();
@@ -77,6 +83,7 @@ namespace FriendSloppy.Features.Weapons
         {
             _swingStart = Time.time;
             _swinging = true;
+            GameSfx.Play(GameSfx.BatSwing, transform.position);
             _swingHand = Holder.Context?.Get<IHandSwing>();
 
             if (modelTransform && !_modelAnimator) _modelAnimator = modelTransform.GetComponent<Animator>();
@@ -160,7 +167,7 @@ namespace FriendSloppy.Features.Weapons
 
             int count = Physics.OverlapSphereNonAlloc(center, radius, _hits, hitMask, QueryTriggerInteraction.Ignore);
             _hitTargets.Clear();
-            bool hitAnything = false;
+            bool hitAnything = false, hitPlayer = false, hitObject = false;
             Vector3 hitPoint = center;
 
             for (int i = 0; i < count; i++)
@@ -174,6 +181,7 @@ namespace FriendSloppy.Features.Weapons
                 {
                     if (!_hitTargets.Add(staggerable)) continue; // once per swing, however many colliders it has
                     staggerable.ServerStagger(pushDir * playerImpulse + Vector3.up * upwardBias, staggerDuration);
+                    hitPlayer = true;
                 }
                 else
                 {
@@ -181,18 +189,26 @@ namespace FriendSloppy.Features.Weapons
                     if (!rb || rb.isKinematic) continue;
                     // A player that cannot be staggered is simulated by its owner: a server force would just be overwritten.
                     if (rb.GetComponentInParent<PlayerFeatureHost>() != null) continue;
+                    if (PushMath.BehindWall(view.position, rb.worldCenterOfMass)) continue;
                     if (!_hitTargets.Add(rb)) continue;
-                    rb.AddForce((pushDir + Vector3.up * 0.2f).normalized * propImpulse, ForceMode.Impulse);
+                    Vector3 away = (pushDir - Vector3.Cross(Vector3.up, pushDir) * sweepSide + Vector3.up * 0.2f).normalized;
+                    rb.AddForce(away * PushMath.HitSpeed(propImpulse, rb.mass, maxPropSpeed), ForceMode.VelocityChange);
+                    hitObject = true;
                 }
 
                 if (!hitAnything) hitPoint = col.bounds.ClosestPoint(center);
                 hitAnything = true;
             }
 
-            if (hitAnything) RpcHit(hitPoint);
+            if (hitAnything) RpcHit(hitPoint, hitPlayer, hitObject);
         }
 
         [ClientRpc]
-        private void RpcHit(Vector3 point) => Hit?.Invoke(point);
+        private void RpcHit(Vector3 point, bool player, bool prop)
+        {
+            if (player) GameSfx.Play(GameSfx.BatHitPlayer, point);
+            if (prop) GameSfx.Play(GameSfx.BatHitObject, point);
+            Hit?.Invoke(point);
+        }
     }
 }

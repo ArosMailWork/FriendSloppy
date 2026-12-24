@@ -4,6 +4,7 @@
 // (IGrabGate, see Features/Grab) and while it is held the player cannot get up.
 // Triggers: call IStaggerable.ServerStagger (server) or add StaggerImpactDetector (hits by heavy moving bodies). Tune the serialized fields.
 using FriendSloppy.PlayerFeatures;
+using FriendSloppy.Audio;
 using Mirror;
 using UnityEngine;
 
@@ -158,6 +159,7 @@ namespace FriendSloppy.Player
         {
             if (_applied == staggered) return;
             _applied = staggered;
+            if (staggered) GameSfx.Play(GameSfx.Stagger, transform.position); // runs on every copy
 
             // 1) Sync direction first (before anything that depends on who has authority), and drop buffered snapshots of the old mode.
             for (int i = 0; i < _syncs.Length; i++)

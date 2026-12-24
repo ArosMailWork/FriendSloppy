@@ -560,7 +560,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             PlanarMirrorBuilder.Build(MirrorPosition, Vector3.right, MirrorSize, MakeMaterial("MirrorFrame", new Color(0.8f, 0.62f, 0.25f)), glassMat);
             WardrobeBuilder.Build(WardrobePosition, Quaternion.Euler(0f, WardrobeYaw, 0f), catalog,
                 MakeMaterial("WardrobeWood", new Color(0.45f, 0.26f, 0.14f)), MakeMaterial("WardrobeBack", new Color(0.2f, 0.12f, 0.09f)),
-                MakeMaterial("WardrobeWorn", new Color(0.15f, 0.6f, 0.25f)), MakeMaterial("WardrobeHand", new Color(0.85f, 0.65f, 0.55f)),
+                MakeMaterial("WardrobeWorn", new Color(0.15f, 0.6f, 0.25f)),
+                MakeMaterial("WardrobeLocked", new Color(0.55f, 0.12f, 0.12f)), MakeMaterial("WardrobeHand", new Color(0.85f, 0.65f, 0.55f)),
                 MakeMaterial("WardrobeSelected", new Color(1f, 0.8f, 0.2f)),
                 LoadFont("Rolade-Bold"));
             ShopBuilder.Build(ShopPosition, Quaternion.identity, catalog,

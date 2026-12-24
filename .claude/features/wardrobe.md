@@ -18,7 +18,7 @@ PlayerFeatures, VFX, Mirror, TMP). Uses only the public API of Cosmetics. Lockin
 - Aiming at an item: yellow outline + name/prompt + `PlayerCosmetics.Preview` (only you; visible in the mirror).
   Looking away, walking off or a blocked state cancels it.
 - E wears the item (synced by `PlayerCosmetics`); E on the worn item takes it off. Worn = green "WORN" plate.
-- Items not bought yet (see [shop](shop.md)) show "LOCKED": try-on works, E does not wear. Sounds `wd_*` via `GameSfx`.
+- Items not bought yet (see [shop](shop.md)) show "LOCKED" (dark red plate, `WardrobeCell.lockedMaterial`): try-on works, E does not wear. Sounds `wd_*` via `GameSfx`.
 - Page, marks and preview are local, so several players can use it at once.
 
 ## Files
@@ -52,7 +52,7 @@ Empty elements keep the drawn icon. A scene rebuild clears the list, so then set
 
 Checked 2026-12-24 (batch Play Mode, 1.3 m and 2 m): shut doors cover every cell, open doors leave cells, tabs, title
 and mirror free, last quick press wins, the hand reaches on every press; `<` / `>` accept about 8 degrees off centre at
-1.3 m and 4-6 degrees at 2 m. Not tried by hand. The LOCKED plate has the same green as WORN.
+1.3 m and 4-6 degrees at 2 m. Not tried by hand.
 
 ## Placement (FPSTest)
 `FPSTestSceneBuilder`: `WardrobePosition`, `WardrobeYaw`. The mirror shows you straight along its normal, so the wardrobe

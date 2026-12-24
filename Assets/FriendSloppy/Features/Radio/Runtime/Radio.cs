@@ -17,7 +17,7 @@ namespace FriendSloppy.Features.Radio
         /// <summary>The music file, relative to StreamingAssets.</summary>
         public const string MusicFile = "Music/radio_loop.wav";
 
-        private const double MaxDrift = 0.25; // s; further than this from the shared position = jump there
+        private const double MaxDrift = 0.25; // s; further than this from the shared position = jump there, closer = adjust speed
 
         [Header("Sound")]
         [Tooltip("Loudness of the radio next to voice chat: it fades with distance exactly like a voice, times this.")]
@@ -70,6 +70,7 @@ namespace FriendSloppy.Features.Radio
             if (_channel.hasHandle() && _channel.getPosition(out uint ms, TIMEUNIT.MS) == RESULT.OK)
             {
                 if (RadioMaths.Drift(ms / 1000.0, expected, length) > MaxDrift) Seek(expected);
+                else _channel.setPitch(RadioMaths.CatchUpPitch(ms / 1000.0, expected, length));
                 Place();
                 return;
             }

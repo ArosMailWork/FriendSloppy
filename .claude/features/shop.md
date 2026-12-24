@@ -20,7 +20,7 @@ comes back on a later join once the team owns it.
 
 ## In FPSTest (checked 2026-12-24, batch mode, LAN on one PC)
 Shop at (-13, 0, -17). Buy, refresh, not enough money, empty basket, carried box, late joiner and host restart behave as
-above. Seen from about 3 m the BUY / REFRESH buttons hide the two outer boxes; box labels are small beyond that.
+above. The BUY / REFRESH pedestals stand at x = ±1.35 (`ShopBuilder.ButtonX`), so all six boxes show from about 3 m; box labels are small beyond that.
 Not tried by hand.
 
 ## Seams

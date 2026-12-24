@@ -13,6 +13,9 @@ namespace FriendSloppy.Features.Wardrobe
         [SerializeField] private Wardrobe wardrobe;
         [SerializeField] private Transform content;     // the model goes under this
         [SerializeField] private GameObject wornMark;   // "WORN" / "LOCKED" plate
+        [SerializeField] private Renderer markPlate;
+        [SerializeField] private Material wornMaterial;
+        [SerializeField] private Material lockedMaterial;
         [SerializeField] private Material handMaterial; // stand-in hand under hand items
         [SerializeField] private Vector3 fitSize = new Vector3(0.28f, 0.2f, 0.22f); // the model is scaled into this box (meters)
 
@@ -62,6 +65,7 @@ namespace FriendSloppy.Features.Wardrobe
             if (wornMark != null)
             {
                 wornMark.SetActive(worn || locked);
+                if (markPlate != null) markPlate.sharedMaterial = locked ? lockedMaterial : wornMaterial;
                 TMP_Text label = wornMark.GetComponentInChildren<TMP_Text>(true);
                 if (label != null) label.text = locked ? "LOCKED" : "WORN";
             }

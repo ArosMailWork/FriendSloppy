@@ -30,7 +30,7 @@ namespace FriendSloppy.Features.Wardrobe.Editor
         private const float TitleWidth = 0.76f;     // between the two buttons
 
         public static GameObject Build(Vector3 position, Quaternion rotation, CosmeticCatalog catalog, Material woodMat,
-            Material backMat, Material wornMat, Material handMat, Material selectedMat, TMP_FontAsset font)
+            Material backMat, Material wornMat, Material lockedMat, Material handMat, Material selectedMat, TMP_FontAsset font)
         {
             var root = new GameObject("Wardrobe");
             root.transform.SetPositionAndRotation(position, rotation);
@@ -60,7 +60,7 @@ namespace FriendSloppy.Features.Wardrobe.Editor
             {
                 // The viewer looks against +Z, so their left is local +X.
                 float x = ((Columns - 1) * 0.5f - i % Columns) * CellWidth;
-                cells[i] = BuildCell(cellsRoot, "Cell " + i, new Vector3(x, RowY[i / Columns], 0f), wardrobe, wornMat, handMat, font);
+                cells[i] = BuildCell(cellsRoot, "Cell " + i, new Vector3(x, RowY[i / Columns], 0f), wardrobe, wornMat, lockedMat, handMat, font);
             }
 
             var doors = new[]
@@ -85,7 +85,7 @@ namespace FriendSloppy.Features.Wardrobe.Editor
         }
 
         private static WardrobeCell BuildCell(Transform parent, string name, Vector3 position, Wardrobe wardrobe,
-            Material wornMat, Material handMat, TMP_FontAsset font)
+            Material wornMat, Material lockedMat, Material handMat, TMP_FontAsset font)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -108,6 +108,9 @@ namespace FriendSloppy.Features.Wardrobe.Editor
             so.FindProperty("wardrobe").objectReferenceValue = wardrobe;
             so.FindProperty("content").objectReferenceValue = content;
             so.FindProperty("wornMark").objectReferenceValue = mark.gameObject;
+            so.FindProperty("markPlate").objectReferenceValue = plate.GetComponent<Renderer>();
+            so.FindProperty("wornMaterial").objectReferenceValue = wornMat;
+            so.FindProperty("lockedMaterial").objectReferenceValue = lockedMat;
             so.FindProperty("handMaterial").objectReferenceValue = handMat;
             so.ApplyModifiedPropertiesWithoutUndo();
             return cell;

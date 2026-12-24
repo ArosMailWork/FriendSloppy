@@ -52,6 +52,15 @@ namespace FriendSloppy.Features.Radio.Tests
             Assert.AreEqual(0f, RadioMaths.SettingVolume(buses));
         }
 
+        [Test]
+        public void CatchUpPitch_EasesSmallOffsetsBothWaysAcrossTheSeam()
+        {
+            Assert.AreEqual(1f, RadioMaths.CatchUpPitch(10.0, 10.04, 32));
+            Assert.AreEqual(1.01f, RadioMaths.CatchUpPitch(10.0, 10.2, 32));
+            Assert.AreEqual(0.99f, RadioMaths.CatchUpPitch(10.2, 10.0, 32));
+            Assert.AreEqual(1.01f, RadioMaths.CatchUpPitch(31.9, 0.1, 32));
+        }
+
         private static DynamicAudioManager.BusConfig Bus(string name, float volume) =>
             new DynamicAudioManager.BusConfig { FriendlyName = name, Volume = volume };
     }

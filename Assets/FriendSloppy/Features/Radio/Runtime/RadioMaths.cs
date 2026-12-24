@@ -8,6 +8,8 @@ namespace FriendSloppy.Features.Radio
 {
     public static class RadioMaths
     {
+        private const double Tolerance = 0.05; // s; smaller offsets are left alone
+
         /// <summary>Seconds into the loop at network time <paramref name="now"/> for music switched on at <paramref name="since"/>.</summary>
         public static double LoopPosition(double now, double since, double length)
         {
@@ -21,6 +23,15 @@ namespace FriendSloppy.Features.Radio
         {
             double difference = Math.Abs(a - b);
             return Math.Min(difference, length - difference);
+        }
+
+        /// <summary>Playback speed that eases a small offset away without an audible jump: 1 % faster when behind, slower when ahead.</summary>
+        public static float CatchUpPitch(double position, double expected, double length)
+        {
+            double behind = (expected - position) % length;
+            if (behind > length / 2) behind -= length;
+            else if (behind < -length / 2) behind += length;
+            return behind > Tolerance ? 1.01f : behind < -Tolerance ? 0.99f : 1f;
         }
 
         /// <summary>Volume at this distance: the voice curve x the radio's own trim x the player's volume setting.</summary>

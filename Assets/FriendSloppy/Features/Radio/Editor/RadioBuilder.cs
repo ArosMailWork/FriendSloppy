@@ -9,20 +9,22 @@ namespace FriendSloppy.Features.Radio.Editor
 {
     public static class RadioBuilder
     {
-        private static readonly Vector3 Size = new Vector3(0.45f, 0.28f, 0.16f); // the box, metres
+        private static readonly Vector3 Size = new Vector3(0.45f, 0.28f, 0.16f); // the box before Scale, metres
+        private const float Scale = 0.6f; // whole radio; keeps it unobtrusive in the hand
 
         /// <summary>Creates a radio standing at <paramref name="position"/> (its centre is half a box higher).
         /// The front faces -z. Null materials keep the primitive's default.</summary>
         public static Radio Create(Vector3 position, Material body = null, Material trim = null)
         {
             var go = new GameObject("Radio");
-            go.transform.position = position + Vector3.up * (Size.y * 0.5f + 0.01f);
+            go.transform.position = position + Vector3.up * (Size.y * Scale * 0.5f + 0.01f);
             go.AddComponent<NetworkIdentity>();
             go.AddComponent<Rigidbody>().mass = 1.5f;
-            go.AddComponent<BoxCollider>().size = Size;
+            go.AddComponent<BoxCollider>().size = Size * Scale;
 
             var model = new GameObject("Model").transform; // Item needs a child with this name
             model.SetParent(go.transform, false);
+            model.localScale = Vector3.one * Scale;
             Part(model, "Box", PrimitiveType.Cube, Vector3.zero, Vector3.zero, Size, body);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -39,7 +41,7 @@ namespace FriendSloppy.Features.Radio.Editor
             nrb.syncDirection = SyncDirection.ServerToClient; // the server simulates items
 
             var radio = go.AddComponent<Radio>();
-            radio.gripPoint = new Vector3(-0.1f, -0.14f, -0.1f); // it rests up and in front of the hand
+            radio.gripPoint = new Vector3(0f, -0.144f, 0f); // it sits on top of the hand, speakers above it
             SetString(radio, "interactableName", "Radio");
             SetString(radio, "tooltipMessage", "[E] Pick Up");
             go.AddComponent<FriendSloppy.Features.ItemSounds.ItemSounds>(); // silent until a SoundLibrary exists

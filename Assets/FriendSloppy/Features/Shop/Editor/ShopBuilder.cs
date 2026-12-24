@@ -13,6 +13,7 @@ namespace FriendSloppy.Features.Shop.Editor
     {
         private const int Goods = 6;            // boxes on the shelf
         private const float Spacing = 0.55f;
+        private const float ButtonX = 1.35f;    // far enough out that the pedestals hide no box
         private const float BoxSize = 0.28f;
         private const float ShelfTop = 0.5f;
 
@@ -37,8 +38,8 @@ namespace FriendSloppy.Features.Shop.Editor
             foreach (float z in new[] { 0.08f, 1.12f }) Cube(t, "Rim end", new Vector3(0f, 0.1f, z), new Vector3(1.28f, 0.2f, 0.04f), woodMat);
 
             TMP_Text sign = Text(t, "Sign", new Vector3(0f, 1.45f, -0.8f), new Vector2(2f, 0.6f), 1.6f, font);
-            Button(t, shop, "Buy", new Vector3(1.0f, 0f, 0.6f), false, buyMat, woodMat, font);
-            Button(t, shop, "Refresh", new Vector3(-1.0f, 0f, 0.6f), true, refreshMat, woodMat, font);
+            Button(t, shop, "Buy", new Vector3(ButtonX, 0f, 0.6f), false, buyMat, woodMat, font);
+            Button(t, shop, "Refresh", new Vector3(-ButtonX, 0f, 0.6f), true, refreshMat, woodMat, font);
 
             var goods = new ShopGood[Goods];
             for (int i = 0; i < Goods; i++)

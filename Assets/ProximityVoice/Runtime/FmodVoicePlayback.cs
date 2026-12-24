@@ -207,7 +207,7 @@ namespace ProximityVoice
                 numchannels = 1,
                 defaultfrequency = StreamRate,
                 format = SOUND_FORMAT.PCMFLOAT,
-                decodebuffersize = StreamRate / 50, // 20 ms
+                decodebuffersize = StreamBuffer(core),
                 userdata = GCHandle.ToIntPtr(selfHandle),
                 pcmreadcallback = PcmReadDelegate,
             };
@@ -236,6 +236,18 @@ namespace ProximityVoice
             started = true;
             return true;
         }
+
+        static uint StreamBuffer(FMOD.System core)
+        {
+            core.getDSPBufferSize(out uint block, out _);
+            core.getSoftwareFormat(out int outputRate, out _, out _);
+            return StreamBufferSamples(block, outputRate);
+        }
+
+        /// <summary>Decode buffer of a voice stream in samples: two mixer blocks, at least 2048. A buffer smaller than the
+        /// block FMOD mixes (1024 by default) is read past its end, heard as crackle and break-up.</summary>
+        public static uint StreamBufferSamples(uint mixerBlock, int outputRate) =>
+            outputRate <= 0 ? 2048u : (uint)Math.Max(2048L, 2L * mixerBlock * StreamRate / outputRate);
 
         bool errorLogged; // StartStream is retried every frame: report a failure once
 

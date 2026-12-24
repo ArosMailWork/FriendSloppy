@@ -91,11 +91,11 @@ namespace FriendSloppy.Features.Hands
             return true;
         }
 
-        public bool Reach(Vector3 worldPoint, bool leftHand)
+        public bool Reach(Vector3 worldPoint, Vector3 normal, bool leftHand)
         {
             if (!enabled || _motion == null || IsGesturePlaying || (!leftHand && _motion.RightHandSwinging)) return false;
 
-            _motion.StartReach(worldPoint, leftHand);
+            _motion.StartReach(worldPoint, normal, leftHand);
             return true;
         }
 

@@ -29,6 +29,7 @@ namespace FriendSloppy.Features.Interact
         private Camera _camera;
         private float _holdInteractTimer;
         private Vector3 _targetPoint; // where the aim ray touched the target
+        private Vector3 _targetNormal; // surface normal there
         private bool _hasHold;
 
         /// <summary>Raised when the targeted interactable (or its data) changes; null means nothing is targeted.</summary>
@@ -130,6 +131,7 @@ namespace FriendSloppy.Features.Interact
                         bestInteractable = interactable;
                         // distance 0 = the sphere started inside the collider and the hit has no point
                         _targetPoint = hit.distance > 0f ? hit.point : hit.transform.position;
+                        _targetNormal = hit.distance > 0f ? hit.normal : -cam.forward;
                     }
                 }
 
@@ -238,18 +240,18 @@ namespace FriendSloppy.Features.Interact
 
             bool leftHand = owner != null;
             IHandReach hands = _context.Get<IHandReach>();
-            if (hands != null && hands.Reach(_targetPoint, leftHand)) CmdReach(_targetPoint, leftHand);
+            if (hands != null && hands.Reach(_targetPoint, _targetNormal, leftHand)) CmdReach(_targetPoint, _targetNormal, leftHand);
         }
 
         [Command]
-        private void CmdReach(Vector3 point, bool leftHand)
+        private void CmdReach(Vector3 point, Vector3 normal, bool leftHand)
         {
-            if ((point - transform.position).sqrMagnitude > 100f) return; // nothing is pressed from 10 m away
-            RpcReach(point, leftHand);
+            if ((point - transform.position).sqrMagnitude > HandReachLimit.Distance * HandReachLimit.Distance) return;
+            RpcReach(point, normal, leftHand);
         }
 
         [ClientRpc(includeOwner = false)]
-        private void RpcReach(Vector3 point, bool leftHand) => _context?.Get<IHandReach>()?.Reach(point, leftHand);
+        private void RpcReach(Vector3 point, Vector3 normal, bool leftHand) => _context?.Get<IHandReach>()?.Reach(point, normal, leftHand);
 
         // The click of a button, for every button at once: here at once, for the others through the server.
         private void ClickTarget()

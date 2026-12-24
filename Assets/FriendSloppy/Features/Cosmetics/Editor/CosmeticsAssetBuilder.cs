@@ -1,6 +1,6 @@
 // Editor tool: FriendSloppy/Cosmetics/Build Assets generates the placeholder items (primitives + toon materials, no
 // colliders) and the catalogue in Runtime/Generated. Idempotent: it updates its own entries and keeps any added by hand.
-// Add a placeholder: write its parts in one more Item(...) block. Real art: just add an entry to the catalogue asset.
+// Add a placeholder: write its parts in one more Item(...) block (here or in a CosmeticsAssetBuilder.*.cs part). Real art: just add an entry to the catalogue asset.
 using System;
 using FriendSloppy.Features.Cosmetics;
 using UnityEditor;
@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 
 namespace FriendSloppy.Features.Cosmetics.Editor
 {
-    public static class CosmeticsAssetBuilder
+    public static partial class CosmeticsAssetBuilder
     {
         private const string GeneratedDir = "Assets/FriendSloppy/Features/Cosmetics/Runtime/Generated";
         private const string CatalogPath = GeneratedDir + "/CosmeticCatalog.asset";
@@ -38,6 +38,20 @@ namespace FriendSloppy.Features.Cosmetics.Editor
         private static readonly Color Navy = new Color(0.12f, 0.16f, 0.35f);
         private static readonly Color Denim = new Color(0.2f, 0.35f, 0.65f);
         private static readonly Color Teal = new Color(0.1f, 0.6f, 0.55f);
+        private static readonly Color Green = new Color(0.25f, 0.7f, 0.2f);
+        private static readonly Color DarkGreen = new Color(0.12f, 0.45f, 0.12f);
+        private static readonly Color Yellow = new Color(1f, 0.85f, 0.1f);
+        private static readonly Color Orange = new Color(0.95f, 0.45f, 0.05f);
+        private static readonly Color Pink = new Color(0.95f, 0.4f, 0.65f);
+        private static readonly Color LightPink = new Color(1f, 0.7f, 0.82f);
+        private static readonly Color Purple = new Color(0.32f, 0.16f, 0.6f);
+        private static readonly Color Cyan = new Color(0.1f, 0.8f, 0.85f);
+        private static readonly Color Silver = new Color(0.65f, 0.68f, 0.72f);
+        private static readonly Color Charcoal = new Color(0.18f, 0.19f, 0.22f);
+        private static readonly Color Tan = new Color(0.65f, 0.42f, 0.2f);
+        private static readonly Color Ivory = new Color(0.93f, 0.88f, 0.72f);
+
+        private static bool _listOnly; // Item() records the entry without building anything (see Describe)
 
         [MenuItem("FriendSloppy/Cosmetics/Build Assets")]
         private static void BuildFromMenu() => Debug.Log("Cosmetics built: " + AssetDatabase.GetAssetPath(Build()));
@@ -75,17 +89,40 @@ namespace FriendSloppy.Features.Cosmetics.Editor
 
             if (catalog.palette.Count == 0) catalog.palette.AddRange(Palette);
 
-            BuildHats(catalog);
-            BuildClothes(catalog);
-            BuildGlasses(catalog);
-            BuildNecklaces(catalog);
-            BuildShoes(catalog);
-            BuildHandItems(catalog);
-            BuildFaces(catalog);
+            AddItems(catalog);
 
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
             return catalog;
+        }
+
+        /// <summary>In-memory list of every built item (no prefabs, writes no assets), for tests. Caller destroys it.</summary>
+        public static CosmeticCatalog Describe()
+        {
+            var catalog = ScriptableObject.CreateInstance<CosmeticCatalog>();
+            _listOnly = true;
+            try { AddItems(catalog); }
+            finally { _listOnly = false; }
+            return catalog;
+        }
+
+        // Existing items first in every slot, so the order players see only grows at the end.
+        private static void AddItems(CosmeticCatalog catalog)
+        {
+            BuildHats(catalog);
+            MoreHats(catalog);
+            BuildClothes(catalog);
+            MoreClothes(catalog);
+            BuildGlasses(catalog);
+            MoreGlasses(catalog);
+            BuildNecklaces(catalog);
+            MoreNecklaces(catalog);
+            BuildShoes(catalog);
+            MoreShoes(catalog);
+            BuildHandItems(catalog);
+            MoreHandItems(catalog);
+            BuildFaces(catalog);
+            MoreFaces(catalog);
         }
 
         // Head space: origin = centre of the capsule's upper sphere (radius 0.4), the eyes are at y = +0.1, +Z is forward.
@@ -195,14 +232,14 @@ namespace FriendSloppy.Features.Cosmetics.Editor
             });
         }
 
-        // A ring of beads around the body that dips in front.
-        private static void Beads(Transform t, int count, float size, Color color)
+        // A ring of beads around the body that dips in front; the colours repeat along the ring.
+        private static void Beads(Transform t, int count, float size, params Color[] colors)
         {
             for (int i = 0; i < count; i++)
             {
                 float a = i * Mathf.PI * 2f / count;
                 float dip = Mathf.Max(0f, Mathf.Cos(a));
-                Ball(t, new Vector3(Mathf.Sin(a) * 0.42f, 0.23f - 0.1f * dip * dip, Mathf.Cos(a) * 0.42f), Vector3.one * size, color);
+                Ball(t, new Vector3(Mathf.Sin(a) * 0.42f, 0.23f - 0.1f * dip * dip, Mathf.Cos(a) * 0.42f), Vector3.one * size, colors[i % colors.Length]);
             }
         }
 
@@ -290,6 +327,13 @@ namespace FriendSloppy.Features.Cosmetics.Editor
         private static void Item(CosmeticCatalog catalog, string id, string displayName, CosmeticSlot slot, CosmeticAnchor anchor,
             Action<Transform> parts, bool wornByDefault = false)
         {
+            if (_listOnly)
+            {
+                catalog.items.Add(new CosmeticItem
+                    { id = id, displayName = displayName, slot = slot, anchor = anchor, wornByDefault = wornByDefault });
+                return;
+            }
+
             var root = new GameObject(id);
             parts(root.transform);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, GeneratedDir + "/Items/" + id + ".prefab");
@@ -302,6 +346,30 @@ namespace FriendSloppy.Features.Cosmetics.Editor
             entry.anchor = anchor;
             entry.prefab = prefab;
             entry.wornByDefault = wornByDefault;
+        }
+
+        // Calls part(-1) and part(1): the left and right half of a symmetric item.
+        private static void Sides(Action<int> part)
+        {
+            part(-1);
+            part(1);
+        }
+
+        // Stacked discs tapering from one diameter to the other; a negative height points it down.
+        private static void Cone(Transform t, Vector3 bottom, float height, float bottomDiameter, float topDiameter, int steps,
+            Color color)
+        {
+            float step = height / steps;
+            for (int i = 0; i < steps; i++)
+                Disc(t, bottom + Vector3.up * (step * (i + 0.5f)), Mathf.Lerp(bottomDiameter, topDiameter, i / (steps - 1f)),
+                    Mathf.Abs(step), color);
+        }
+
+        // A level ring of balls around the vertical axis through centre.
+        private static void Ring(Transform t, Vector3 centre, float radius, int count, float size, Color color)
+        {
+            for (int i = 0; i < count; i++)
+                Ball(t, centre + Quaternion.Euler(0f, i * 360f / count, 0f) * new Vector3(0f, 0f, radius), Vector3.one * size, color);
         }
 
         private static void Box(Transform t, Vector3 pos, Vector3 size, Color color, Vector3 euler = default) =>

@@ -1,6 +1,6 @@
 # ProximityVoice
 
-Voice chat theo khoảng cách cho game Unity dùng **Mirror** (mạng) và **FMOD** (âm thanh): đứng gần nghe to, đi xa nhỏ dần rồi tắt. Có khử ồn, khử tiếng vọng, tự cân âm lượng, hiệu ứng giọng và icon micro.
+Voice chat theo khoảng cách cho game Unity dùng **Mirror** (mạng) và **FMOD** (âm thanh): đứng gần nghe to, đi xa nhỏ dần rồi tắt. Có khử ồn, khử tiếng vọng, tự cân âm lượng, hiệu ứng giọng và icon micro. Giọng được giữ sạch: tự chỉnh âm lượng nhẹ nhàng về khoảng -16 LUFS (chỉnh ở `VoiceCaptureChain.TargetLoudness`), không nén, không làm méo đỉnh; hết câu thì gửi vài khung im lặng rồi ngừng gửi.
 
 ## Cần có
 

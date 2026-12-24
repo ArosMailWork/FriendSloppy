@@ -19,8 +19,9 @@ UniVoice does networking and per-peer routing. This module does capture, clean-u
 
 ```mermaid
 flowchart LR
-  MIC[Microphone.Start<br/>VoiceMicInput] --> CH[VoiceCaptureChain<br/>mono, 48 kHz, high-pass, echo canceller, phase rotator,<br/>noise suppressor, RNNoise, auto gain + compressor,<br/>presence, trim, limiter]
-  CH --> GATE[LevelGateFilter<br/>open mic only]
+  MIC[Microphone.Start<br/>VoiceMicInput] --> CH[VoiceCaptureChain<br/>mono, 48 kHz, high-pass, echo canceller,<br/>RNNoise, gentle auto gain,<br/>trim, limiter]
+  CH --> TALK[TalkFilter<br/>empties frames while closed]
+  TALK --> GATE[LevelGateFilter<br/>open mic only]
   GATE --> PROBE[SpeakingProbeFilter] --> ENC[VoiceCodec.EncodeFilter<br/>Opus 64 kbit/s + FEC]
   ENC -- Mirror unreliable, server relays --> OUT[FmodVoiceOutput.Feed<br/>one per peer]
   OUT --> JB[VoiceJitterBuffer<br/>reorder, decode, conceal, limit]
@@ -37,11 +38,12 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 |---|---|
 | `VoiceChatManager` | Singleton. Creates `MirrorServer`, `MirrorClient`, `UniMicInput`, `ClientSession<int>` (with `FmodVoiceOutput.Factory`), filters. API: talk modes, mic level, mute, per-peer volume/mute, presets, mic device, speaking events |
 | `TalkGate` | pure state: talk mode + voice key -> mic open? |
-| `MicLevelMeter` | pure maths: processed samples -> smoothed 0..1 loudness (-50..-4 dB) |
+| `MicLevelMeter` | pure maths: processed samples -> smoothed 0..1 loudness (-58..-12 dB) |
 | `LevelGate` / `LevelGateFilter` | open-mic gate: loudness >= threshold plus 500 ms hold; the filter runs one frame behind so word starts are kept |
 | `VoiceMicInput` | UniVoice input: records with Unity (UniMic 3.4 loses half of a stereo mic and clicks each second), runs the chain, 20 ms frames |
-| `Dsp/` | `VoiceCaptureChain` + `HighPassFilter`, `Native/EchoCanceller` (WebRTC AEC3; reference from `VoiceReference`), `PhaseRotator` (all-pass, lowers peaks), `NoiseSuppressor` (FFT Wiener, -17 dB floor), `Native/RnNoise` (neural suppressor + voice score, -14 dB between words), `AutoGain` (-16.5 dBFS, -12..+30 dB, frozen without speech), `Compressor` (4:1 over -24 dB, +15 dB make-up, expander under -30 dB; off with auto volume), `PresenceBoost` (+3 dB at 3 kHz), `PeakLimiter` (soft knee 0.8, ceiling -1.4 dBFS), `Fft`. Constants at the top of each file |
-| `Net/` | `VoiceCodec` (`IVoiceEncoder`/`IVoiceDecoder`: native `Native/LibOpus`, managed Concentus fallback; `EncodeFilter` with media-clock timestamps), `VoiceJitterBuffer` (40..240 ms delay, lost packet rebuilt from the next one by FEC, concealment with fade, speed 1 ± 0.5 % to follow the sender's clock, frame skip to catch up, `PeakLimiter.ForReceive` because the codec overshoots peaks) |
+| `TalkFilter` | first send filter: empties frames while the mic is closed (the session stays enabled), so the encoder can end the burst |
+| `Dsp/` | `VoiceCaptureChain` + `HighPassFilter`, `Native/EchoCanceller` (WebRTC AEC3; reference from `VoiceReference`), `Native/RnNoise` (neural suppressor + voice score, -14 dB between words; `NoiseSuppressor` = FFT Wiener, used only when the library is missing), `AutoGain` (WebRTC AGC2 rules: target LUFS, -18..+30 dB, slow, rises only on speech, never lifts noise above -50 dBFS), `PeakLimiter` (5 ms look-ahead, 50 ms release, ceiling -1.5 dBFS sending / -0.4 receiving, no waveform bending), `Fft`. Constants at the top of each file |
+| `Net/` | `VoiceCodec` (`IVoiceEncoder`/`IVoiceDecoder`: native `Native/LibOpus`, managed Concentus fallback; `EncodeFilter`: media clock that counts every mic frame sent or not, 5 silence frames after speech), `VoiceJitterBuffer` (40..240 ms delay, lost packet rebuilt from the next one by FEC, concealment with fade, speed 1 ± 0.5 % to follow the sender's clock, frame blending to play off a pile-up (hard drop only past 1 s), `Gain` for volume above 100 %, `PeakLimiter.ForReceive` as safety) |
 | `VoiceSpatial` | pure distance and ear gains |
 | `FmodVoiceOutput` | `IAudioOutput` (UniVoice) + nested `Factory : IAudioOutputFactory`. One per remote peer |
 | `FmodVoicePlayback` | FMOD user stream per peer (2D), shared `Voice` group with limiter, applies `VoiceSpatial` every frame |
@@ -81,9 +83,9 @@ Gains are computed by `VoiceSpatial` (not FMOD 3D): full volume up to 8 m, silen
 |---|---|---|---|---|---|---|---|---|
 | dB (default curve) | 0 | -0.1 | -0.7 | -1.9 | -6.7 | -17 | -28 | silent |
 
-Boost per speaker like VRChat's voice gain: `[Server] VoicePlayer.SetVoiceGain(db)`, 0..24 dB, default 0 (voices are already leveled; more than a few dB flattens peaks in the group limiter).
+Boost per speaker like VRChat's voice gain: `[Server] VoicePlayer.SetVoiceGain(db)`, 0..24 dB, default 0. FMOD only turns voices down (channel volume <= 1); whatever goes above 100 % (boost, per-peer or voice volume) is amplified in the jitter buffer in front of its limiter.
 
-Target loudness: `VoiceCaptureChain.TargetLoudness` = -8 LUFS (BS.1770), one constant to tune. After the chain, codec and receive limiter (`PeakLimiter.ForReceive`, ceiling -1.3 dBFS), synthetic speech at -40 / -30 / -20 dBFS input measures -8.3 to -8.4 LUFS. Signal to error, chain output vs heard: 7 dB (saturation-heavy, coloured). Chain after auto gain: `Compressor`, `PresenceBoost`, `MultibandCompressor`, `LoudnessDriver`, `PeakLimiter`. Noise reduction without auto volume: white 73 dB, fan 75 dB, keyboard clicks 23 dB; echo alone about 90 dB (synthetic, 120 and 300 ms late). LAN, two Windows builds with a synthetic mic (2D voice): -8.7 / -8.3 LUFS at voice volume 100 %, -6.8 / -6.3 LUFS at 200 %, peaks <= -1 dBFS. CPU: chain 1.8 ms per 20 ms frame in the build; no managed allocations in the chain. Test audio: `Builds/voice-samples/` (synthetic only; `compare_A-raw-mic.wav` / `compare_B-in-game.wav`).
+Target loudness: `VoiceCaptureChain.TargetLoudness` = -16 LUFS (BS.1770), one constant to tune (the owner chose clean like Discord over the earlier -8 LUFS). Measured offline with Windows speech voices at -42 / -28 / -14 dBFS input: -15.9..-18 LUFS; synthetic syllables read about 2.5 dB lower. With noise suppression off a quiet talker in loud noise is not turned up (noise limit). Clean speech without the echo canceller: 17-27 dB signal to error (the limiter on peaky voices); with it the waveform figure is 6-9 dB from its phase shift (17-30 dB with a fixed filter allowed for). While another player's voice plays, the echo canceller also degrades the local voice (10-13 dB), even with headphones: WebRTC behaviour, not configurable through this library. `webrtc-apm.dll` cannot switch on WebRTC's own adaptive gain (`set_gain_controller2` takes only on/off). Not yet run in Unity or between two builds. Offline harness: `D:\project\FriendSloppy-voice-samples\harness`.
 
 ## Native libraries (`ProximityVoice/Plugins`, Windows x86_64, Git LFS)
 `rnnoise.dll` (BSD-3), `opus.dll` (libopus 1.6.1), `webrtc-apm.dll`; licences in `ProximityVoice/Plugins/Licenses`. A library that cannot load leaves the managed code running and logs one warning. `rnnoise.dll` and `opus.dll` need the Visual C++ 2015-2022 runtime (`VCRUNTIME140.dll`); the Unity player build does not ship it.
@@ -92,8 +94,8 @@ Target loudness: `VoiceCaptureChain.TargetLoudness` = -8 LUFS (BS.1770), one con
 `mic "name": rate, channels` / `sending mic audio to N peer(s)` (first frame of a burst, at most every 10 s) / `receiving audio from peer N` / `playing peer N: distance, volume` / warnings `audio from peer N cannot be heard: ...` and `cannot play a voice: FMOD ...`.
 
 ## Talk modes and microphone
-`settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic (the key mutes, starts unmuted). Open mic sends only frames whose PROCESSED loudness (same 0..1 scale as `MicLevel`) reaches `settings.openMicThreshold` AND RNNoise's voice score is >= 0.5, one frame early, then holds 500 ms. A mode change resets the toggle/mute.
-- `bool IsMicOpen`: the ONE place that decides if you may be heard (microphone present, not `muteSelf`, `TalkGate` open). Drives `Session.InputEnabled` and the HUD icon.
+`settings.inputMode` (append new values at the end): `PushToTalk` = hold to talk (menu default), `Toggle` = each press opens/closes (starts closed), `VoiceActivation` = open mic (the key mutes, starts unmuted). Open mic sends only frames whose PROCESSED loudness (same 0..1 scale as `MicLevel`) reaches `settings.openMicThreshold` AND RNNoise's voice score is >= 0.5, one frame early, then holds 500 ms. After speech 5 Opus silence frames are sent, then nothing. A mode change resets the toggle/mute.
+- `bool IsMicOpen`: the ONE place that decides if you may be heard (microphone present, not `muteSelf`, `TalkGate` open). Drives `TalkFilter` and the HUD icon.
 - `float MicLevel` (0..1): smoothed loudness of the processed frames (what others hear), also while the mic is closed (menu mic test).
 - Device: `SetMicrophoneDevice(name)` restarts capture only if the effective device changes; an unplugged device falls back to the first one (checked every 1 s) and returns when plugged back. "Default" = first entry of `Microphone.devices`.
 

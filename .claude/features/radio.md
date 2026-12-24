@@ -7,14 +7,14 @@ A hand item that plays a music loop. Asmdef `FriendSloppy.Features.Radio` (+ `.E
 - Keeps playing when dropped, thrown or pocketed; the sound follows the object.
 - Loudness over distance = `VoiceSpatial.DistanceGain` (the voice curve), left/right = `VoiceSpatial.Ears`; FMOD 2D sound, placed every frame like a voice.
 - Volume setting: the `Music` FMOD bus, else `SFX`, plus `Master` (played on the master group). Never the voice setting. Today the FMOD project has no banks, so only Master exists.
-- One tweakable value: `Radio.volume` (0.9) = radio next to voice. The loop is -11 dBFS RMS, voice is levelled to about -8 LUFS, so the radio is roughly 4 dB quieter.
+- One tweakable value: `Radio.volume` (0.36) = radio next to voice. The loop is -11 dBFS RMS, voice is levelled to about -16 LUFS, so the radio is roughly 4 dB quieter. The FPSTest scene still stores 0.9: set it to 0.36 in the Editor.
 
 | Distance (m) | 1 | 8 | 20 | 35 | 50 |
 |---|---|---|---|---|---|
 | Voice gain | 1 | 1 | 0.80 | 0.29 | 0 |
-| Radio gain (x 0.9) | 0.9 | 0.9 | 0.72 | 0.26 | 0 |
+| Radio gain (x 0.36) | 0.36 | 0.36 | 0.29 | 0.10 | 0 |
 
-Measured in Play Mode (master output RMS, FMOD to a silent output; voice = 1 kHz tone at -8 dBFS through the real voice playback):
+Measured in Play Mode at the earlier levels (voice -8 LUFS, `Radio.volume` 0.9; both are now 8 dB lower) (master output RMS, FMOD to a silent output; voice = 1 kHz tone at -8 dBFS through the real voice playback):
 
 | Distance (m) | 1 | 8 | 20 | 35 | 50 |
 |---|---|---|---|---|---|

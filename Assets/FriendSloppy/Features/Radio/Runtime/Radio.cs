@@ -21,7 +21,7 @@ namespace FriendSloppy.Features.Radio
 
         [Header("Sound")]
         [Tooltip("Loudness of the radio next to voice chat: it fades with distance exactly like a voice, times this.")]
-        [Range(0f, 1f)] public float volume = 0.9f;
+        [Range(0f, 1f)] public float volume = 0.36f;
 
         [SyncVar] private double _onSince = -1; // network time the music was switched on; negative = off
 

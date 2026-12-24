@@ -14,7 +14,8 @@ Work directly on `Dev` in the live Editor, one Unity worker at a time. One commi
 - [x] 3. Hand reaches for the pressed button (`HandReach`), visible to others. Hands never scale. Commit e84ab16.
       Tested: LAN both ways (measured, plus screenshots of the host's hand from the client).
 - [ ] 4. Pick up, carry and throw a staggered friend.
-- [ ] 5. Radio item that plays music.
+- [x] 5. Radio item that plays music. Tested 2026-12-24: batch Play Mode and LAN on one PC, levels measured with a silent
+      output (table in `.claude/features/radio.md`). NOT judged by ear, not by hand, not on two machines.
 - [ ] 6. New test build zip with everything.
 
 ## 4. Carry a staggered friend (like Gamble With Your Friends) - DONE (batch Play Mode + LAN on one PC; not tried by hand)

@@ -8,12 +8,16 @@ namespace FriendSloppy.Features.Hands
         public const float OutTime = 0.12f, HoldTime = 0.06f, BackTime = 0.12f;
         public const float Duration = OutTime + HoldTime + BackTime;
 
-        /// <summary>0 = normal pose, 1 = touching the target; <paramref name="time"/> in seconds since the press.</summary>
-        public static float Weight(float time)
+        /// <summary>
+        /// How far the hand is from its normal pose, <paramref name="time"/> seconds after a press: it leaves from
+        /// <paramref name="from"/> (where it was at the press, zero for a resting hand), is at <paramref name="to"/> (the
+        /// target) and comes back to zero. So a press during a reach carries on from there without a jump.
+        /// </summary>
+        public static Vector3 Offset(Vector3 from, Vector3 to, float time)
         {
-            if (time <= 0f || time >= Duration) return 0f;
-            if (time < OutTime) return Mathf.SmoothStep(0f, 1f, time / OutTime);
-            return Mathf.SmoothStep(0f, 1f, (Duration - time) / BackTime);
+            if (time >= Duration) return Vector3.zero;
+            if (time < OutTime) return Vector3.Lerp(from, to, Mathf.SmoothStep(0f, 1f, time / OutTime));
+            return to * Mathf.SmoothStep(0f, 1f, (Duration - time) / BackTime); // held at 1 until BackTime is left
         }
 
         /// <summary>The target, pulled back toward the shoulder when it is farther than the arm is long.</summary>

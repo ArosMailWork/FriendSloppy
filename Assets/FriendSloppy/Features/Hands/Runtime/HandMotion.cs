@@ -83,21 +83,29 @@ namespace FriendSloppy.Features.Hands
         [SerializeField] private float armLength = 1.2f;    // farthest the hand gets from the shoulder (m)
         [SerializeField] private float handRadius = 0.1f;   // the hand stops this far before the surface (m)
 
-        private Vector3 _reachPoint;                        // world space
-        private int _reachHand = -1;                        // -1 = not reaching
-        private float _reachStart;
+        // Press reach, one per hand so that changing hands lets the other one finish its way back.
+        private readonly bool[] _reaching = new bool[2];
+        private readonly Vector3[] _reachPoint = new Vector3[2];                      // world space
+        private readonly float[] _reachStart = new float[2];
+        private readonly Vector3[] _reachFrom = new Vector3[2], _reach = new Vector3[2]; // at the press / now, on top of the pose
 
-        public bool IsReaching => _reachHand >= 0;
+        public bool IsReaching => _reaching[0] || _reaching[1];
         public bool RightHandSwinging => _swingPos != Vector3.zero || _swingRot != Quaternion.identity;
 
         public void StartReach(Vector3 worldPoint, bool leftHand)
         {
-            _reachPoint = worldPoint;
-            _reachHand = leftHand ? 0 : 1;
-            _reachStart = Time.time;
+            int i = leftHand ? 0 : 1;
+            _reaching[i] = true;
+            _reachPoint[i] = worldPoint;
+            _reachFrom[i] = _reach[i]; // zero for a resting hand
+            _reachStart[i] = Time.time;
         }
 
-        public void StopReach() => _reachHand = -1;
+        public void StopReach()
+        {
+            _reaching[0] = _reaching[1] = false;
+            _reach[0] = _reach[1] = Vector3.zero;
+        }
 
         public void Init(PlayerHands hands, Transform root)
         {
@@ -231,7 +239,7 @@ namespace FriendSloppy.Features.Hands
 
             _offsetRot[i] = Quaternion.Euler(rot);
             if (i == 1) { pos += _swingPos; _offsetRot[i] *= _swingRot; }
-            if (i == _reachHand) pos = Reach(i, basePos, pos);
+            if (_reaching[i]) pos = Reach(i, basePos, pos);
             _offsetPos[i] = pos;
             h.localPosition = _writtenPos[i] = basePos + pos;
             h.localRotation = _writtenRot[i] = baseRot * _offsetRot[i];
@@ -240,18 +248,20 @@ namespace FriendSloppy.Features.Hands
         // Blends this hand's offset toward the pressed point (hand space = this transform, whose origin is the eye).
         private Vector3 Reach(int i, Vector3 basePos, Vector3 offset)
         {
-            float time = Time.time - _reachStart;
+            float time = Time.time - _reachStart[i];
             if (time >= HandReach.Duration || (i == 1 && RightHandSwinging))
             {
-                _reachHand = -1;
+                _reaching[i] = false;
+                _reach[i] = Vector3.zero;
                 return offset;
             }
 
-            Vector3 target = _hand[i].parent.InverseTransformPoint(_reachPoint);
+            Vector3 target = _hand[i].parent.InverseTransformPoint(_reachPoint[i]);
             target -= target.normalized * handRadius;
             Vector3 from = new Vector3(i == 0 ? -shoulder.x : shoulder.x, shoulder.y, shoulder.z);
             target = HandReach.Clamp(from, target, armLength);
-            return Vector3.Lerp(offset, target - basePos, HandReach.Weight(time));
+            _reach[i] = HandReach.Offset(_reachFrom[i], target - basePos - offset, time);
+            return offset + _reach[i];
         }
     }
 }

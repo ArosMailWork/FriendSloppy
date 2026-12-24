@@ -8,7 +8,7 @@ namespace ProximityVoice
     public static class MicLevelMeter
     {
         const float FloorDb = -58f; // at or below = 0 (room noise)
-        const float CeilDb = -12f;  // at or above = 1; processed speech (about -19 dB) lands near 85 %
+        const float CeilDb = -12f;  // at or above = 1; processed speech (about -15 dB while talking) nearly fills it
         const float Rise = 30f;     // smoothing speed going up (1/s)
         const float Fall = 7f;      // smoothing speed going down (1/s)
 

@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Text;
 using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.Features.Cosmetics.Editor;
+using FriendSloppy.Features.Radio.Editor;
 using FriendSloppy.Features.PaintTub.Editor;
 using FriendSloppy.Features.PlanarMirror.Editor;
 using FriendSloppy.Features.Wardrobe.Editor;
@@ -527,6 +528,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildPressButton(doorB);
             BuildHandBall();
             BuildBat();
+            RadioBuilder.Create(new Vector3(-1f, 0f, -6f), // near the spawn, off until someone uses it
+                MakeMaterial("RadioBody", new Color(0.8f, 0.25f, 0.2f)), MakeMaterial("RadioTrim", new Color(0.15f, 0.15f, 0.17f)));
             BuildBathroom(playerPrefab.GetComponent<PlayerCosmetics>().Catalog);
             BuildNetworkManager(playerPrefab);
             BuildSessionManagers();

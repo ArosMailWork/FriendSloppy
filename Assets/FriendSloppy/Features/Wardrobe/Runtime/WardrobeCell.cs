@@ -2,6 +2,7 @@
 // Filled by Wardrobe; E on it asks the wardrobe to wear / take off the item.
 using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.Features.Interact;
+using TMPro;
 using UnityEngine;
 
 namespace FriendSloppy.Features.Wardrobe
@@ -11,7 +12,7 @@ namespace FriendSloppy.Features.Wardrobe
     {
         [SerializeField] private Wardrobe wardrobe;
         [SerializeField] private Transform content;     // the model goes under this
-        [SerializeField] private GameObject wornMark;   // shown when the local player wears the item
+        [SerializeField] private GameObject wornMark;   // "WORN" / "LOCKED" plate
         [SerializeField] private Material handMaterial; // stand-in hand under hand items
         [SerializeField] private Vector3 fitSize = new Vector3(0.28f, 0.2f, 0.22f); // the model is scaled into this box (meters)
 
@@ -20,8 +21,21 @@ namespace FriendSloppy.Features.Wardrobe
         private static readonly Quaternion HandTurn = Quaternion.Euler(20f, 145f, 0f);
 
         private GameObject _model;
+        private bool _reachable = true;
 
         public CosmeticItem Item { get; private set; }
+
+        /// <summary>False while the doors are not open: the cell cannot be aimed at.</summary>
+        public bool Reachable
+        {
+            set
+            {
+                if (_reachable == value) return;
+
+                _reachable = value;
+                ApplyReachable();
+            }
+        }
 
         public void Show(CosmeticItem item)
         {
@@ -33,9 +47,8 @@ namespace FriendSloppy.Features.Wardrobe
                 _model = null;
             }
 
-            IsInteractable = item != null;
-            GetComponent<BoxCollider>().enabled = item != null;
-            SetWorn(false);
+            ApplyReachable();
+            SetState(false, false);
             SetOutlineTarget(null);
             if (item == null || item.prefab == null) return;
 
@@ -44,13 +57,25 @@ namespace FriendSloppy.Features.Wardrobe
             SetOutlineTarget(_model);
         }
 
-        public void SetWorn(bool worn)
+        public void SetState(bool worn, bool locked)
         {
-            if (wornMark != null) wornMark.SetActive(worn);
-            TooltipMessage = worn ? "Press [E] to take off" : "Press [E] to wear";
+            if (wornMark != null)
+            {
+                wornMark.SetActive(worn || locked);
+                TMP_Text label = wornMark.GetComponentInChildren<TMP_Text>(true);
+                if (label != null) label.text = locked ? "LOCKED" : "WORN";
+            }
+
+            TooltipMessage = locked ? "Buy it at the shop" : worn ? "Press [E] to take off" : "Press [E] to wear";
         }
 
         public override void OnInteract(PlayerInteract playerInteract) => wardrobe.Toggle(Item);
+
+        private void ApplyReachable()
+        {
+            IsInteractable = _reachable && Item != null;
+            GetComponent<BoxCollider>().enabled = IsInteractable;
+        }
 
         private GameObject BuildModel(CosmeticItem item)
         {

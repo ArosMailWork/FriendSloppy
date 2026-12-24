@@ -1,42 +1,25 @@
-// A wardrobe door used as a page button: E flips one page (step -1 or +1) and the door swings once.
-using FriendSloppy.Features.Interact;
+// One folding cabinet door: two leaves of equal width, one hinged on the cabinet side, the other on the first. Shut, they
+// lie flat over the cells; opening, they fold together (the free edge runs along the cabinet front) and the folded pair
+// swings out beside the cabinet. Visual only: no colliders, so it never pushes a player or catches the aim.
 using UnityEngine;
 
 namespace FriendSloppy.Features.Wardrobe
 {
-    public class WardrobeDoor : WardrobeInteractable
+    public class WardrobeDoor : MonoBehaviour
     {
-        [SerializeField] private Wardrobe wardrobe;
-        [SerializeField] private Transform hinge;
-        [SerializeField] private int step = 1;            // -1 = previous page, +1 = next page
-        [SerializeField] private float swingAngle = 18f;  // degrees, sign = direction
+        [SerializeField] private Transform fold;          // second leaf, hinged at the far edge of the first (this object)
+        [SerializeField] private float side = 1f;         // +1 = hinged on local +X (the viewer's left), -1 = on -X
+        [SerializeField] private float openAngle = 35f;   // degrees the folded door stands forward of the cabinet front
 
-        private const float SwingTime = 0.25f;
-
-        private Quaternion _rest;
-        private float _swung = SwingTime;
-
-        private void Awake()
+        /// <summary>0 = shut, 1 = fully open.</summary>
+        public void Pose(float open)
         {
-            _rest = hinge.localRotation;
-            InteractableName = step < 0 ? "Previous page" : "Next page";
-            TooltipMessage = "Press [E] to flip";
-            SetOutlineTarget(gameObject);
-        }
+            // Angle of the first leaf, from "pointing outward" (0) over "pointing forward" (90) to "pointing inward" (180).
+            float angle = Mathf.Lerp(180f, openAngle, open);
+            float bend = Mathf.Min(180f, 2f * (180f - angle)); // fully folded from 90 degrees on
 
-        public override void OnInteract(PlayerInteract playerInteract)
-        {
-            _swung = 0f;
-            wardrobe.Flip(step);
-        }
-
-        private void Update()
-        {
-            if (_swung >= SwingTime) return;
-
-            _swung += Time.deltaTime;
-            float angle = swingAngle * Mathf.Sin(Mathf.Clamp01(_swung / SwingTime) * Mathf.PI);
-            hinge.localRotation = _rest * Quaternion.Euler(0f, angle, 0f);
+            transform.localRotation = Quaternion.Euler(0f, side > 0f ? -angle : angle - 180f, 0f);
+            fold.localRotation = Quaternion.Euler(0f, -side * bend, 0f);
         }
     }
 }

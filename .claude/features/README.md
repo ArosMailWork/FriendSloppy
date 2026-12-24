@@ -34,3 +34,4 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Art assets | [art-assets.md](art-assets.md) | Toon shader, Rolade fonts, UI animations copied from team project SkyMail into `Assets/FriendSloppy/Art`; how the FPS test builder uses them. |
 | Settings | [settings.md](settings.md) | `FriendSloppy.Settings`: `SettingDef`/`SettingsService` registry on PlayerPrefs + self-registering groups (controls, screen, graphics, post-processing, audio buses, voice, gameplay). |
 | Settings UI | [settings-ui.md](settings-ui.md) | `UI/Settings`: `EscapeMenu` (Resume/Settings/Leave/Quit) + `SettingsMenu` built at runtime from the settings registry (slider/toggle/choice/rebind rows, confirm dialog), `CrosshairBinding`. |
+| Team shop | [shop.md](shop.md) | Team wallet, buy and unlock outfits at a counter (throw goods into the basket, buy / refresh buttons). |

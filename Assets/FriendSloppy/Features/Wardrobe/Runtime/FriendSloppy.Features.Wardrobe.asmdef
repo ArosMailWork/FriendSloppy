@@ -2,6 +2,7 @@
     "name": "FriendSloppy.Features.Wardrobe",
     "rootNamespace": "FriendSloppy.Features.Wardrobe",
     "references": [
+        "FriendSloppy.Audio",
         "FriendSloppy.Features.Cosmetics",
         "FriendSloppy.Features.Interact",
         "FriendSloppy.PlayerFeatures",

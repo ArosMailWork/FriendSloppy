@@ -1,8 +1,10 @@
 // Clothes wardrobe: one icon tab per cosmetic slot, pages of items inside it, look at an item to try it on (only you), E to wear / take off.
+// A tab or page change shuts the doors, swaps the content and opens them again (timing in WardrobeTransition).
 // Everything is local to this player (page, marks, preview); wearing syncs through PlayerCosmetics. Content comes from
 // the catalogue and slot list at runtime, so a new entry or slot appears without a scene rebuild. More cells = more
 // cell objects in the list. Remove: delete Features/Wardrobe and the builder lines. Docs: .claude/features/wardrobe.md
 using System.Collections.Generic;
+using FriendSloppy.Audio;
 using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.PlayerFeatures;
 using TMPro;
@@ -14,20 +16,18 @@ namespace FriendSloppy.Features.Wardrobe
     {
         [SerializeField] private CosmeticCatalog catalog;
         [SerializeField] private WardrobeCell[] cells;
-        [SerializeField] private Transform cellsRoot; // squeezed sideways while a page turns
+        [SerializeField] private WardrobeDoor[] doors; // shut while the content changes
         [SerializeField] private TMP_Text title;
         [SerializeField] private WardrobeTab tabTemplate; // inactive, cloned once per slot
         [SerializeField] private float tabsWidth = 0.98f; // meters shared by all tabs
         [SerializeField] private Sprite[] icons;          // real art by slot index; empty = drawn icon
-
-        private const float FlipTime = 0.2f;
 
         private readonly List<List<CosmeticItem>> _items = new List<List<CosmeticItem>>(); // per slot
         private readonly List<WardrobeTab> _tabs = new List<WardrobeTab>();
         private WardrobePages _pages;
         private PlayerCosmetics _player; // the local player, null until spawned
         private WardrobeCell _hovered;
-        private float _flipped = FlipTime;
+        private readonly WardrobeTransition _transition = new WardrobeTransition();
 
         public CosmeticSlot Category => (CosmeticSlot)(_pages?.Category ?? 0);
         public int Page => _pages?.Page ?? 0; // within the category
@@ -47,15 +47,25 @@ namespace FriendSloppy.Features.Wardrobe
             ShowPage();
         }
 
-        private void OnEnable() => PlayerFeatureHost.LocalPlayerReady += OnLocalPlayerReady;
+        private void OnEnable()
+        {
+            PlayerFeatureHost.LocalPlayerReady += OnLocalPlayerReady;
+            PlayerCosmetics.UnlocksChanged += RefreshMarks;
+        }
 
         private void OnDisable()
         {
             PlayerFeatureHost.LocalPlayerReady -= OnLocalPlayerReady;
+            PlayerCosmetics.UnlocksChanged -= RefreshMarks;
+
+            // Disabled mid-animation: end it open with the chosen content (not while the scene is unloading).
+            if (_transition.Finish() && gameObject.scene.isLoaded) ShowPage();
+            ApplyDoors();
+
             if (_player != null)
             {
                 _player.CancelPreview();
-                _player.LookChanged -= RefreshWorn;
+                _player.LookChanged -= RefreshMarks;
             }
 
             _player = null;
@@ -64,12 +74,12 @@ namespace FriendSloppy.Features.Wardrobe
 
         private void OnLocalPlayerReady(PlayerFeatureHost host)
         {
-            if (_player != null) _player.LookChanged -= RefreshWorn;
+            if (_player != null) _player.LookChanged -= RefreshMarks;
             _player = host.Context.Get<PlayerCosmetics>();
             if (_player == null) return;
 
-            _player.LookChanged += RefreshWorn;
-            RefreshWorn();
+            _player.LookChanged += RefreshMarks;
+            RefreshMarks();
         }
 
         public void Flip(int step)
@@ -77,8 +87,7 @@ namespace FriendSloppy.Features.Wardrobe
             if (_pages == null) return;
 
             _pages.Flip(step);
-            _flipped = 0f;
-            ShowPage();
+            ChangeContent();
         }
 
         public void Select(CosmeticSlot slot)
@@ -86,34 +95,71 @@ namespace FriendSloppy.Features.Wardrobe
             if (_pages == null) return;
 
             _pages.Select((int)slot);
-            _flipped = 0f;
-            ShowPage();
+            Play(GameSfx.WdTab);
+            ChangeContent();
         }
 
         /// <summary>Wear the item, or take it off when it is the one already worn.</summary>
         public void Toggle(CosmeticItem item)
         {
-            if (_player == null || item == null) return;
+            if (!_transition.IsOpen || _player == null || item == null) return; // no wearing behind the doors
 
-            if (_player.Look.Get(item.slot) == item.id) _player.Unequip(item.slot);
-            else _player.Equip(item.slot, item.id);
+            if (_player.Look.Get(item.slot) == item.id)
+            {
+                _player.Unequip(item.slot);
+                Play(GameSfx.WdOff);
+            }
+            else Play(_player.Equip(item.slot, item.id) ? GameSfx.WdWear : GameSfx.ShopDeny);
         }
 
         private void Update()
         {
-            UpdatePreview();
-            if (_flipped >= FlipTime || cellsRoot == null) return;
+            if (_transition.Tick(Time.deltaTime))
+            {
+                ShowPage();
+                Play(GameSfx.WdOpen);
+            }
 
-            _flipped += Time.deltaTime;
-            cellsRoot.localScale = new Vector3(Mathf.Lerp(0.05f, 1f, _flipped / FlipTime), 1f, 1f);
+            ApplyDoors();
+            UpdatePreview();
+        }
+
+        private void Play(string sound) => GameSfx.Play(sound, transform.position + Vector3.up);
+
+        // The tab marks the choice at once; cells and title follow when the doors are shut.
+        private void ChangeContent()
+        {
+            if (_transition.IsOpen) Play(GameSfx.WdClose);
+            _transition.Request();
+            MarkTabs();
+            ApplyDoors();
+            UpdatePreview();
+        }
+
+        // Doors, title fade and cell aiming all follow the transition. Cells can only be aimed at with the doors open.
+        private void ApplyDoors()
+        {
+            float open = Mathf.SmoothStep(0f, 1f, _transition.Openness);
+            if (doors != null)
+                foreach (WardrobeDoor door in doors)
+                    if (door != null) door.Pose(open);
+            if (title != null) title.alpha = _transition.Openness;
+            foreach (WardrobeCell cell in cells)
+                if (cell != null) cell.Reachable = _transition.IsOpen;
+        }
+
+        private void MarkTabs()
+        {
+            foreach (WardrobeTab tab in _tabs) tab.SetSelected(tab.Slot == Category);
         }
 
         // The preview follows CHANGES of the aimed cell, so taking an item off does not put its preview straight back.
         private void UpdatePreview()
         {
             WardrobeCell hovered = null;
-            foreach (WardrobeCell cell in cells)
-                if (cell.IsBeingHovered && cell.Item != null) hovered = cell;
+            if (_transition.IsOpen)
+                foreach (WardrobeCell cell in cells)
+                    if (cell.IsBeingHovered && cell.Item != null) hovered = cell;
 
             if (hovered == _hovered) return;
 
@@ -146,17 +192,18 @@ namespace FriendSloppy.Features.Wardrobe
             for (int i = 0; i < cells.Length; i++)
                 cells[i].Show(_pages.First + i < items.Count ? items[_pages.First + i] : null);
 
-            foreach (WardrobeTab tab in _tabs) tab.SetSelected(tab.Slot == Category);
+            MarkTabs();
             if (title != null) title.text = $"{Category}\n<size=55%>page {Page + 1} / {PageCount}</size>";
 
-            RefreshWorn();
+            RefreshMarks();
         }
 
-        private void RefreshWorn()
+        private void RefreshMarks()
         {
             foreach (WardrobeCell cell in cells)
                 if (cell.Item != null)
-                    cell.SetWorn(_player != null && _player.Look.Get(cell.Item.slot) == cell.Item.id);
+                    cell.SetState(_player != null && _player.Look.Get(cell.Item.slot) == cell.Item.id,
+                        !PlayerCosmetics.IsUnlocked(cell.Item.id));
         }
     }
 }

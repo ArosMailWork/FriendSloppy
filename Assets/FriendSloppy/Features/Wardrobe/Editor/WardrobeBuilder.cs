@@ -1,4 +1,4 @@
-// Editor: builds the wardrobe from primitives (cabinet, title, category tab template, 3 x 3 item cells, two doors as page buttons). Call Build
+// Editor: builds the wardrobe from primitives (cabinet, title, category tab template, 3 x 3 item cells, two page buttons on the title board, two folding doors over the cells). Call Build
 // from a scene builder; the returned root faces local +Z (toward the player). Materials and font come from the caller.
 using FriendSloppy.Features.Cosmetics;
 using TMPro;
@@ -21,8 +21,13 @@ namespace FriendSloppy.Features.Wardrobe.Editor
         private const float TopHeight = 0.24f;
         private const float FrontZ = 0.12f;   // front face of every cell and tab
         private const float Depth = 0.34f;
-        private const float DoorWidth = 0.22f;
-        private const float DoorOpen = 20f;   // degrees the doors stand forward
+        private const float DoorTop = 1.125f;       // between the top cells (1.12) and the tabs (1.14)
+        private const float DoorThickness = 0.02f;
+        private const float DoorZ = Depth * 0.5f + 0.004f + DoorThickness; // front face of a shut door
+        private const float DoorOpen = 35f;         // degrees the folded doors stand forward
+        private const float ButtonX = 0.48f;        // page buttons, at both ends of the title board
+        private static readonly Vector2 ButtonSize = new Vector2(0.16f, 0.18f);
+        private const float TitleWidth = 0.76f;     // between the two buttons
 
         public static GameObject Build(Vector3 position, Quaternion rotation, CosmeticCatalog catalog, Material woodMat,
             Material backMat, Material wornMat, Material handMat, Material selectedMat, TMP_FontAsset font)
@@ -43,7 +48,9 @@ namespace FriendSloppy.Features.Wardrobe.Editor
                 Box(t, "Shelf " + row, new Vector3(0f, RowY[row] + CellHeight * 0.5f, -0.02f), new Vector3(inner, 0.015f, Depth - 0.04f), woodMat);
             float titleY = TopY + TopHeight * 0.5f;
             Box(t, "Top", new Vector3(0f, titleY, 0f), new Vector3(inner + 0.08f, TopHeight, Depth), woodMat);
-            TMP_Text title = Text(t, "Title", new Vector3(0f, titleY, Depth * 0.5f + 0.005f), new Vector2(inner, TopHeight), 1.25f, font);
+            TMP_Text title = Text(t, "Title", new Vector3(0f, titleY, Depth * 0.5f + 0.005f), new Vector2(TitleWidth, TopHeight), 1.25f, font);
+            BuildPageButton(t, "Button previous", new Vector3(ButtonX, titleY, Depth * 0.5f + 0.015f), -1, wardrobe, backMat, font);
+            BuildPageButton(t, "Button next", new Vector3(-ButtonX, titleY, Depth * 0.5f + 0.015f), 1, wardrobe, backMat, font);
             WardrobeTab tab = BuildTabTemplate(t, wardrobe, woodMat, selectedMat, font);
 
             var cellsRoot = new GameObject("Cells").transform;
@@ -56,12 +63,17 @@ namespace FriendSloppy.Features.Wardrobe.Editor
                 cells[i] = BuildCell(cellsRoot, "Cell " + i, new Vector3(x, RowY[i / Columns], 0f), wardrobe, wornMat, handMat, font);
             }
 
-            BuildDoor(t, "Door previous", 1f, -1, wardrobe, woodMat, font);
-            BuildDoor(t, "Door next", -1f, 1, wardrobe, woodMat, font);
+            var doors = new[]
+            {
+                BuildDoor(t, "Door left", 1f, side, woodMat, backMat), // the viewer's left is local +X
+                BuildDoor(t, "Door right", -1f, side, woodMat, backMat),
+            };
 
             var so = new SerializedObject(wardrobe);
             so.FindProperty("catalog").objectReferenceValue = catalog;
-            so.FindProperty("cellsRoot").objectReferenceValue = cellsRoot;
+            SerializedProperty doorList = so.FindProperty("doors");
+            doorList.arraySize = doors.Length;
+            for (int i = 0; i < doors.Length; i++) doorList.GetArrayElementAtIndex(i).objectReferenceValue = doors[i];
             so.FindProperty("title").objectReferenceValue = title;
             so.FindProperty("tabTemplate").objectReferenceValue = tab;
             so.FindProperty("tabsWidth").floatValue = TabsWidth;
@@ -130,27 +142,53 @@ namespace FriendSloppy.Features.Wardrobe.Editor
             return tab;
         }
 
-        // side: +1 = the viewer's left.
-        private static void BuildDoor(Transform parent, string name, float side, int step, Wardrobe wardrobe,
-            Material woodMat, TMP_FontAsset font)
+        private static void BuildPageButton(Transform parent, string name, Vector3 position, int step, Wardrobe wardrobe,
+            Material plateMat, TMP_FontAsset font)
         {
+            GameObject plate = Box(parent, name, position, new Vector3(ButtonSize.x, ButtonSize.y, 0.03f), plateMat);
+            Text(parent, name + " arrow", position + new Vector3(0f, 0f, 0.017f), ButtonSize, 1.8f, font).text =
+                step < 0 ? "<" : ">";
+
+            var so = new SerializedObject(plate.AddComponent<WardrobePageButton>());
+            so.FindProperty("wardrobe").objectReferenceValue = wardrobe;
+            so.FindProperty("step").intValue = step;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // side: +1 = the viewer's left. Each door is two leaves of hingeX / 2, so shut doors meet in the middle.
+        private static WardrobeDoor BuildDoor(Transform parent, string name, float side, float hingeX, Material woodMat,
+            Material insetMat)
+        {
+            float leaf = hingeX * 0.5f;
             var hinge = new GameObject(name).transform;
             hinge.SetParent(parent, false);
-            hinge.localPosition = new Vector3(side * (Columns * CellWidth * 0.5f + 0.05f), (BottomY + TopY) * 0.5f, Depth * 0.5f);
-            hinge.localRotation = Quaternion.Euler(0f, -side * DoorOpen, 0f);
+            hinge.localPosition = new Vector3(side * hingeX, (BottomY + DoorTop) * 0.5f, DoorZ);
+            var fold = new GameObject("Fold").transform;
+            fold.SetParent(hinge, false);
+            fold.localPosition = new Vector3(leaf, 0f, 0f);
+            BuildLeaf(hinge, side, leaf, woodMat, insetMat);
+            BuildLeaf(fold, side, leaf, woodMat, insetMat);
 
-            var centre = new Vector3(side * DoorWidth * 0.5f, 0f, 0f);
-            GameObject panel = Box(hinge, "Panel", centre, new Vector3(DoorWidth, TopY - BottomY, 0.035f), woodMat);
-            var door = panel.AddComponent<WardrobeDoor>();
-            Text(hinge, "Arrow", centre + new Vector3(0f, 0f, 0.022f), new Vector2(DoorWidth, 0.4f), 2.2f, font).text =
-                side > 0f ? "<" : ">";
-
+            var door = hinge.gameObject.AddComponent<WardrobeDoor>();
             var so = new SerializedObject(door);
-            so.FindProperty("wardrobe").objectReferenceValue = wardrobe;
-            so.FindProperty("hinge").objectReferenceValue = hinge;
-            so.FindProperty("step").intValue = step;
-            so.FindProperty("swingAngle").floatValue = -side * 18f;
+            so.FindProperty("fold").objectReferenceValue = fold;
+            so.FindProperty("side").floatValue = side;
+            so.FindProperty("openAngle").floatValue = DoorOpen;
             so.ApplyModifiedPropertiesWithoutUndo();
+            door.Pose(1f);
+            return door;
+        }
+
+        // The pivot line is the front face, so two folded leaves lie back to back instead of inside each other.
+        private static void BuildLeaf(Transform pivot, float side, float width, Material woodMat, Material insetMat)
+        {
+            float height = DoorTop - BottomY;
+            var centre = new Vector3(width * 0.5f, 0f, side * DoorThickness * 0.5f);
+            GameObject panel = Box(pivot, "Leaf", centre, new Vector3(width, height, DoorThickness), woodMat);
+            GameObject inset = Box(pivot, "Inset", new Vector3(centre.x, 0f, -side * 0.002f),
+                new Vector3(width - 0.05f, height - 0.05f, 0.004f), insetMat);
+            Object.DestroyImmediate(panel.GetComponent<Collider>());
+            Object.DestroyImmediate(inset.GetComponent<Collider>());
         }
 
         // 3D text readable from local +Z.

@@ -16,6 +16,14 @@ namespace FriendSloppy.Audio
         public const string BatHitObject = "bat_hit_object";
         public const string Stagger = "stagger";
         public const string ItemImpact = "item_impact";
+        public const string WdTab = "wd_tab";
+        public const string WdClose = "wd_close";
+        public const string WdOpen = "wd_open";
+        public const string WdWear = "wd_wear";
+        public const string WdOff = "wd_off";
+        public const string ShopBuy = "shop_buy";
+        public const string ShopDeny = "shop_deny";
+        public const string ShopRoll = "shop_roll";
 
         private struct Def
         {
@@ -31,6 +39,14 @@ namespace FriendSloppy.Audio
             { BatHitObject, new Def { File = "bat_hit_object.wav", Volume = 0.7f } },
             { Stagger,      new Def { File = "stagger.wav",        Volume = 0.7f } },
             { ItemImpact,   new Def { File = "item_impact.wav",    Volume = 0.8f } },
+            { WdTab,       new Def { File = "wd_tab.wav",           Volume = 0.7f } },
+            { WdClose,     new Def { File = "wd_close.wav",         Volume = 0.7f } },
+            { WdOpen,      new Def { File = "wd_open.wav",          Volume = 0.7f } },
+            { WdWear,      new Def { File = "wd_wear.wav",          Volume = 0.7f } },
+            { WdOff,       new Def { File = "wd_off.wav",           Volume = 0.7f } },
+            { ShopBuy,     new Def { File = "shop_buy.wav",         Volume = 0.7f } },
+            { ShopDeny,    new Def { File = "shop_deny.wav",        Volume = 0.7f } },
+            { ShopRoll,    new Def { File = "shop_roll.wav",        Volume = 0.7f } },
         };
 
         private const float MinDistance = 2f;   // full volume up to here (m)

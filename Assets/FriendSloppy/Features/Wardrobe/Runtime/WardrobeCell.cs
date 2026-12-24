@@ -13,7 +13,7 @@ namespace FriendSloppy.Features.Wardrobe
         [SerializeField] private Transform content;     // the model goes under this
         [SerializeField] private GameObject wornMark;   // shown when the local player wears the item
         [SerializeField] private Material handMaterial; // stand-in hand under hand items
-        [SerializeField] private Vector3 fitSize = new Vector3(0.3f, 0.26f, 0.22f); // the model is scaled into this box (meters)
+        [SerializeField] private Vector3 fitSize = new Vector3(0.28f, 0.2f, 0.22f); // the model is scaled into this box (meters)
 
         private const float HandSize = 0.245f; // just inside gloves / bands (a real hand is 0.25)
 

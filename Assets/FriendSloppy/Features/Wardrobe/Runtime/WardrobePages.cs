@@ -1,39 +1,36 @@
-// Pure paging rules of the wardrobe: one page shows one slot; a slot with more items than cells continues on the next
-// page; an empty slot still gets one (empty) page; flipping wraps around.
+// Pure paging rules of the wardrobe: one category (cosmetic slot) is open at a time and has as many pages as its items
+// need (an empty one keeps one empty page); flipping wraps around inside it; selecting a category opens its first page.
+using System;
 using System.Collections.Generic;
 
 namespace FriendSloppy.Features.Wardrobe
 {
-    public readonly struct WardrobePage
+    public class WardrobePages
     {
-        public readonly int slot;  // index of the slot
-        public readonly int first; // index of the first item of this page within the slot
-        public readonly int part;  // 0-based page number within the slot
-        public readonly int parts; // pages this slot takes
+        private readonly IReadOnlyList<int> _itemCounts;
+        private readonly int _cells;
 
-        public WardrobePage(int slot, int part, int parts, int cells)
+        /// <summary>itemCounts[category] = number of items in it. cells (per page) must be at least 1.</summary>
+        public WardrobePages(IReadOnlyList<int> itemCounts, int cells)
         {
-            this.slot = slot;
-            this.part = part;
-            this.parts = parts;
-            first = part * cells;
+            _itemCounts = itemCounts;
+            _cells = cells;
         }
-    }
 
-    public static class WardrobePages
-    {
-        /// <summary>itemCounts[slot] = number of items of that slot. cells must be at least 1.</summary>
-        public static List<WardrobePage> Build(IReadOnlyList<int> itemCounts, int cells)
+        public int Category { get; private set; }
+        public int Page { get; private set; } // 0-based, within the category
+        public int PageCount => Math.Max(1, (_itemCounts[Category] + _cells - 1) / _cells);
+        public int First => Page * _cells;    // index of the page's first item within the category
+
+        public void Select(int category)
         {
-            var pages = new List<WardrobePage>();
-            for (int slot = 0; slot < itemCounts.Count; slot++)
-            {
-                int parts = itemCounts[slot] <= 0 ? 1 : (itemCounts[slot] + cells - 1) / cells;
-                for (int part = 0; part < parts; part++) pages.Add(new WardrobePage(slot, part, parts, cells));
-            }
+            if (category < 0 || category >= _itemCounts.Count) return;
 
-            return pages;
+            Category = category;
+            Page = 0;
         }
+
+        public void Flip(int step) => Page = Wrap(Page + step, PageCount);
 
         public static int Wrap(int page, int count) => count <= 0 ? 0 : (page % count + count) % count;
     }

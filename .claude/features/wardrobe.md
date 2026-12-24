@@ -4,8 +4,10 @@ Module `Assets/FriendSloppy/Features/Wardrobe` (asmdef `FriendSloppy.Features.Wa
 PlayerFeatures, VFX, Mirror, TMP). Uses only the public API of Cosmetics. Everything is free. No networking of its own.
 
 ## Behaviour
-- One page = one slot (enum order); more items than cells = further pages of that slot; an empty slot keeps one page.
-- The two open doors are the page buttons (E on `<` / `>`), wrap around.
+- One icon tab per `CosmeticSlot` (enum order) above the cells. Aiming at a tab shows the slot name; E opens page 1 of it.
+  The open tab has a gold plate with a dark icon. The wardrobe starts on the first slot.
+- 9 cells (3 x 3) per page; a slot has as many pages as it needs; an empty slot has one empty page.
+- The two open doors are the page buttons (E on `<` / `>`), wrap inside the open slot. Title: slot name + `page x / y`.
 - Aiming at an item: yellow outline + name/prompt + `PlayerCosmetics.Preview` (only you; visible in the mirror).
   Looking away, walking off or a blocked state cancels it.
 - E wears the item (synced by `PlayerCosmetics`); E on the worn item takes it off. Worn = green "WORN" plate.
@@ -14,15 +16,29 @@ PlayerFeatures, VFX, Mirror, TMP). Uses only the public API of Cosmetics. Everyt
 ## Files
 | File | Purpose |
 |---|---|
-| `Runtime/Wardrobe` | Pages, content from the catalogue at runtime, preview, wear / take off |
+| `Runtime/Wardrobe` | Tabs, pages, content from the catalogue at runtime, preview, wear / take off |
 | `Runtime/WardrobeCell` | Item model scaled into the cell (colliders removed; hand items sit on a stand-in hand), worn mark |
 | `Runtime/WardrobeDoor` | Page button with a swing |
+| `Runtime/WardrobeTab` | Category tab; `Wardrobe` clones one inactive template per slot at start |
+| `Runtime/WardrobeIcons` | White category icons drawn in code (one shape per slot) |
 | `Runtime/WardrobeInteractable` | `IInteractable` on a plain MonoBehaviour: `InteractableBase` would send hover/press commands |
-| `Runtime/WardrobePages` | Pure paging rules (tests in `Tests/Editor`) |
-| `Editor/WardrobeBuilder` | Builds the cabinet (3 x 2 cells) from primitives; sizes are constants at the top |
+| `Runtime/WardrobePages` | Pure paging state: open slot + page (tests in `Tests/Editor`) |
+| `Editor/WardrobeBuilder` | Builds the cabinet (3 x 3 cells + tab template) from primitives; sizes are constants at the top |
 
 ## Extend
 New item = new entry in `CosmeticCatalog` (no code, no scene rebuild). More cells = change `Columns` / `RowY` and rebuild.
+New slot = append to `CosmeticSlot`: its tab appears without a rebuild (tabs share `TabsWidth`), showing the first letter
+until it has an icon.
+
+Real icon art: on the scene's `Wardrobe` component set `Icons`, element = slot index (Hat 0, Clothes 1, Glasses 2,
+Necklace 3, Shoes 4, Hands 5, Face 6); a white sprite, any size (it is fitted to the tab, and tinted dark when open).
+Empty elements keep the drawn icon. A scene rebuild clears the list, so then set it in the builder too.
+
+## Traps
+- The player picks the target whose pivot is closest to the aim line, so keep tab and cell pivots apart (`TabY`).
+- 3D text built from an editor script must set `anchoredPosition3D`; `localPosition` alone is not saved reliably.
+- To replace only the wardrobe in FPSTest, call `WardrobeBuilder.Build` from a temporary editor script (do not re-run the
+  full scene builder).
 
 ## Placement (FPSTest)
 `FPSTestSceneBuilder`: `WardrobePosition`, `WardrobeYaw`. The mirror shows you straight along its normal, so the wardrobe

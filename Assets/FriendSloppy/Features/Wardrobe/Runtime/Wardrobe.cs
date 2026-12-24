@@ -1,8 +1,7 @@
-// Clothes wardrobe: one page per slot of the catalogue, look at an item to try it on (only you), E to wear / take off.
+// Clothes wardrobe: one icon tab per cosmetic slot, pages of items inside it, look at an item to try it on (only you), E to wear / take off.
 // Everything is local to this player (page, marks, preview); wearing syncs through PlayerCosmetics. Content comes from
-// the catalogue at runtime, so a new catalogue entry appears without code or scene changes. More cells = more cell
-// objects in the list. Remove: delete Features/Wardrobe and the builder lines. Docs: .claude/features/wardrobe.md
-using System;
+// the catalogue and slot list at runtime, so a new entry or slot appears without a scene rebuild. More cells = more
+// cell objects in the list. Remove: delete Features/Wardrobe and the builder lines. Docs: .claude/features/wardrobe.md
 using System.Collections.Generic;
 using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.PlayerFeatures;
@@ -17,17 +16,22 @@ namespace FriendSloppy.Features.Wardrobe
         [SerializeField] private WardrobeCell[] cells;
         [SerializeField] private Transform cellsRoot; // squeezed sideways while a page turns
         [SerializeField] private TMP_Text title;
+        [SerializeField] private WardrobeTab tabTemplate; // inactive, cloned once per slot
+        [SerializeField] private float tabsWidth = 0.98f; // meters shared by all tabs
+        [SerializeField] private Sprite[] icons;          // real art by slot index; empty = drawn icon
 
         private const float FlipTime = 0.2f;
 
         private readonly List<List<CosmeticItem>> _items = new List<List<CosmeticItem>>(); // per slot
-        private List<WardrobePage> _pages;
+        private readonly List<WardrobeTab> _tabs = new List<WardrobeTab>();
+        private WardrobePages _pages;
         private PlayerCosmetics _player; // the local player, null until spawned
         private WardrobeCell _hovered;
         private float _flipped = FlipTime;
 
-        public int Page { get; private set; }
-        public int PageCount => _pages?.Count ?? 0;
+        public CosmeticSlot Category => (CosmeticSlot)(_pages?.Category ?? 0);
+        public int Page => _pages?.Page ?? 0; // within the category
+        public int PageCount => _pages?.PageCount ?? 0;
 
         private void Start()
         {
@@ -38,7 +42,8 @@ namespace FriendSloppy.Features.Wardrobe
                 counts[slot] = _items[slot].Count;
             }
 
-            _pages = WardrobePages.Build(counts, cells.Length);
+            _pages = new WardrobePages(counts, cells.Length);
+            BuildTabs();
             ShowPage();
         }
 
@@ -69,9 +74,18 @@ namespace FriendSloppy.Features.Wardrobe
 
         public void Flip(int step)
         {
-            if (PageCount == 0) return;
+            if (_pages == null) return;
 
-            Page = WardrobePages.Wrap(Page + step, PageCount);
+            _pages.Flip(step);
+            _flipped = 0f;
+            ShowPage();
+        }
+
+        public void Select(CosmeticSlot slot)
+        {
+            if (_pages == null) return;
+
+            _pages.Select((int)slot);
             _flipped = 0f;
             ShowPage();
         }
@@ -110,19 +124,30 @@ namespace FriendSloppy.Features.Wardrobe
             if (hovered != null) _player.Preview(hovered.Item.slot, hovered.Item.id);
         }
 
+        private void BuildTabs()
+        {
+            float width = tabsWidth / CosmeticLook.SlotCount;
+            for (int slot = 0; slot < CosmeticLook.SlotCount; slot++)
+            {
+                WardrobeTab tab = Instantiate(tabTemplate, tabTemplate.transform.parent);
+                // The viewer looks against +Z, so their left is local +X.
+                tab.transform.localPosition += Vector3.right * (((CosmeticLook.SlotCount - 1) * 0.5f - slot) * width);
+                tab.gameObject.SetActive(true);
+
+                Sprite icon = icons != null && slot < icons.Length ? icons[slot] : null;
+                tab.Setup((CosmeticSlot)slot, width, icon != null ? icon : WardrobeIcons.Get((CosmeticSlot)slot));
+                _tabs.Add(tab);
+            }
+        }
+
         private void ShowPage()
         {
-            WardrobePage page = _pages[Page];
-            List<CosmeticItem> items = _items[page.slot];
+            List<CosmeticItem> items = _items[_pages.Category];
             for (int i = 0; i < cells.Length; i++)
-                cells[i].Show(page.first + i < items.Count ? items[page.first + i] : null);
+                cells[i].Show(_pages.First + i < items.Count ? items[_pages.First + i] : null);
 
-            if (title != null)
-            {
-                string slotName = Enum.GetName(typeof(CosmeticSlot), page.slot);
-                if (page.parts > 1) slotName += $" {page.part + 1}/{page.parts}";
-                title.text = $"{slotName}\n<size=55%>page {Page + 1} / {PageCount}</size>";
-            }
+            foreach (WardrobeTab tab in _tabs) tab.SetSelected(tab.Slot == Category);
+            if (title != null) title.text = $"{Category}\n<size=55%>page {Page + 1} / {PageCount}</size>";
 
             RefreshWorn();
         }

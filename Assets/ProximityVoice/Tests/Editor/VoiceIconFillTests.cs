@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using ProximityVoice.Icons;
 using UnityEngine;
 
 namespace ProximityVoice.Tests

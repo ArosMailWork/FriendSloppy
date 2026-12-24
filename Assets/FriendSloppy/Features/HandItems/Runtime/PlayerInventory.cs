@@ -15,7 +15,7 @@ using FriendSloppy.PlayerFeatures;
 
 namespace FriendSloppy.Features.HandItems
 {
-    public class PlayerInventory : NetworkBehaviour, IPlayerFeature, IThrowCharge
+    public class PlayerInventory : NetworkBehaviour, IPlayerFeature, IThrowCharge, IRightHandClaim
     {
         public event Action<Item> OnClientItemPickup;
         public event Action<float, Item> OnClientItemThrown;

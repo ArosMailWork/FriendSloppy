@@ -29,6 +29,9 @@ E on target: IInteractable.OnInteract -> CmdOnInteract(playerInteract)
 ```
 Hover/hold commands follow the same pattern (`CmdOnHover`, `CmdOnHold`...). `PlayerInteract` stays a `NetworkBehaviour` because commands send it to the server.
 
+## Press reach (visual)
+On a press of anything with `PlaysPressAnimation`, `PlayerInteract` reaches a free hand to the aim hit point ([hands.md](hands.md)): at once locally, `CmdReach` -> `RpcReach` for the others (server drops points farther than 10 m). Right hand; left one while an item is held; none while the hands are claimed by something else.
+
 ## Prefab setup
 - Player: add `PlayerInteract` (set `raycastLayer`) to the root or a child; add `PlayerHandButtonAnimation` (optional). Controller untouched.
 - Door: root object with `NetworkIdentity`, `Door`, a (non-trigger) collider on the object the player aims at; set `Hinge` (child whose pivot is the hinge edge; empty = the object itself), `Axis`, `Open Angle`. Register the prefab for spawning if spawned at runtime; scene objects need the NetworkIdentity only.

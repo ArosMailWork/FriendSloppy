@@ -27,6 +27,7 @@ namespace FriendSloppy.Features.Interact
         private PlayerContext _context;
         private Camera _camera;
         private float _holdInteractTimer;
+        private Vector3 _targetPoint; // where the aim ray touched the target
         private bool _hasHold;
 
         /// <summary>Raised when the targeted interactable (or its data) changes; null means nothing is targeted.</summary>
@@ -126,6 +127,8 @@ namespace FriendSloppy.Features.Interact
                     {
                         bestAngle = angle;
                         bestInteractable = interactable;
+                        // distance 0 = the sphere started inside the collider and the hit has no point
+                        _targetPoint = hit.distance > 0f ? hit.point : hit.transform.position;
                     }
                 }
 
@@ -219,8 +222,32 @@ namespace FriendSloppy.Features.Interact
                 OnWorldObjectInteracted?.Invoke(targetBehaviour.transform);
             }
 
+            ReachForTarget();
+
             TargetInteractable?.OnInteract(this);
         }
+
+        // Purely visual: a free hand touches the pressed thing, on this screen at once and on the others through the server.
+        private void ReachForTarget()
+        {
+            object owner = _context.HandsOwner;
+            if (owner != null && owner is not IRightHandClaim) return; // grabbing, emoting...
+            if (TargetInteractable is InteractableBase pressed && !pressed.PlaysPressAnimation) return;
+
+            bool leftHand = owner != null;
+            IHandReach hands = _context.Get<IHandReach>();
+            if (hands != null && hands.Reach(_targetPoint, leftHand)) CmdReach(_targetPoint, leftHand);
+        }
+
+        [Command]
+        private void CmdReach(Vector3 point, bool leftHand)
+        {
+            if ((point - transform.position).sqrMagnitude > 100f) return; // nothing is pressed from 10 m away
+            RpcReach(point, leftHand);
+        }
+
+        [ClientRpc(includeOwner = false)]
+        private void RpcReach(Vector3 point, bool leftHand) => _context?.Get<IHandReach>()?.Reach(point, leftHand);
 
         private void ResetInteract()
         {

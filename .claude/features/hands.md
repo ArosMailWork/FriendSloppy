@@ -69,3 +69,7 @@ every property you touch for the whole clip; never add scale curves) -> `hands.P
 
 ## Remove
 Delete `Features/Hands/`, the `HandsAssetBuilder` lines in `FPSTestSceneBuilder` (+ asmdef refs) and the Hands instance on the prefab.
+
+## Press reach
+`IHandReach.Reach(worldPoint, leftHand)` (`PlayerFeatures`, implemented by `PlayerHands`): the hand goes to the point and back in 0.3 s (`HandReach`: pure timing and arm-length clamp, tests in `Hands/Tests`). Position only, never scale. `HandMotion` fields `shoulder`, `armLength` 1.2 m, `handRadius` 0.1 m. Refused during a gesture, or for the right hand mid-swing; stagger, grab or a gesture cancels it. A hands-lock owner marked `IRightHandClaim` (held item) leaves the left hand free.
+Tested 2026-12-24, LAN both ways on one PC: hand moved about 0.5 m on the own screen and on the other player's, left hand when holding an item, right when empty, scale unchanged.

@@ -7,7 +7,7 @@ using UnityEngine;
 namespace FriendSloppy.Features.Hands
 {
     [RequireComponent(typeof(Animator))]
-    public class PlayerHands : MonoBehaviour, IPlayerFeature, IHandSwing
+    public class PlayerHands : MonoBehaviour, IPlayerFeature, IHandSwing, IHandReach
     {
         [Header("References")]
         [SerializeField] private Transform leftHand;  // Hand_L
@@ -91,11 +91,20 @@ namespace FriendSloppy.Features.Hands
             return true;
         }
 
+        public bool Reach(Vector3 worldPoint, bool leftHand)
+        {
+            if (!enabled || _motion == null || IsGesturePlaying || (!leftHand && _motion.RightHandSwinging)) return false;
+
+            _motion.StartReach(worldPoint, leftHand);
+            return true;
+        }
+
         /// <summary>Plays the clip once on the hands (restarts if one is playing). Returns false when clip is null or the feature is off.</summary>
         public bool PlayGesture(AnimationClip clip)
         {
             if (clip == null || !enabled || _override == null) return false;
 
+            if (_motion != null) _motion.StopReach(); // a gesture wins
             _override[placeholderClip] = clip;
             _animator.ResetTrigger(StopTrigger);
             _animator.SetTrigger(GestureTrigger);
@@ -144,6 +153,10 @@ namespace FriendSloppy.Features.Hands
         private void Update()
         {
             if (_ctx == null) return;
+
+            // Stagger and grabbing win over a press reach.
+            if (_motion != null && _motion.IsReaching &&
+                (_ctx.IsActionBlocked || (_ctx.HandsBusy && !(_ctx.HandsOwner is IRightHandClaim)))) _motion.StopReach();
 
             if (!IsGesturePlaying) return;
 

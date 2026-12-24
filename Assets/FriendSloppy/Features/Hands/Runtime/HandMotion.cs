@@ -78,6 +78,27 @@ namespace FriendSloppy.Features.Hands
         private Vector3 _swingPos;                       // right hand only, set by SetSwingOffset
         private Quaternion _swingRot = Quaternion.identity;
 
+        [Header("Press reach")]
+        [SerializeField] private Vector3 shoulder = new Vector3(0.25f, -0.3f, 0f); // right shoulder in view space, mirrored for the left (m)
+        [SerializeField] private float armLength = 1.2f;    // farthest the hand gets from the shoulder (m)
+        [SerializeField] private float handRadius = 0.1f;   // the hand stops this far before the surface (m)
+
+        private Vector3 _reachPoint;                        // world space
+        private int _reachHand = -1;                        // -1 = not reaching
+        private float _reachStart;
+
+        public bool IsReaching => _reachHand >= 0;
+        public bool RightHandSwinging => _swingPos != Vector3.zero || _swingRot != Quaternion.identity;
+
+        public void StartReach(Vector3 worldPoint, bool leftHand)
+        {
+            _reachPoint = worldPoint;
+            _reachHand = leftHand ? 0 : 1;
+            _reachStart = Time.time;
+        }
+
+        public void StopReach() => _reachHand = -1;
+
         public void Init(PlayerHands hands, Transform root)
         {
             _hands = hands;
@@ -210,9 +231,27 @@ namespace FriendSloppy.Features.Hands
 
             _offsetRot[i] = Quaternion.Euler(rot);
             if (i == 1) { pos += _swingPos; _offsetRot[i] *= _swingRot; }
+            if (i == _reachHand) pos = Reach(i, basePos, pos);
             _offsetPos[i] = pos;
             h.localPosition = _writtenPos[i] = basePos + pos;
             h.localRotation = _writtenRot[i] = baseRot * _offsetRot[i];
+        }
+
+        // Blends this hand's offset toward the pressed point (hand space = this transform, whose origin is the eye).
+        private Vector3 Reach(int i, Vector3 basePos, Vector3 offset)
+        {
+            float time = Time.time - _reachStart;
+            if (time >= HandReach.Duration || (i == 1 && RightHandSwinging))
+            {
+                _reachHand = -1;
+                return offset;
+            }
+
+            Vector3 target = _hand[i].parent.InverseTransformPoint(_reachPoint);
+            target -= target.normalized * handRadius;
+            Vector3 from = new Vector3(i == 0 ? -shoulder.x : shoulder.x, shoulder.y, shoulder.z);
+            target = HandReach.Clamp(from, target, armLength);
+            return Vector3.Lerp(offset, target - basePos, HandReach.Weight(time));
         }
     }
 }

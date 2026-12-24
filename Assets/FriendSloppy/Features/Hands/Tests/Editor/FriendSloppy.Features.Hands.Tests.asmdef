@@ -1,0 +1,14 @@
+{
+    "name": "FriendSloppy.Features.Hands.Tests",
+    "rootNamespace": "FriendSloppy.Features.Hands.Tests",
+    "references": [
+        "FriendSloppy.Features.Hands",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "overrideReferences": true,
+    "precompiledReferences": [ "nunit.framework.dll" ],
+    "autoReferenced": false,
+    "defineConstraints": [ "UNITY_INCLUDE_TESTS" ]
+}

@@ -47,6 +47,7 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 | `VoiceSpatial` | pure distance and ear gains |
 | `FmodVoiceOutput` | `IAudioOutput` (UniVoice) + nested `Factory : IAudioOutputFactory`. One per remote peer |
 | `FmodVoicePlayback` | FMOD user stream per peer (2D; decode buffer = 2 mixer blocks, min 2048 samples, `StreamBufferSamples`; smaller than the mixer block = crackle, even with all voice options off), shared `Voice` group with limiter, applies `VoiceSpatial` every frame |
+| `FmodVoicePlayback` | FMOD user stream per peer (2D), shared `Voice` group with limiter (your own monitored voice: group `OwnVoice`), applies `VoiceSpatial` every frame |
 | `VoicePlayer` | `NetworkBehaviour` on the player prefab: server-set `voicePeerId` SyncVar, FX preset SyncVar, global flag, `CmdRequestFx` |
 | `VoiceFxPreset` / `VoiceFxChain` | DSP preset ScriptableObject / applies DSPs to a channel |
 | `VoiceSettings` | serialised settings (input mode, mic, gain trim, noise suppression, echo cancellation, auto volume, gate threshold, voice volume, mute self) |
@@ -109,10 +110,10 @@ Target loudness: `VoiceCaptureChain.TargetLoudness` = -16 LUFS (BS.1770), one co
 ## Limitations / notes
 
 - **Codec**: native libopus, "audio" application, voice signal, 64 kbit/s VBR, in-band FEC (10 % expected loss), which makes it run in hybrid mode; packets about 115 bytes, buffer limit 1100. Fallback when `opus.dll` cannot load: Concentus, CELT only (its SILK *encoder* distorts speech), no FEC to send; its decoder reads native packets and FEC correctly, so both kinds of player hear each other (`VoiceCodecTests`). Builds older than this one have not been tested against it: everyone uses the same build.
-- Echo cancellation (on by default) removes only the voices of other players: `VoiceReference` taps the FMOD `Voice` group after its limiter. Game sounds from the speakers are not removed. Tested with synthetic echo only, not with real speakers in a room. WebRTC's noise suppressor is off (measured worse after it than RNNoise alone).
+- Echo cancellation (on by default) removes only the voices of other players (never your own "hear my voice"): `VoiceReference` taps the FMOD `Voice` group after its limiter. Game sounds from the speakers are not removed. Tested with synthetic echo only, not with real speakers in a room. WebRTC's noise suppressor is off (measured worse after it than RNNoise alone).
 - LAN tests: a client that joins in the same instant the host starts is missed by UniVoice's server (it subscribes one frame after hosting). Not reachable by a person; join a few seconds later in scripts.
 - UniVoice's server relays to all clients (mute/deafen/tag filtering only, no distance culling) and trusts the sender id written by the client in the message (spoofable by a malicious client). Fix would need an embedded package change.
-- "Hear my voice" (`VoiceChatManager.HearSelf`): second `FmodVoicePlayback`, 2D, processed frames through its own encoder and jitter buffer; any talk mode, no lobby needed, never sends.
+- "Hear my voice" (`VoiceChatManager.HearSelf`): second `FmodVoicePlayback`, 2D, processed frames through its own encoder and jitter buffer; any talk mode, no lobby needed, never sends. It plays on its own FMOD group `OwnVoice` (voice volume applies, DSPs added to `VoiceGroup` do not), which `VoiceReference` does not tap: with it in the echo reference the canceller removed the live voice (measured: 33-60 % of speech frames more than 10 dB down, crackle at sentence ends). So on loudspeakers the monitored voice is not cancelled and can echo or howl: use headphones.
 - FX DSPs sit on the mono channel, before the ear gains.
 
 ## Host greeting

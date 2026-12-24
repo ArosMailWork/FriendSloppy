@@ -9,3 +9,4 @@
 - A few Opus silence frames end each sentence; the media clock counts every microphone frame.
 - Receive side: audio that piles up is played off instead of rebuilt from redundancy; volume above 100 % is limited cleanly.
 - Fixed crackle and break-up of every played voice (mic test and other players): the FMOD stream buffer (960 samples) was smaller than the mixer block (1024). It is now two mixer blocks, at least 2048, and the jitter delay covers one read (about 60 ms minimum).
+- "Hear my voice" no longer makes the echo canceller cut your own voice.

@@ -10,6 +10,7 @@ namespace ProximityVoice
     /// <summary>
     /// Plays ONE remote speaker through FMOD Core: Opus packets (fed from UniVoice) -> jitter buffer -> FMOD user
     /// stream sound (pcmreadcallback) on the shared "Voice" channel group -> optional DSP chain.
+    /// The one that plays your own voice back uses a group of its own, outside the echo canceller's reference.
     /// Everything except the PCM read callback runs on the Unity main thread.
     /// </summary>
     public sealed class FmodVoicePlayback : IDisposable
@@ -20,11 +21,12 @@ namespace ProximityVoice
         const float InaudibleVolume = 0.0001f;
 
         static ChannelGroup voiceGroup;
+        static ChannelGroup ownGroup; // hear-yourself: not tapped, or the echo canceller would remove your live voice
         static DSP limiter;
         static float groupVolume = 1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { voiceGroup = default; limiter = default; groupVolume = 1f; }
+        static void ResetStatics() { voiceGroup = ownGroup = default; limiter = default; groupVolume = 1f; }
 
         public static bool IsFmodReady => RuntimeManager.IsInitialized;
 
@@ -44,10 +46,25 @@ namespace ProximityVoice
             }
         }
 
+        // No group limiter: it holds one voice only, which the jitter buffer already limits.
+        static ChannelGroup OwnGroup
+        {
+            get
+            {
+                if (!ownGroup.hasHandle() && IsFmodReady)
+                {
+                    RuntimeManager.CoreSystem.createChannelGroup("OwnVoice", out ownGroup);
+                    ownGroup.setVolume(Mathf.Clamp(groupVolume, InaudibleVolume, 1f));
+                }
+                return ownGroup;
+            }
+        }
+
         public static void SetGroupVolume(float volume)
         {
             groupVolume = volume;
             if (voiceGroup.hasHandle()) voiceGroup.setVolume(Mathf.Clamp(volume, InaudibleVolume, 1f)); // above 1: see Place
+            if (ownGroup.hasHandle()) ownGroup.setVolume(Mathf.Clamp(volume, InaudibleVolume, 1f));
         }
 
         // Several loud speakers at once must not clip. (One boosted voice is limited before it gets here.)
@@ -58,7 +75,7 @@ namespace ProximityVoice
             voiceGroup.addDSP(CHANNELCONTROL_DSP_INDEX.HEAD, limiter);
         }
 
-        /// <summary>Releases the shared group (call when the manager is destroyed).</summary>
+        /// <summary>Releases the shared groups (call when the manager is destroyed).</summary>
         public static void ReleaseGroup()
         {
             if (voiceGroup.hasHandle())
@@ -69,6 +86,8 @@ namespace ProximityVoice
             }
             limiter = default;
             voiceGroup = default;
+            if (ownGroup.hasHandle()) ownGroup.release();
+            ownGroup = default;
         }
 
         // ---- PCM read callback (FMOD mixer thread!) -------------------------------------------------------------
@@ -109,6 +128,10 @@ namespace ProximityVoice
         readonly VoiceFxChain fx = new VoiceFxChain();
         readonly VoiceJitterBuffer jitter = new VoiceJitterBuffer();
         float[] callbackScratch = new float[2048];
+        readonly bool ownVoice;
+
+        public FmodVoicePlayback() { }
+        internal FmodVoicePlayback(bool ownVoice) => this.ownVoice = ownVoice;
 
         GCHandle selfHandle;
         Sound sound;
@@ -196,7 +219,7 @@ namespace ProximityVoice
         bool StartStream()
         {
             FMOD.System core = RuntimeManager.CoreSystem;
-            ChannelGroup group = VoiceGroup;
+            ChannelGroup group = ownVoice ? OwnGroup : VoiceGroup;
             if (!group.hasHandle()) return false;
 
             selfHandle = GCHandle.Alloc(this);

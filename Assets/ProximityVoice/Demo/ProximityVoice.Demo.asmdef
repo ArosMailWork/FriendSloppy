@@ -1,0 +1,31 @@
+{
+    "name": "ProximityVoice.Demo",
+    "rootNamespace": "ProximityVoice.Demo",
+    "references": [
+        "ProximityVoice",
+        "ProximityVoice.Icons",
+        "Mirror",
+        "Mirror.Components",
+        "Mirror.Transports",
+        "FMODUnity",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "PROXIMITYVOICE_UNIVOICE",
+        "MIRROR"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.adrenak.univoice",
+            "expression": "",
+            "define": "PROXIMITYVOICE_UNIVOICE"
+        }
+    ],
+    "noEngineReferences": false
+}

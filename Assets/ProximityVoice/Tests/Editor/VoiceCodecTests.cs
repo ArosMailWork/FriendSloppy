@@ -36,6 +36,47 @@ namespace ProximityVoice.Tests
             Assert.That(VoiceSignals.Db(heard) - VoiceSignals.Db(spoken), Is.InRange(-1f, 1f));
         }
 
+        static AudioFrame Mic(long timestamp, float value)
+        {
+            var samples = new float[960];
+            for (int i = 0; i < 960; i++) samples[i] = value * (float)Math.Sin(i * 0.05);
+            var bytes = new byte[960 * 4];
+            Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
+            return new AudioFrame { timestamp = timestamp, frequency = 48000, channelCount = 1, samples = bytes };
+        }
+
+        static AudioFrame Closed(long timestamp) => new TalkFilter(() => false).Run(Mic(timestamp, 0.3f));
+
+        [Test]
+        public void SpeechEndsWithSilenceFramesAndThenNothing()
+        {
+            var encoder = new VoiceCodec.EncodeFilter();
+            IVoiceDecoder decoder = VoiceCodec.CreateDecoder();
+            var pcm = new float[960];
+            long frame = TimeSpan.TicksPerMillisecond * 20;
+            for (int i = 0; i < 10; i++) decoder.Decode(encoder.Run(Mic(1000 + i * frame, 0.3f)).samples, pcm, 960, false);
+            int sent = 0;
+            for (int i = 10; i < 30; i++)
+            {
+                AudioFrame packet = encoder.Run(Closed(1000 + i * frame));
+                if (packet.samples.Length == 0) continue;
+                sent++;
+                decoder.Decode(packet.samples, pcm, 960, false);
+            }
+            Assert.That(sent, Is.EqualTo(VoiceCodec.EncodeFilter.SilenceFrames));
+            Assert.That(VoiceSignals.Db(pcm), Is.LessThan(-60f), "the receiver ends in silence");
+        }
+
+        // Frames arrive in bursts and the gate closes briefly: the stamps still follow the microphone, not the arrival.
+        [Test]
+        public void MediaClockCountsUnsentFramesToo()
+        {
+            var encoder = new VoiceCodec.EncodeFilter();
+            long frame = TimeSpan.TicksPerMillisecond * 20, first = encoder.Run(Mic(1000, 0.3f)).timestamp;
+            for (int i = 1; i < 12; i++) encoder.Run(Closed(1000 + i / 2 * 2 * frame));
+            Assert.That(encoder.Run(Mic(1000 + 12 * frame, 0.3f)).timestamp - first, Is.EqualTo(12 * frame));
+        }
+
         // Every tenth packet is lost: the next one must bring it back, not just hide it.
         [TestCase(false)]
         [TestCase(true)]

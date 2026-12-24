@@ -36,7 +36,7 @@ namespace ProximityVoice
                 if (!voiceGroup.hasHandle() && IsFmodReady)
                 {
                     RuntimeManager.CoreSystem.createChannelGroup("Voice", out voiceGroup);
-                    voiceGroup.setVolume(Mathf.Max(groupVolume, InaudibleVolume));
+                    voiceGroup.setVolume(Mathf.Clamp(groupVolume, InaudibleVolume, 1f));
                     AddLimiter();
                     VoiceReference.Attach(voiceGroup); // after the limiter: exactly what is played
                 }
@@ -47,10 +47,10 @@ namespace ProximityVoice
         public static void SetGroupVolume(float volume)
         {
             groupVolume = volume;
-            if (voiceGroup.hasHandle()) voiceGroup.setVolume(Mathf.Max(volume, InaudibleVolume));
+            if (voiceGroup.hasHandle()) voiceGroup.setVolume(Mathf.Clamp(volume, InaudibleVolume, 1f)); // above 1: see Place
         }
 
-        // Several loud speakers at once (or voice volume above 100 %) must not clip.
+        // Several loud speakers at once must not clip. (One boosted voice is limited before it gets here.)
         static void AddLimiter()
         {
             if (RuntimeManager.CoreSystem.createDSPByType(DSP_TYPE.LIMITER, out limiter) != RESULT.OK) return;
@@ -89,11 +89,19 @@ namespace ProximityVoice
                 int wanted = (int)(dataLen / sizeof(float));
                 if (self.callbackScratch.Length < wanted) self.callbackScratch = new float[wanted]; // rare, grows once
                 self.jitter.Read(self.callbackScratch, wanted, DateTime.UtcNow.Ticks);
-                self.blockLevel = MicLevelMeter.Loudness(new ReadOnlySpan<float>(self.callbackScratch, 0, wanted));
+                self.blockLevel = Meter(self.callbackScratch, wanted, self.jitter.Gain);
                 Marshal.Copy(self.callbackScratch, 0, data, wanted);
             }
             catch (Exception) { /* never let managed exceptions cross into native FMOD */ }
             return RESULT.OK;
+        }
+
+        // The meter shows the voice as it was sent, without the boost.
+        static float Meter(float[] samples, int count, float boost)
+        {
+            float sum = 0f;
+            for (int i = 0; i < count; i++) sum += samples[i] * samples[i];
+            return MicLevelMeter.FromRms(Mathf.Sqrt(sum / count) / boost);
         }
 
         // ---- instance ---------------------------------------------------------------------------------------------
@@ -179,7 +187,10 @@ namespace ProximityVoice
                 }
             }
             channel.setMixLevelsOutput(left, right, 0f, 0f, 0f, 0f, 0f, 0f);
-            channel.setVolume(Mathf.Max(volume, InaudibleVolume));
+            // FMOD only turns down; what goes above 100 % is amplified and limited by the jitter buffer.
+            volume *= Mathf.Max(groupVolume, 1f);
+            jitter.Gain = Mathf.Max(volume, 1f);
+            channel.setVolume(Mathf.Clamp(volume, InaudibleVolume, 1f));
         }
 
         bool StartStream()

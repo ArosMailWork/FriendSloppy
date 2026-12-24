@@ -71,7 +71,7 @@ namespace ProximityVoice
         }
 
         /// <summary>UniVoice input filter: 48 kHz mono float frame in, one Opus packet out. The frame timestamp becomes a
-        /// media clock (start of the talk burst + samples sent), so the receiver can tell lost audio from silence. A frame
+        /// media clock (counts every microphone frame, sent or not), so the receiver can tell lost audio from silence. A frame
         /// without samples (mic closed) ends the burst with <see cref="SilenceFrames"/> frames of silence, then nothing.</summary>
         public sealed class EncodeFilter : IAudioFilter
         {
@@ -80,6 +80,8 @@ namespace ProximityVoice
             float[] samples = new float[VoiceCaptureChain.FrameSize];
             long clock;
             int tail; // silence frames still to send
+
+            static readonly byte[] Silence = { 0xF8, 0xFF, 0xFE }; // Opus: 20 ms of nothing
 
             /// <summary>Sent after speech, as Discord does, so the receiver's decoder fades out instead of guessing.</summary>
             public const int SilenceFrames = 5;
@@ -96,21 +98,30 @@ namespace ProximityVoice
                 }
                 else
                 {
-                    if (tail == 0) return input;
-                    tail--;
-                    // Silence is encoded, not faked: it carries the last milliseconds still inside the encoder.
+                    if (tail == 0)
+                    {
+                        clock += VoiceCaptureChain.FrameSize * TimeSpan.TicksPerSecond / SampleRate; // unsent time passes too
+                        return input;
+                    }
+                    // The first one is encoded: it carries the last milliseconds still inside the encoder.
+                    if (tail-- < SilenceFrames) return Packet(input.timestamp, (byte[])Silence.Clone(), VoiceCaptureChain.FrameSize);
                     count = VoiceCaptureChain.FrameSize;
                     Array.Clear(samples, 0, count);
                 }
                 int bytes = encoder.Encode(samples, count, packet);
+                var data = new byte[bytes];
+                Array.Copy(packet, data, bytes);
+                return Packet(input.timestamp, data, count);
+            }
 
+            AudioFrame Packet(long timestamp, byte[] data, int count)
+            {
                 long duration = count * TimeSpan.TicksPerSecond / SampleRate;
-                if (input.timestamp - clock > TimeSpan.TicksPerSecond / 4) clock = input.timestamp; // new burst
+                // Timestamps arrive in bursts (once per rendered frame): only a real break in the microphone moves the clock.
+                if (timestamp - clock > TimeSpan.TicksPerSecond) clock = timestamp;
                 long stamp = clock;
                 clock += duration;
 
-                var data = new byte[bytes];
-                Array.Copy(packet, data, bytes);
                 return new AudioFrame { timestamp = stamp, frequency = SampleRate, channelCount = 1, samples = data };
             }
         }

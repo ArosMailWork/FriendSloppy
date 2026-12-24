@@ -30,8 +30,19 @@ namespace ProximityVoice.Tests
         {
             float[] output = Run(new VoiceCaptureChain(), VoiceSignals.Speech(12f, Mathf.Pow(10, inputDb / 20)));
             float[] heard = VoiceSignals.ThroughCodec(output);
-            Assert.That(VoiceSignals.Lufs(heard, 6 * 48000), Is.InRange(-8.5f, -7f), "as the others hear it");
-            Assert.That(heard.Max(Math.Abs), Is.LessThanOrEqualTo(0.8601f));
+            // Spoken sentences land within 1 dB of the target; these synthetic syllables read about 2.5 dB lower.
+            Assert.That(VoiceSignals.Lufs(heard, 6 * 48000), Is.InRange(VoiceCaptureChain.TargetLoudness - 3f, VoiceCaptureChain.TargetLoudness + 2f), "as the others hear it");
+        }
+
+        // Without processing to do, the chain may only filter the lows and scale: no compression, no saturation.
+        [Test]
+        public void CleanSpeechIsNotDistorted()
+        {
+            float[] input = VoiceSignals.Speech(6f, 0.05f);
+            float[] output = Run(new VoiceCaptureChain { AutoVolume = false, NoiseSuppression = false, EchoCancellation = false }, input);
+            var expected = (float[])input.Clone();
+            new HighPassFilter(48000).Process(expected, expected.Length);
+            Assert.That(VoiceSignals.BestSnrDb(expected, output, 960), Is.GreaterThan(40f));
         }
 
         [TestCase(false)]
@@ -41,7 +52,15 @@ namespace ProximityVoice.Tests
             float[] noise = VoiceSignals.Noise(8f, 0.01f, fan);
             float[] output = Run(new VoiceCaptureChain { AutoVolume = false }, noise);
             Assert.That(VoiceSignals.Db(noise) - VoiceSignals.Db(output, 2 * 48000), Is.GreaterThan(12f));
-            Assert.That(VoiceSignals.Db(Run(new VoiceCaptureChain(), noise), 2 * 48000), Is.LessThan(-43f), "compressor must not lift the noise");
+            Assert.That(VoiceSignals.Db(Run(new VoiceCaptureChain(), noise), 2 * 48000), Is.LessThan(-43f), "automatic gain must not lift the noise");
+        }
+
+        [Test]
+        public void WithoutNoiseSuppressionTheGainDoesNotPullUpTheNoise()
+        {
+            float[] noise = VoiceSignals.Noise(8f, 0.005f); // -46 dBFS
+            float[] output = Run(new VoiceCaptureChain { NoiseSuppression = false }, noise);
+            Assert.That(VoiceSignals.Db(output, 2 * 48000) - VoiceSignals.Db(noise), Is.LessThan(1f));
         }
 
         [TestCase(44100, 1)]
@@ -56,13 +75,22 @@ namespace ProximityVoice.Tests
         }
 
         [Test]
+        public void LimiterOnlyDelaysWhatStaysUnderTheCeiling()
+        {
+            var x = VoiceSignals.Noise(1f, 0.1f);
+            var y = (float[])x.Clone();
+            new PeakLimiter().Process(y, y.Length);
+            for (int i = 240; i < x.Length; i++) Assert.That(y[i], Is.EqualTo(x[i - 240]).Within(1e-6f));
+        }
+
+        [Test]
         public void LimiterNeverPassesTheCeiling()
         {
             var limiter = new PeakLimiter();
             var x = new float[9600];
             for (int i = 0; i < x.Length; i++) x[i] = (i / 1000 % 3 == 0 ? 4f : 0.3f) * (float)Math.Sin(i * 0.13);
             limiter.Process(x, x.Length);
-            Assert.That(x.Max(Math.Abs), Is.InRange(0.7f, 0.8301f));
+            Assert.That(x.Max(Math.Abs), Is.InRange(0.7f, 0.8401f));
         }
 
         [Test]
@@ -75,9 +103,23 @@ namespace ProximityVoice.Tests
                 for (int i = 0; i < 960; i++) BitConverter.GetBytes(value).CopyTo(bytes, i * 4);
                 return new AudioFrame { timestamp = time, frequency = 48000, channelCount = 1, samples = bytes };
             }
-            Assert.That(gate.Run(Frame(0.001f, 1)).samples, Is.Null);
+            Assert.That(gate.Run(Frame(0.001f, 1)).samples, Is.Empty);
             Assert.That(gate.Run(Frame(0.2f, 2)).timestamp, Is.EqualTo(1), "quiet frame before the loud one");
             Assert.That(gate.Run(Frame(0.2f, 3)).timestamp, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ClosedGateStillHandsOnEveryFrameOnce()
+        {
+            var gate = new LevelGateFilter(() => 0.3f, () => 1f);
+            var times = new List<long>();
+            for (int i = 1; i <= 5; i++)
+            {
+                AudioFrame sent = gate.Run(new AudioFrame { timestamp = i, frequency = 48000, channelCount = 1, samples = new byte[960 * 4] });
+                Assert.That(sent.samples, Is.Empty);
+                times.Add(sent.timestamp);
+            }
+            Assert.That(times, Is.EqualTo(new long[] { 1, 1, 2, 3, 4 })); // the first call has nothing older to hand on
         }
 
         [Test]

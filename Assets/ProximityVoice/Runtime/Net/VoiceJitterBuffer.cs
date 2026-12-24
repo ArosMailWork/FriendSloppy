@@ -15,6 +15,7 @@ namespace ProximityVoice
         const int HistorySize = 150;      // packets the delay estimate looks back over (3 s)
         const int MaxConcealed = 3;       // concealed frames in a row before going silent
         const int MaxExcessMs = 60;       // this much above the target delay: skip a frame to catch up
+        const int MaxQueueMs = 1000;      // hard limit; below it a pile-up is played off by blending frames together
         const int BurstGap = 10;          // a hole of more frames than this is a new talk burst
         const int Fade = 240;             // 5 ms fade after silence
         const float MaxStretch = 0.005f;  // largest speed change (0.5 % is not heard as a pitch change)
@@ -34,6 +35,11 @@ namespace ProximityVoice
         float queuedMs, speed = 1f, phase = 1f;
         float s0, s1, s2, s3; // the last four samples, for reading between them
         float level; // gain at the end of the last output; below 1 the next real audio ramps up from it
+        float applied = 1f; // <see cref="Gain"/> at the end of the last decoded block
+
+        /// <summary>Boost above 100 % (1 = none). Applied here, in front of the limiter, so a boosted voice is turned down
+        /// cleanly at its peaks instead of distorting later.</summary>
+        public volatile float Gain = 1f;
 
         /// <summary>Delay currently aimed for.</summary>
         public int TargetDelayMs { get; private set; } = MinDelayMs;
@@ -59,7 +65,11 @@ namespace ProximityVoice
                 if (playing && timestamp < expected) return; // its turn has passed
                 if (queue.Count == 0 && !playing) waitingSince = now;
                 queue[timestamp] = packet;
-                while (queue.Count * 20 > MaxDelayMs + MaxExcessMs) queue.RemoveAt(0);
+                while (queue.Count * 20 > MaxQueueMs)
+                {
+                    queue.RemoveAt(0);
+                    if (playing) expected = queue.Keys[0]; // dropped on purpose: not to be rebuilt as a lost one
+                }
             }
         }
 
@@ -81,6 +91,7 @@ namespace ProximityVoice
                                 level = s0 = s1 = s2 = s3 = 0f;
                                 return;
                             }
+                            Boost();
                             limiter.Process(pcm, pcmCount);
                         }
                         s0 = s1; s1 = s2; s2 = s3; s3 = pcm[pcmPos++];
@@ -91,6 +102,14 @@ namespace ProximityVoice
                     phase += speed;
                 }
             }
+        }
+
+        void Boost()
+        {
+            float to = Gain;
+            if (to == 1f && applied == 1f) return;
+            for (int i = 0; i < pcmCount; i++) pcm[i] *= applied + (to - applied) * (i + 1) / pcmCount; // ramp: no steps
+            applied = to;
         }
 
         // Too much or too little waiting on average means the two clocks differ: play slightly faster or slower.

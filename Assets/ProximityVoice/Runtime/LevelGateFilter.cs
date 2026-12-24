@@ -30,9 +30,10 @@ namespace ProximityVoice
             held = input;
             bool send = (open || wasOpen) && previous.samples != null && input.timestamp - previous.timestamp < StaleTicks;
             wasOpen = open;
-            if (send) return previous;
-            input.samples = Array.Empty<byte>();
-            return input;
+            // Every frame comes out exactly once, emptied when it is not sent: the encoder counts them as time.
+            if (previous.samples == null) previous = input;
+            if (!send) previous.samples = Array.Empty<byte>();
+            return previous;
         }
     }
 }

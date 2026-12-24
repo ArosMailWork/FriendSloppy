@@ -74,6 +74,34 @@ namespace ProximityVoice.Tests
             Assert.That(buffer.BufferedMs, Is.LessThanOrEqualTo(buffer.TargetDelayMs + 20), "audio must not pile up"); // 180 ms without correction
         }
 
+        // A stalled game pushes everything that piled up at once: it is played off, not turned into "lost" frames.
+        [Test]
+        public void APileUpIsNeitherDroppedNorRebuilt()
+        {
+            var buffer = new VoiceJitterBuffer();
+            var encoder = new VoiceCodec.EncodeFilter();
+            var block = new float[960];
+            var bytes = new byte[960 * 4];
+            long now = 1000000 * Ms;
+            for (int f = 0; f < 30; f++)
+            {
+                AudioFrame p = encoder.Run(new AudioFrame { timestamp = now + f * 20 * Ms, frequency = 48000, channelCount = 1, samples = bytes });
+                buffer.Push(p.timestamp, p.samples, now + 30 * 20 * Ms);
+            }
+            Assert.That(buffer.BufferedMs, Is.EqualTo(600));
+            for (int i = 0; i < 20; i++) buffer.Read(block, block.Length, now + (30 + i) * 20 * Ms);
+            Assert.That(buffer.BufferedMs, Is.InRange(0, 100), "twice as fast until caught up");
+        }
+
+        [TestCase(1f)]
+        [TestCase(4f)]
+        public void BoostedVoiceIsLimitedNotClipped(float gain)
+        {
+            var buffer = new VoiceJitterBuffer { Gain = gain };
+            float[] heard = Play(0f, 0, 3, 0, buffer); // a 0.3 tone
+            Assert.That(heard.Skip(48000).Max(Math.Abs), Is.InRange(gain > 1f ? 0.8f : 0.25f, 0.9501f));
+        }
+
         // A 0.3 tone of 220 Hz moves at most 0.0086 per sample; a click is a jump of many times that.
         [TestCase(0f, 0, 5f)]
         [TestCase(0.05f, 0, 45f)]

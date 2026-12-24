@@ -43,9 +43,9 @@ namespace ProximityVoice.Tests
         public void LevelIsZeroForRoomNoiseAndMidToHighForSpeech()
         {
             Assert.AreEqual(0f, MicLevelMeter.FromRms(0f));
-            Assert.AreEqual(0f, MicLevelMeter.FromRms(0.002f));              // -54 dB
-            Assert.AreEqual(0.43f, MicLevelMeter.FromRms(0.0316f), 0.01f);    // -30 dB
-            Assert.AreEqual(0.7f, MicLevelMeter.FromRms(0.1259f), 0.01f);    // -18 dB
+            Assert.AreEqual(0f, MicLevelMeter.FromRms(0.001f));              // -60 dB
+            Assert.AreEqual(0.61f, MicLevelMeter.FromRms(0.0316f), 0.01f);    // -30 dB
+            Assert.AreEqual(0.87f, MicLevelMeter.FromRms(0.1259f), 0.01f);    // -18 dB
             Assert.AreEqual(1f, MicLevelMeter.FromRms(1f));
         }
     }

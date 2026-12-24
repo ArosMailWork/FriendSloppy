@@ -5,6 +5,7 @@
         "FriendSloppy.Features.Shop",
         "FriendSloppy.Features.Cosmetics",
         "FriendSloppy.Features.Grab",
+        "FriendSloppy.Features.Interact",
         "Mirror",
         "Mirror.Components",
         "Unity.TextMeshPro"

@@ -4,6 +4,7 @@
 // Local player only: it aims, asks the server (CmdRequestGrab), then streams the hold target (CmdUpdateHold). The server simulates the prop.
 using FriendSloppy.Input;
 using FriendSloppy.PlayerFeatures;
+using Mirror;
 using UnityEngine;
 
 namespace FriendSloppy.Features.Grab
@@ -23,6 +24,12 @@ namespace FriendSloppy.Features.Grab
         [SerializeField] private float maxDistance = 3.5f;
         [Tooltip("Meters added/removed per scroll notch.")]
         [SerializeField] private float scrollStep = 0.35f;
+
+        [Header("Carrying a staggered friend (a long body dragging on the floor would count as resting on the ground)")]
+        [Tooltip("A carried body is held this many meters above the aim point.")]
+        [SerializeField] private float bodyLift = 0.5f;
+        [Tooltip("Closest a body is carried, so it does not fill the view.")]
+        [SerializeField] private float bodyMinDistance = 1.5f;
 
         [Header("Network + throw")]
         [Tooltip("How many times per second the hold target is sent to the server.")]
@@ -55,6 +62,7 @@ namespace FriendSloppy.Features.Grab
         private float _stateStartTime;
         private float _cooldownUntil;
         private float _pendingHitDistance;
+        private bool _targetIsBody;       // a staggered player/dummy: held by the middle, above the aim point
         private float _nextSend;
         private bool _charging;
         private float _chargeStart;
@@ -156,7 +164,8 @@ namespace FriendSloppy.Features.Grab
             _lastRequestedUntil = Time.time + requestTimeout + 1f;
             _stateStartTime = Time.time;
             _pendingHitDistance = hit.distance;
-            prop.CmdRequestGrab(prop.transform.InverseTransformPoint(hit.point));
+            _targetIsBody = prop.TryGetComponent(out IStaggerable _);
+            prop.CmdRequestGrab(prop.transform.InverseTransformPoint(_targetIsBody ? prop.Body.worldCenterOfMass : hit.point));
         }
 
         // The prop exactly under the crosshair wins; otherwise the fat aim sphere helps with near misses. Without the thin ray first,
@@ -223,7 +232,7 @@ namespace FriendSloppy.Features.Grab
             _stateStartTime = Time.time;
             _charging = false;
             float preferred = _target.HoldDistanceOverride > 0f ? _target.HoldDistanceOverride : _pendingHitDistance;
-            _distance = Mathf.Clamp(preferred, minDistance, maxDistance);
+            _distance = Mathf.Clamp(preferred, _targetIsBody ? bodyMinDistance : minDistance, maxDistance);
         }
 
         private void SendTarget()
@@ -231,7 +240,8 @@ namespace FriendSloppy.Features.Grab
             if (Time.unscaledTime < _nextSend) return;
             _nextSend = Time.unscaledTime + 1f / Mathf.Max(sendRate, 1f);
             Transform view = _context.ViewPoint;
-            _target.CmdUpdateHold(view.position + view.forward * _distance);
+            Vector3 lift = _targetIsBody ? Vector3.up * bodyLift : Vector3.zero;
+            _target.CmdUpdateHold(view.position + view.forward * _distance + lift);
         }
 
         // ---- releasing ----
@@ -264,7 +274,8 @@ namespace FriendSloppy.Features.Grab
         // Let go (also cancels a pending request).
         private void Drop(bool keepVote = false)
         {
-            if (_state == State.Holding && _target != null) { _target.CmdRelease(keepVote); _lastRequested = null; }
+            // NetworkClient.active: we may be dropping because this client is disconnecting (the server removes the holder itself).
+            if (_state == State.Holding && _target != null && NetworkClient.active) { _target.CmdRelease(keepVote); _lastRequested = null; }
             EndHold();
         }
 

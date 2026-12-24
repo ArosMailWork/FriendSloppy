@@ -17,11 +17,11 @@ Work directly on `Dev` in the live Editor, one Unity worker at a time. One commi
 - [ ] 5. Radio item that plays music.
 - [ ] 6. New test build zip with everything.
 
-## 4. Carry a staggered friend (like Gamble With Your Friends)
+## 4. Carry a staggered friend (like Gamble With Your Friends) - DONE (batch Play Mode + LAN on one PC; not tried by hand)
 - One player alone lifts a staggered player with RMB, carries them in front and throws with the Q charge.
   The heavy-prop rule (2-3 players) does not apply to players. Several may still hold the same body.
 - A staggered player gets up ONLY while on the ground. Lifted or in the air = staggered without limit. After a throw: gets up after landing.
-- Assumption (not confirmed by Sếp): held but resting on the ground with the stagger time over = gets up and breaks the grip.
+- Confirmed by Sếp: held but resting on the ground with the stagger time over = gets up and breaks the grip.
 - `PlayerStagger.Update` now returns whenever `IsHeldServer` and does not check for ground: both need changing.
   Need a short stable ground contact (~0.3 s). The carrier does not count as ground; props, stairs and slopes do.
 - Edge cases: carrier leaves or is staggered, held player leaves, falling off the map, carrier flying by standing on the body, physics fight between both.

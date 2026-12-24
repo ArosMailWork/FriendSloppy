@@ -1,6 +1,6 @@
 // Sample helper (FPS test scene only): a capsule NPC to try stagger + grab alone. Server simulated like a grab prop (clients kinematic).
 // Stands upright; ServerStagger knocks it into a tumble, after the duration it rights itself. Grabbable only while staggered (IGrabGate),
-// and it cannot get up while grabbed. Impacts come from a StaggerImpactDetector next to it (added by the builder).
+// and it gets up only on the ground (StaggerRecovery). Impacts come from a StaggerImpactDetector next to it (added by the builder).
 using FriendSloppy.PlayerFeatures;
 using Mirror;
 using UnityEngine;
@@ -27,6 +27,7 @@ namespace FriendSloppy.Samples.FPSTest
         private bool _held, _righting;
         private Quaternion _upright;
         private float _endTime, _lastHeldTime = float.NegativeInfinity;
+        private readonly GroundContact _ground = new GroundContact(); // server
 
         private void Awake()
         {
@@ -38,6 +39,7 @@ namespace FriendSloppy.Samples.FPSTest
         public void ServerStagger(Vector3 impulse, float duration)
         {
             _endTime = Mathf.Max(_endTime, Time.time + (duration > 0f ? duration : defaultDuration));
+            if (!_staggered) _ground.Reset();
             _staggered = true;
             _righting = false;
             _rb.constraints = RigidbodyConstraints.None;
@@ -51,11 +53,16 @@ namespace FriendSloppy.Samples.FPSTest
             if (!held) _lastHeldTime = Time.time;
         }
 
+        private void OnCollisionStay(Collision collision)
+        {
+            if (isServer && _staggered) _ground.Report(collision);
+        }
+
         private void Update()
         {
             if (!isServer || !_staggered) return;
-            if (_held) { _lastHeldTime = Time.time; return; }
-            if (Time.time < _endTime || Time.time < _lastHeldTime + recoverDelayAfterRelease) return;
+            if (_held) _lastHeldTime = Time.time;
+            if (!StaggerRecovery.CanGetUp(Time.time, _endTime, _held, _lastHeldTime, recoverDelayAfterRelease, _ground.Seconds)) return;
 
             _staggered = false; // grab gate closes now
             _upright = Upright.Nearest(_rb.rotation);
@@ -64,7 +71,13 @@ namespace FriendSloppy.Samples.FPSTest
 
         private void FixedUpdate()
         {
-            if (!isServer || !_righting) return;
+            if (!isServer) return;
+            if (_staggered)
+            {
+                _ground.Step(Time.fixedDeltaTime);
+                _rb.WakeUp(); // a sleeping body reports no contacts
+            }
+            if (!_righting) return;
 
             // Turn upright along the shortest arc, then stand again.
             _rb.angularVelocity = Vector3.zero;

@@ -3,7 +3,7 @@ namespace FriendSloppy.PlayerFeatures
 {
     public interface IHandledProp
     {
-        /// <summary>Server only: this player holds the prop now, or let go of / threw it less than graceSeconds ago.</summary>
+        /// <summary>This player holds the prop now, or let go of / threw it less than graceSeconds ago (the grace: server only).</summary>
         bool IsHandledBy(uint playerNetId, float graceSeconds);
     }
 }

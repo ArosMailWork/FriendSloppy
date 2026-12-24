@@ -443,7 +443,7 @@ MonoBehaviour:
   maxHolders: 4
   holdDistanceOverride: 0
   playerStrength: 45
-  strengthMultiplier: 1
+  strengthMultiplier: 8
   spring: 80
   dampingRatio: 1
   maxAngularSpeed: 8

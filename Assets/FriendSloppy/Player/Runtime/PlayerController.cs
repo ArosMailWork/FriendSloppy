@@ -380,6 +380,15 @@ namespace FriendSloppy.Player
             Crouch(isPressed);
         }
 
+        // Never ground: our own body, and a staggered friend we are carrying. Grab already ignores that collision, but these
+        // probes would still "stand" on the body and let the carrier jump or climb on it forever.
+        private bool IsSelfOrCarried(Collider hit)
+        {
+            Rigidbody body = hit.attachedRigidbody;
+            if (body == null) return false;
+            return body == _rb || (body.TryGetComponent(out IStaggerable _) && body.TryGetComponent(out IHandledProp held) && held.IsHandledBy(netId, 0f));
+        }
+
         private void CheckGround()
         {
             Vector3 spherePos = transform.position + transform.up * (_ps.playerRadius - _ps.playerHeadRadius);
@@ -409,7 +418,7 @@ namespace FriendSloppy.Player
             {
                 RaycastHit hit = _groundCheckHits[i];
                 if (hit.collider &&
-                    (!hit.collider.attachedRigidbody || hit.collider.attachedRigidbody != _rb) &&
+                    !IsSelfOrCarried(hit.collider) &&
                     Vector3.Angle(hit.point - spherePos, Vector3.down) <= _ps.maxSlopeAngle)
                 {
                     validPoints.Add(hit.point);
@@ -462,7 +471,7 @@ namespace FriendSloppy.Player
             for (int i = 0; i < hitCount; i++)
             {
                 RaycastHit hit = _jumpCheckHits[i];
-                if (hit.collider && (!hit.collider.attachedRigidbody || hit.collider.attachedRigidbody != _rb))
+                if (hit.collider && !IsSelfOrCarried(hit.collider))
                 {
                     canJump = true;
                     break;
@@ -633,7 +642,7 @@ namespace FriendSloppy.Player
             Vector3 footPos = transform.position + transform.up * -_ps.playerRadius;
             Vector3 lowerRayOrigin = footPos + transform.up * 0.01f;
 
-            if (Physics.Raycast(lowerRayOrigin, moveDir, out RaycastHit lowerHit, _ps.stepCheckDistance, _ps.groundMask))
+            if (Physics.Raycast(lowerRayOrigin, moveDir, out RaycastHit lowerHit, _ps.stepCheckDistance, _ps.groundMask) && !IsSelfOrCarried(lowerHit.collider))
             {
                 Vector3 upperRayOrigin = footPos + transform.up * _ps.maxStepHeight;
                 float hitDist = (lowerHit.point - lowerRayOrigin).magnitude;
@@ -665,7 +674,7 @@ namespace FriendSloppy.Player
             }
 
             // Lying down, the ground probe can point sideways: straight down until upright.
-            _rb.AddForce((_gettingUp ? Vector3.down : _groundVector) * _ps.gravity, ForceMode.Acceleration);
+            _rb.AddForce((_gettingUp || IsStaggered ? Vector3.down : _groundVector) * _ps.gravity, ForceMode.Acceleration);
         }
 
         private void HandleVelocityChange()

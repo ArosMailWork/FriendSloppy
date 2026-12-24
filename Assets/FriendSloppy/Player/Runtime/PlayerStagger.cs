@@ -1,7 +1,7 @@
 // Stagger = the player is knocked into a tumbling ragdoll for a few seconds, then gets up. Builds on PlayerController's Ragdoll state.
 // While staggered the SERVER simulates the body (body sync flips to ServerToClient, the owner turns kinematic and just watches);
 // on recovery the owner gets the body back (ClientToServer) with position/velocity continuity. Other players may grab the staggered body
-// (IGrabGate, see Features/Grab) and while it is held the player cannot get up.
+// (IGrabGate, see Features/Grab). The player gets up only while on the ground (StaggerRecovery): lifted or flying = down.
 // Triggers: call IStaggerable.ServerStagger (server) or add StaggerImpactDetector (hits by heavy moving bodies). Tune the serialized fields.
 using FriendSloppy.PlayerFeatures;
 using FriendSloppy.Audio;
@@ -18,6 +18,9 @@ namespace FriendSloppy.Player
         [SerializeField] private float defaultDuration = 3.5f;
         [Tooltip("After the last grabber lets go, wait this long before getting up.")]
         [SerializeField] private float recoverDelayAfterRelease = 1.2f;
+
+        [Tooltip("A staggered body that falls below this height is put back at a spawn point (it could never land otherwise).")]
+        [SerializeField] private float fallLimitY = -30f;
 
         [Header("Tumble (server simulation)")]
         [Tooltip("Extra random spin (rad/s) added on top of the spin the hit direction gives, so the body really tumbles.")]
@@ -50,6 +53,7 @@ namespace FriendSloppy.Player
         private float _originalLinearDamping, _originalAngularDamping;
         private bool _applied, _clientStarted;
         private float _endTime, _lastHeldTime = float.NegativeInfinity;
+        private readonly GroundContact _ground = new GroundContact(); // server
 
         private void Awake()
         {
@@ -90,6 +94,7 @@ namespace FriendSloppy.Player
                 // Direction + body first, then the SyncVar, so the first server snapshot already goes out in the right mode.
                 Vector3 velocity = isLocalPlayer ? _rb.linearVelocity : _controller.serverVelocity; // the owner reports its velocity
                 _staggered = true;
+                _ground.Reset();
                 Apply(true);
                 _rb.linearVelocity = velocity;
                 // Only on entering stagger: features react (HandItems knocks the held item out). Argument = where the body is heading.
@@ -110,22 +115,36 @@ namespace FriendSloppy.Player
         private void FixedUpdate()
         {
             if (!isServer || !_staggered) return;
+            _ground.Step(Time.fixedDeltaTime);
+            _rb.WakeUp(); // a sleeping body reports no contacts
+            if (_rb.position.y < fallLimitY) ServerReturnToStart();
             // The owner's controller applies gravity for itself (host); for a remote owner the server body needs it here.
             if (!isLocalPlayer && _ps != null) _rb.AddForce(Vector3.down * _ps.gravity, ForceMode.Acceleration);
+        }
+
+        private void OnCollisionStay(Collision collision)
+        {
+            if (isServer && _staggered) _ground.Report(collision);
         }
 
         private void Update()
         {
             if (!isServer || !_staggered) return;
 
-            if (IsHeldServer)
-            {
-                _lastHeldTime = Time.time;
-                return; // cannot get up while grabbed
-            }
-            if (Time.time < _endTime || Time.time < _lastHeldTime + recoverDelayAfterRelease) return;
+            if (IsHeldServer) _lastHeldTime = Time.time;
+            // Getting up while held closes the grab gate, so the holders lose their grip.
+            if (StaggerRecovery.CanGetUp(Time.time, _endTime, IsHeldServer, _lastHeldTime, recoverDelayAfterRelease, _ground.Seconds))
+                ServerRecover();
+        }
 
-            ServerRecover();
+        [Server]
+        private void ServerReturnToStart()
+        {
+            Transform start = NetworkManager.singleton != null ? NetworkManager.singleton.GetStartPosition() : null;
+            Vector3 position = start != null ? start.position : Vector3.up * 2f;
+            _rb.linearVelocity = Vector3.zero;
+            _rb.position = position;
+            if (_syncs.Length > 0) _syncs[0].ServerTeleport(position, _rb.rotation);
         }
 
         [Server]

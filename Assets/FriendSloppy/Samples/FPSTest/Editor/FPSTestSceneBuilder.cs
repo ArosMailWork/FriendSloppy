@@ -60,6 +60,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private const float PlayerRadius = 0.4f;     // capsule radius (also PlayerSettings.playerRadius / headRadius)
         private const float PlayerHeight = 1.15f;    // capsule total height
         private const float PlayerMass = 70f;        // rigidbody mass (kg)
+        private const float BodyStrength = 8f;       // Grabbable strength multiplier of players/dummies: ONE player lifts a staggered one
         private const float EyeHeight = 0.45f;       // ViewPoint height above the pivot (PlayerSettings.headHeight)
         private const float CrouchEyeHeight = 0.15f; // ViewPoint height while crouching
         private const float HeadCentre = PlayerHeight - 2f * PlayerRadius; // upper capsule sphere centre above the pivot
@@ -363,6 +364,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             root.AddComponent<StaggerImpactDetector>();
             var playerGrab = root.AddComponent<Grabbable>();
             SetProp(playerGrab, "manageBodyMode", p => p.boolValue = false); // PlayerStagger owns the body's authority
+            SetProp(playerGrab, "strengthMultiplier", p => p.floatValue = BodyStrength);
 
             // Features.
             var interact = root.AddComponent<PlayerInteract>();
@@ -833,7 +835,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 nt.syncDirection = SyncDirection.ServerToClient; // the server simulates the dummy
                 go.AddComponent<StaggerDummy>();
                 go.AddComponent<StaggerImpactDetector>();
-                go.AddComponent<Grabbable>();
+                SetProp(go.AddComponent<Grabbable>(), "strengthMultiplier", p => p.floatValue = BodyStrength);
             }
             Report.Add("Stagger dummies: 2 capsule NPCs at z=-9 (stagger on heavy hits, grabbable only while down)");
         }

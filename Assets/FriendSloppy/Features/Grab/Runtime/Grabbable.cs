@@ -173,6 +173,7 @@ namespace FriendSloppy.Features.Grab
             foreach (Holder h in holders)
             {
                 if (!NetworkServer.spawned.TryGetValue(h.playerNetId, out NetworkIdentity player) || player == null || player.connectionToClient == null
+                    || IsKnockedDown(player)
                     || !_serverHolds.TryGetValue(h.playerNetId, out ServerHold hold) || Time.time - hold.lastUpdate > StaleTargetSeconds)
                     _toRemove.Add(h.playerNetId);
             }
@@ -247,7 +248,7 @@ namespace FriendSloppy.Features.Grab
         {
             if (!CanBeGrabbed || sender == null || sender.identity == null || !IsFinite(anchorLocal)) return;
             NetworkIdentity player = sender.identity;
-            if (player == netIdentity) return; // nobody grabs themselves
+            if (player == netIdentity || IsKnockedDown(player)) return; // nobody grabs themselves or while staggered
             uint id = player.netId;
 
             // Pressed again before the pending throw resolved: keep the hold instead of dropping it then.
@@ -270,6 +271,9 @@ namespace FriendSloppy.Features.Grab
             if (holders.Count == 1) _gate?.ServerHeldChanged(true);
             Body.WakeUp();
         }
+
+        // A player is grabbable exactly while staggered (their IGrabGate): such a player cannot hold anything.
+        private static bool IsKnockedDown(NetworkIdentity player) => player.TryGetComponent(out IGrabGate gate) && gate.CanBeGrabbed;
 
         // Looks at the live spawned objects (not a cached list), so it can never go stale.
         private static bool ServerIsHoldingAny(uint playerNetId)

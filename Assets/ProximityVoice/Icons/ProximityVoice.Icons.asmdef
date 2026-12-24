@@ -3,8 +3,6 @@
     "rootNamespace": "ProximityVoice.Icons",
     "references": [
         "ProximityVoice",
-        "FriendSloppy.Input",
-        "FriendSloppy.UI.Settings",
         "Unity.TextMeshPro",
         "Adrenak.UniVoice.Runtime",
         "Adrenak.UniMic.Runtime",

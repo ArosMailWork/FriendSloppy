@@ -9,6 +9,7 @@
         "FriendSloppy.Player",
         "FriendSloppy.PlayerFeatures",
         "FriendSloppy.UI",
+        "ProximityVoice.Icons",
         "Mirror"
     ],
     "includePlatforms": [],

@@ -1,7 +1,7 @@
 // VoiceIcons: your own microphone in the bottom-left corner: red slash + faded = closed, solid = open, green rising from the bottom = how loud
 // you are, plus a key cap with the voice key. Hidden until the voice system is ready. Builds its own overlay canvas; add the component to any object.
-using FriendSloppy.Input;
-using FriendSloppy.UI.Settings;
+// The key cap shows what KeyLabel returns: set it from your input code, e.g. VoiceHudIcon.KeyLabel = () => "V";
+using System;
 using ProximityVoice;
 using TMPro;
 using UnityEngine;
@@ -11,7 +11,6 @@ namespace ProximityVoice.Icons
 {
     public class VoiceHudIcon : MonoBehaviour
     {
-        private const string VoiceAction = "PushToTalk"; // input action whose key is shown (binding 0)
         private const float FadeSeconds = 0.1f;          // open <-> closed
         private const float CapHeight = 24f, CapMinWidth = 24f, CapPadding = 12f;
 
@@ -38,8 +37,12 @@ namespace ProximityVoice.Icons
         private Image _mic, _fill, _slash;
         private RectTransform _cap;
         private TMP_Text _key;
-        private string _keyPath;
+        private string _label;
         private float _open; // 0 closed .. 1 open
+
+        /// <summary>Name of the voice key for the key cap, read every frame so a rebind shows up (return a cached string).
+        /// Null or empty = no key cap.</summary>
+        public static Func<string> KeyLabel;
 
         private void Awake()
         {
@@ -48,7 +51,10 @@ namespace ProximityVoice.Icons
             var canvas = _canvas.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 20;
-            UiKit.ScaleCanvas(_canvas);
+            var scaler = _canvas.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             RectTransform root = NewRect("Mic", _canvas.transform, margin, new Vector2(size, size));
             Sprite mic = micSprite != null ? micSprite : VoiceIconSprites.Mic;
@@ -103,15 +109,13 @@ namespace ProximityVoice.Icons
 
         private void UpdateKey()
         {
-            InputReader reader = InputReader.Instance;
-            string path = reader != null ? reader.GetBindingEffectivePath(VoiceAction, 0) : string.Empty;
-            if (path == _keyPath) return; // rebuild the text only after a rebind
+            string name = KeyLabel?.Invoke() ?? string.Empty;
+            if (name == _label) return; // rebuild the text only after a rebind
 
-            _keyPath = path;
-            _cap.gameObject.SetActive(!string.IsNullOrEmpty(path));
-            if (!_cap.gameObject.activeSelf) return;
+            _label = name;
+            _cap.gameObject.SetActive(name.Length > 0);
+            if (name.Length == 0) return;
 
-            string name = reader.GetBindingDisplayName(VoiceAction, 0);
             for (int i = 0; i < ShortNames.GetLength(0); i++) name = name.Replace(ShortNames[i, 0], ShortNames[i, 1]);
             _key.text = name;
             _cap.sizeDelta = new Vector2(Mathf.Max(CapMinWidth, _key.GetPreferredValues(name).x + CapPadding), CapHeight);

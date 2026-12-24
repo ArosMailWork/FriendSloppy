@@ -1,0 +1,20 @@
+{
+    "name": "FriendSloppy.Features.VoiceIcons.Tests",
+    "rootNamespace": "FriendSloppy.Features.VoiceIcons.Tests",
+    "references": [
+        "FriendSloppy.Features.VoiceIcons",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

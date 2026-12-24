@@ -115,6 +115,8 @@ namespace FriendSloppy.Voice
 
         public bool IsLocalSpeaking => probe.IsTransmitting;
         public bool IsPeerSpeaking(int peerId) => outputs.TryGetValue(peerId, out FmodVoiceOutput o) && o.IsSpeaking;
+        /// <summary>Loudness 0..1 of a remote peer's voice (see <see cref="FmodVoicePlayback.Level"/>).</summary>
+        public float GetPeerLevel(int peerId) => outputs.TryGetValue(peerId, out FmodVoiceOutput o) ? o.Playback.Level : 0f;
 
         public int PresetCount => ActivePresets.Count;
         IReadOnlyList<VoiceFxPreset> ActivePresets => presets.Count > 0 ? (IReadOnlyList<VoiceFxPreset>)presets : BuiltIns;

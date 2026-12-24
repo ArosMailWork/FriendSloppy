@@ -15,6 +15,10 @@ namespace FriendSloppy.Voice
     public sealed class FmodVoicePlayback : IDisposable
     {
         // ---- shared "Voice" channel group ----------------------------------------------------------------------
+        // Stands in for volume 0 (-80 dB, not heard): at 0 FMOD makes the voice virtual and stops reading its stream,
+        // which freezes the level meter of a far or turned-down speaker.
+        const float InaudibleVolume = 0.0001f;
+
         static ChannelGroup voiceGroup;
         static DSP limiter;
         static float groupVolume = 1f;
@@ -32,7 +36,7 @@ namespace FriendSloppy.Voice
                 if (!voiceGroup.hasHandle() && IsFmodReady)
                 {
                     RuntimeManager.CoreSystem.createChannelGroup("Voice", out voiceGroup);
-                    voiceGroup.setVolume(groupVolume);
+                    voiceGroup.setVolume(Mathf.Max(groupVolume, InaudibleVolume));
                     AddLimiter();
                     VoiceReference.Attach(voiceGroup); // after the limiter: exactly what is played
                 }
@@ -43,7 +47,7 @@ namespace FriendSloppy.Voice
         public static void SetGroupVolume(float volume)
         {
             groupVolume = volume;
-            if (voiceGroup.hasHandle()) voiceGroup.setVolume(volume);
+            if (voiceGroup.hasHandle()) voiceGroup.setVolume(Mathf.Max(volume, InaudibleVolume));
         }
 
         // Several loud speakers at once (or voice volume above 100 %) must not clip.
@@ -85,6 +89,7 @@ namespace FriendSloppy.Voice
                 int wanted = (int)(dataLen / sizeof(float));
                 if (self.callbackScratch.Length < wanted) self.callbackScratch = new float[wanted]; // rare, grows once
                 self.jitter.Read(self.callbackScratch, wanted, DateTime.UtcNow.Ticks);
+                self.blockLevel = MicLevelMeter.Loudness(new ReadOnlySpan<float>(self.callbackScratch, 0, wanted));
                 Marshal.Copy(self.callbackScratch, 0, data, wanted);
             }
             catch (Exception) { /* never let managed exceptions cross into native FMOD */ }
@@ -102,6 +107,7 @@ namespace FriendSloppy.Voice
         Channel channel;
         bool started, disposed;
         float lastFeedTime = -999f;
+        volatile float blockLevel; // loudness of the last decoded block, written by the FMOD thread
         float fullLevelDistance = VoiceSpatial.FullDistance, maxDistance = VoiceSpatial.SilentDistance;
         AnimationCurve falloff = VoiceSpatial.DefaultFalloff();
         VoiceFxPreset pendingFx;
@@ -111,6 +117,10 @@ namespace FriendSloppy.Voice
 
         /// <summary>True while audio arrived within the last 250 ms.</summary>
         public bool IsSpeaking { get; private set; }
+
+        /// <summary>Smoothed loudness 0..1 of the received voice, same scale as the mic meter. Measured before volume
+        /// and distance, so it shows how loud the speaker talks.</summary>
+        public float Level { get; private set; }
 
         public void SetDistances(float fullLevel, float max, AnimationCurve curve)
         {
@@ -138,6 +148,7 @@ namespace FriendSloppy.Voice
         {
             if (disposed) return;
             IsSpeaking = Time.unscaledTime - lastFeedTime < 0.25f;
+            Level = MicLevelMeter.Smooth(Level, IsSpeaking ? blockLevel : 0f, Time.unscaledDeltaTime);
 
             if (!started)
             {
@@ -168,7 +179,7 @@ namespace FriendSloppy.Voice
                 }
             }
             channel.setMixLevelsOutput(left, right, 0f, 0f, 0f, 0f, 0f, 0f);
-            channel.setVolume(volume);
+            channel.setVolume(Mathf.Max(volume, InaudibleVolume));
         }
 
         bool StartStream()
@@ -208,7 +219,7 @@ namespace FriendSloppy.Voice
                 return false;
             }
 
-            channel.setVolume(0f); // Place() sets the real level before the first mix
+            channel.setVolume(InaudibleVolume); // Place() sets the real level before the first mix
             if (pendingFx != null) fx.Apply(channel, pendingFx);
             channel.setPaused(false);
             started = true;

@@ -13,6 +13,8 @@ namespace FriendSloppy.Features.VoiceIcons
         /// <summary>Lowest / highest point of the drawn mic as a fraction of the sprite height (for fill meters).</summary>
         public const float MicBottom = 9f / Size, MicTop = 53f / Size;
 
+        private const float SilentLevel = 0.02f; // below = room noise, no fill (else a thin strip stays at the foot)
+
         private static Sprite _mic, _slash, _keyCap;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -34,6 +36,29 @@ namespace FriendSloppy.Features.VoiceIcons
             var q = new Vector2(Mathf.Abs(p.x - half), Mathf.Abs(p.y - half)) - Vector2.one * (half - CapRadius);
             return Fill(Vector2.Max(q, Vector2.zero).magnitude - CapRadius, 1f);
         }));
+
+        /// <summary>Loudness 0..1 -> part of the sprite height to fill. For the built-in mic it is mapped onto the drawn
+        /// shape, so quiet sounds are not lost in the empty margin.</summary>
+        public static float FillAmount(float level, bool builtInMic)
+        {
+            if (level < SilentLevel) return 0f;
+            return builtInMic ? Mathf.Lerp(MicBottom, MicTop, level) : level;
+        }
+
+        /// <summary>Copies of `full` cut off at every pixel row (index = rows kept from the bottom, 0 = none), lined up
+        /// with `full` at the same position. A SpriteRenderer has no fill mode: swap these instead. The caller destroys them.</summary>
+        public static Sprite[] BottomSlices(Sprite full)
+        {
+            Rect r = full.rect;
+            var slices = new Sprite[Mathf.RoundToInt(r.height) + 1];
+            for (int rows = 1; rows < slices.Length; rows++)
+            {
+                slices[rows] = Sprite.Create(full.texture, new Rect(r.x, r.y, r.width, rows),
+                    new Vector2(full.pivot.x / r.width, full.pivot.y / rows), full.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            }
+
+            return slices;
+        }
 
         // Anti-aliased colour of a shape from its signed distance (negative inside).
         private static Color Fill(float distance, float shade) => new Color(shade, shade, shade, Mathf.Clamp01(0.5f - distance));

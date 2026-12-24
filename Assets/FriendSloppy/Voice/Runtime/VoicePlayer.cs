@@ -62,6 +62,17 @@ namespace FriendSloppy.Voice
             }
         }
 
+        /// <summary>Loudness 0..1 of this player's voice (own player: the mic level).</summary>
+        public float VoiceLevel
+        {
+            get
+            {
+                VoiceChatManager m = VoiceChatManager.Instance;
+                if (m == null) return 0f;
+                return isLocalPlayer ? m.MicLevel : m.GetPeerLevel(voicePeerId);
+            }
+        }
+
         // ---- lifecycle -----------------------------------------------------------------------------------------
 
         public override void OnStartServer()

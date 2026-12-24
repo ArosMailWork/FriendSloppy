@@ -50,12 +50,14 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 
 ## API
 
-- `VoiceChatManager.Instance`: `Settings`, `IsReady`, `Session` / `Client` / `AudioServer` (raw UniVoice objects), `LocalPeerId`, `PushToTalkHeld`, `IsMicOpen`, `MicLevel`, `Settings.muteSelf`, `ApplyInputSettings()` (call after changing input mode), `SetMicrophoneDevice(name)`, `GetMicrophoneDevices()`, `SetPeerVolume/GetPeerVolume(peerId)` (local), `SetPeerMuted/IsPeerMuted(peerId)` (via UniVoice voice settings, server stops relaying; volume and mute are cleared when the peer leaves, ids get reused), `PeerIds`, `SpeakingChanged(peerId, bool)`, `IsLocalSpeaking`, `IsPeerSpeaking(peerId)`, `TryGetPlayer(peerId, out VoicePlayer)`, `PresetCount/GetPreset/GetPresetName/IsValidPresetIndex`.
-- `VoicePlayer`: `PeerId`, `IsSpeaking`, `FxPresetIndex`, `IsGlobalVoice`, `[Server] SetFx(index, duration=0)`, `[Server] SetGlobalVoice(bool)`, `[Server] SetVoiceGain(db)`, `RequestFx(index)` -> `[Command] CmdRequestFx` (owner only, index validated, cooldown, reverts after `clientRequestedFxDuration`).
+- `VoiceChatManager.Instance`: `Settings`, `IsReady`, `Session` / `Client` / `AudioServer` (raw UniVoice objects), `LocalPeerId`, `PushToTalkHeld`, `IsMicOpen`, `MicLevel`, `Settings.muteSelf`, `ApplyInputSettings()` (call after changing input mode), `SetMicrophoneDevice(name)`, `GetMicrophoneDevices()`, `SetPeerVolume/GetPeerVolume(peerId)` (local), `SetPeerMuted/IsPeerMuted(peerId)` (via UniVoice voice settings, server stops relaying; volume and mute are cleared when the peer leaves, ids get reused), `PeerIds`, `SpeakingChanged(peerId, bool)`, `IsLocalSpeaking`, `IsPeerSpeaking(peerId)`, `GetPeerLevel(peerId)`, `TryGetPlayer(peerId, out VoicePlayer)`, `PresetCount/GetPreset/GetPresetName/IsValidPresetIndex`.
+- `VoicePlayer`: `PeerId`, `IsSpeaking`, `VoiceLevel` (0..1, same scale as `MicLevel`; own player = `MicLevel`), `FxPresetIndex`, `IsGlobalVoice`, `[Server] SetFx(index, duration=0)`, `[Server] SetGlobalVoice(bool)`, `[Server] SetVoiceGain(db)`, `RequestFx(index)` -> `[Command] CmdRequestFx` (owner only, index validated, cooldown, reverts after `clientRequestedFxDuration`).
 - `FmodVoicePlayback.VoiceGroup`: FMOD `ChannelGroup` "Voice" (global DSPs / bus routing).
 - New capture stage: one field and one line in `VoiceCaptureChain.ProcessFrame`. No UniVoice output filter may be added: the jitter buffer expects the Opus packet.
 
 ## Distance and loudness
+Per-peer level (`FmodVoicePlayback.Level`): measured on the decoded audio in the FMOD read callback, before volume and distance, smoothed by `MicLevelMeter`. FMOD stops reading the stream of a voice at volume 0 (it turns "virtual"), so channel and group volume never go below -80 dB (`InaudibleVolume`).
+
 Gains are computed by `VoiceSpatial` (not FMOD 3D): full volume up to 8 m, silent from 50 m, in between along `VoicePlayer.falloff` (AnimationCurve, default ease in/out, editable on the player prefab). Other modules that should fade like a voice call `VoiceSpatial.DistanceGain(distance)` (default distances and curve, not a prefab's edited one). A speaker fully to one side: near ear 100 %, far ear 35 %; inside 1 m the direction matters less.
 
 | distance | 0-8 m | 10 m | 15 m | 20 m | 30 m | 40 m | 45 m | 50 m |
@@ -105,7 +107,7 @@ UniVoice greets the host's own voice client 100 ms after hosting starts. Hosting
 
 ## Icons (`Features/VoiceIcons`, asmdef `FriendSloppy.Features.VoiceIcons`)
 Optional module, Voice does not know it. Needs Voice, Input (key name) and TMP. Sprites are drawn in code (`VoiceIconSprites.Mic` / `Slash` / `KeyCap`); assign your own to replace them.
-- `VoiceSpeakingIcon` (player prefab, needs `VoicePlayer`): billboard mic above the head (height 2.2 m, 0.35 m) while `VoicePlayer.IsSpeaking`; never shown on yourself.
+- `VoiceSpeakingIcon` (player prefab, needs `VoicePlayer`): billboard mic above the head (height 2.2 m, 0.35 m) while `VoicePlayer.IsSpeaking`; white body, green fills it from the bottom by `VoicePlayer.VoiceLevel`; never shown on yourself. Seen the same directly and in the mirror. Fill = two `SpriteRenderer`s, the upper one swapped between pre-cut slices (`VoiceIconSprites.BottomSlices`); the level-to-height mapping is `VoiceIconSprites.FillAmount`, shared with the HUD.
 - `VoiceHudIcon` (any scene object): own overlay canvas, bottom-left. Closed = faded white mic + red slash; open = solid mic; green fills it from the bottom by `MicLevel`; key cap bottom-right shows the current `PushToTalk` binding (updates after a rebind; long names shortened in `ShortNames`). Sprites, colours and font are serialized. Hidden until `VoiceChatManager.IsReady`.
 Remove: delete the folder and the two components (FPS test: `BuildVoice` + the two lines in `BuildPlayerPrefab`).
 FPS test scene now has `VoiceChatManager`, `VoiceHudIcon`, an FMOD `StudioListener` on the camera and `VoicePlayer` + `VoiceSpeakingIcon` on `FPSPlayer`.

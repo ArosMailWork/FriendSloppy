@@ -13,7 +13,6 @@ namespace FriendSloppy.Features.VoiceIcons
     {
         private const string VoiceAction = "PushToTalk"; // input action whose key is shown (binding 0)
         private const float FadeSeconds = 0.1f;          // open <-> closed
-        private const float SilentLevel = 0.02f;      // below = room noise, no fill (else a thin strip stays at the foot)
         private const float CapHeight = 24f, CapMinWidth = 24f, CapPadding = 12f;
 
         // Long key names -> what fits on the cap.
@@ -97,11 +96,7 @@ namespace FriendSloppy.Features.VoiceIcons
             slash.a *= 1f - _open;
             _slash.color = slash;
 
-            // Map the level onto the drawn shape, so quiet sounds are not lost in the sprite's empty margin.
-            float level = open ? m.MicLevel : 0f;
-            if (level < SilentLevel) level = 0f;
-            else if (micSprite == null) level = Mathf.Lerp(VoiceIconSprites.MicBottom, VoiceIconSprites.MicTop, level);
-            _fill.fillAmount = level;
+            _fill.fillAmount = VoiceIconSprites.FillAmount(open ? m.MicLevel : 0f, micSprite == null);
 
             UpdateKey();
         }

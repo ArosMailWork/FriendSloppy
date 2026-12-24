@@ -10,7 +10,7 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Player, UI, App modules | [gameplay-modules.md](gameplay-modules.md) | Player movement/profile, HUD panels + cursors, and the `App` composition root (`LocalManager` + `LocalPlayerBinder` + per-feature HUD bindings). Interaction was split into the two features below. |
 | Game flow | [game-flow.md](game-flow.md) | Host/Join (KCP LAN or Steam lobby), `FriendSloppyNetworkManager`, server-driven player spawning, loading screen during Mirror scene change, `GameManager` state. |
 | Main menu | [main-menu.md](main-menu.md) | Menu scene builder, main screen (Steam create/join, LAN, settings) and lobby screen. |
-| Voice chat | [voice-chat.md](voice-chat.md) | UniVoice 4.12 (UniMic -> Opus -> Mirror) -> own FMOD `IAudioOutput` per peer (3D + DSP voice FX presets). |
+| Voice chat | [voice-chat.md](voice-chat.md) | Standalone module `Assets/ProximityVoice` (never references the game). UniVoice 4.12 (UniMic -> Opus -> Mirror) -> own FMOD `IAudioOutput` per peer (3D + DSP voice FX presets). |
 | Input | [input.md](input.md) | PlayerInput (Unity Events) -> PlayerInputReceiver -> `InputEvents` hub; InputReader = rebind/persistence; local-only activator; prefab wiring steps. |
 | Player features (glue) | [player-features.md](player-features.md) | `FriendSloppy.PlayerFeatures`: `IPlayerFeature` + `PlayerContext` (view point, camera, hands lock, action blockers) + `PlayerFeatureHost`; the FPS `PlayerController` knows nothing about features. |
 | Stagger | [stagger.md](stagger.md) | Player knocked into a tumbling ragdoll (`PlayerStagger`, `IStaggerable`), server simulates the body, heavy-hit trigger (`StaggerImpactDetector`), staggered players can be grabbed (`IGrabGate`), test dummies. Doors slammed into players stagger them too (`SlamStagger`, `Features/SlamStagger`). |
@@ -22,7 +22,7 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Item push | [item-push.md](item-push.md) | `HeldItemPush` on an `Item` (`Features/ItemPush`): the held item nudges loose props, server decides, force by speed and mass. |
 | Item sounds | [item-sounds.md](item-sounds.md) | One `ItemSounds` component on an `Item` (`Features/ItemSounds`): impact / pickup / drop / throw / use / held + state loops, sounds picked by name (`SoundId` dropdown) from the `SoundLibrary`. |
 | Weapons | [weapons.md](weapons.md) | `MeleeWeapon : Item` (`Features/Weapons`): bat/club swung with left mouse, server hit check, `IStaggerable` stagger for players, knocks props away; data-driven swing pose. |
-| Voice icons | [voice-chat.md](voice-chat.md) | Mic icon above a speaking player + your own mic state icon on the HUD (`Features/VoiceIcons`, sprites drawn in code). |
+| Voice icons | [voice-chat.md](voice-chat.md) | Mic icon above a speaking player + your own mic state icon on the HUD (`ProximityVoice/Icons`, sprites drawn in code). |
 | Hands | [hands.md](hands.md) | Round floating hands (`Features/Hands`): `PlayerHands` feature + Animator (idle/walk blend, `PlayGesture(clip)` one-shot); builder `FriendSloppy/Hands/Build Assets`. |
 | Cosmetics | [cosmetics.md](cosmetics.md) | Synced and saved body colour + 7 outfit slots (`Features/Cosmetics`): `PlayerCosmetics`, data catalogue, placeholder builder `FriendSloppy/Cosmetics/Build Assets`. |
 | Paint tub | [paint-tub.md](paint-tub.md) | Tub of paint + colour panel (`Features/PaintTub`): synced paint colour, jumping in dyes your own player. |

@@ -1,6 +1,17 @@
 # Voice chat (UniVoice over Mirror, played through FMOD)
 
-Code: `Assets/FriendSloppy/Voice/Runtime/` (asmdef `FriendSloppy.Voice`, namespace `FriendSloppy.Voice`).
+**Standalone module `Assets/ProximityVoice/`**, exportable as a `.unitypackage` for any project with Mirror and FMOD (user guide: its `README.md`, Vietnamese).
+
+**RULE: module code must never reference FriendSloppy** (no `using`, asmdef reference or name in `.cs`/`.asmdef`; Export refuses). The game plugs in through public seams such as `VoiceHudIcon.KeyLabel`.
+
+| Folder | Content (asmdef) |
+|---|---|
+| `Runtime/` | voice itself (`ProximityVoice`, namespace `ProximityVoice`) |
+| `Plugins/` | native DLLs and licences |
+| `Icons/` | HUD and overhead mic (`ProximityVoice.Icons`) |
+| `Demo/` | walkable demo, scene built by `Tools/Proximity Voice/Create Demo Scene` (`ProximityVoice.Demo`) |
+| `Tests/Editor/` | tests of the module (`ProximityVoice.Tests`); tests needing game settings stay in `Settings/Tests/Editor` |
+| `Editor/` | Setup window, export, manifest merge; references none of UniVoice/Mirror/FMOD (`ProximityVoice.Editor`) |
 Depends on: **UniVoice 4.12.0** (MIT, `com.adrenak.univoice`, UPM via scoped registry; pulls UniMic 3.4.0, Concentus-Unity 1.0.1, BRW 1.2.0), Mirror 96 (source in `Assets/Mirror`), FMOD for Unity.
 UniVoice does networking and per-peer routing. This module does capture, clean-up, Opus, the jitter buffer, FMOD playback and the setup/API.
 
@@ -38,6 +49,12 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 | `VoiceFxPreset` / `VoiceFxChain` | DSP preset ScriptableObject / applies DSPs to a channel |
 | `VoiceSettings` | serialised settings (input mode, mic, gain trim, noise suppression, echo cancellation, auto volume, gate threshold, voice volume, mute self) |
 
+## Packaging
+- Version: `Editor/ModuleInfo.Version` (+ `CHANGELOG.md`). `Tools/Proximity Voice/Export Package` (batch: `-executeMethod ProximityVoice.EditorTools.PackageExporter.Export`) writes `Builds/ProximityVoice-<version>.unitypackage`, never overwrites, and updates `Editor/FileList.txt` (commit it): current `guid path` lines plus `- path` for removed files, which Setup lists for the user to delete.
+- Define constraints: Runtime, Icons, Demo and Tests need `PROXIMITYVOICE_UNIVOICE` (asmdef `versionDefines` on `com.adrenak.univoice`) and `MIRROR` (added by Mirror), so a project missing them compiles without errors.
+- FMOD defines no symbol: Export adds `PROXIMITYVOICE_FMOD` to the constraints of the packaged asmdefs only (restored afterwards), and Setup adds the symbol to the target project once it sees the `FMODUnity` assembly. FriendSloppy needs neither.
+- Keep `.meta` GUIDs: updates and existing scenes link by them. A moved file keeps its old path in projects that update.
+
 ## Setup
 
 1. Packages: `Packages/manifest.json` has the scoped registry `https://registry.npmjs.org` (scope `com.adrenak`) and `com.adrenak.univoice` `4.12.0`. Unity resolves it on the next editor start (do not hand-edit `packages-lock.json`).
@@ -46,7 +63,7 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 4. Add `VoicePlayer` to the **player prefab** (next to `NetworkIdentity`). Optional: `Voice Anchor` (head), min/max distance.
 5. FMOD: the scene needs an `FMOD Studio Listener`; `RuntimeManager` must be initialised.
 6. Voice key: set `VoiceChatManager.Instance.PushToTalkHeld` from input code (raw held state, in every mode).
-7. Presets: `Create > FriendSloppy > Voice FX Preset`, list them in `VoiceChatManager.presets` (index 0 = no effect). Empty list = built-ins 0 Default, 1 Chipmunk, 2 Deep, 3 Radio, 4 Wobble, 5 Robot, 6 Drunk. **Every client needs the same order**, the index is what is synced.
+7. Presets: `Create > Proximity Voice > Voice FX Preset`, list them in `VoiceChatManager.presets` (index 0 = no effect). Empty list = built-ins 0 Default, 1 Chipmunk, 2 Deep, 3 Radio, 4 Wobble, 5 Robot, 6 Drunk. **Every client needs the same order**, the index is what is synced.
 
 ## API
 
@@ -68,8 +85,8 @@ Boost per speaker like VRChat's voice gain: `[Server] VoicePlayer.SetVoiceGain(d
 
 Target loudness: `VoiceCaptureChain.TargetLoudness` = -8 LUFS (BS.1770), one constant to tune. After the chain, codec and receive limiter (`PeakLimiter.ForReceive`, ceiling -1.3 dBFS), synthetic speech at -40 / -30 / -20 dBFS input measures -8.3 to -8.4 LUFS. Signal to error, chain output vs heard: 7 dB (saturation-heavy, coloured). Chain after auto gain: `Compressor`, `PresenceBoost`, `MultibandCompressor`, `LoudnessDriver`, `PeakLimiter`. Noise reduction without auto volume: white 73 dB, fan 75 dB, keyboard clicks 23 dB; echo alone about 90 dB (synthetic, 120 and 300 ms late). LAN, two Windows builds with a synthetic mic (2D voice): -8.7 / -8.3 LUFS at voice volume 100 %, -6.8 / -6.3 LUFS at 200 %, peaks <= -1 dBFS. CPU: chain 1.8 ms per 20 ms frame in the build; no managed allocations in the chain. Test audio: `Builds/voice-samples/` (synthetic only; `compare_A-raw-mic.wav` / `compare_B-in-game.wav`).
 
-## Native libraries (`Voice/Plugins`, Windows x86_64, Git LFS)
-`rnnoise.dll` (BSD-3), `opus.dll` (libopus 1.6.1), `webrtc-apm.dll`; licences in `Voice/Plugins/Licenses`. A library that cannot load leaves the managed code running and logs one warning. `rnnoise.dll` and `opus.dll` need the Visual C++ 2015-2022 runtime (`VCRUNTIME140.dll`); the Unity player build does not ship it.
+## Native libraries (`ProximityVoice/Plugins`, Windows x86_64, Git LFS)
+`rnnoise.dll` (BSD-3), `opus.dll` (libopus 1.6.1), `webrtc-apm.dll`; licences in `ProximityVoice/Plugins/Licenses`. A library that cannot load leaves the managed code running and logs one warning. `rnnoise.dll` and `opus.dll` need the Visual C++ 2015-2022 runtime (`VCRUNTIME140.dll`); the Unity player build does not ship it.
 
 ## Log lines (`[Voice]`, no voice content)
 `mic "name": rate, channels` / `sending mic audio to N peer(s)` (first frame of a burst, at most every 10 s) / `receiving audio from peer N` / `playing peer N: distance, volume` / warnings `audio from peer N cannot be heard: ...` and `cannot play a voice: FMOD ...`.
@@ -105,11 +122,11 @@ UniVoice greets the host's own voice client 100 ms after hosting starts. Hosting
 ## Settings seam
 `VoiceChatManager.Current` = existing instance or null (never creates). The Settings module writes `Settings` (mode/gain/volume), the microphone, calls `ApplyInputSettings()` and feeds `InputEvents.OnPushToTalkEvent` into `PushToTalkHeld` ([settings.md](settings.md)).
 
-## Icons (`Features/VoiceIcons`, asmdef `FriendSloppy.Features.VoiceIcons`)
-Optional module, Voice does not know it. Needs Voice, Input (key name) and TMP. Sprites are drawn in code (`VoiceIconSprites.Mic` / `Slash` / `KeyCap`); assign your own to replace them.
+## Icons (`ProximityVoice/Icons`, asmdef `ProximityVoice.Icons`)
+Optional part of the module, the voice runtime does not know it. Needs the runtime and TMP. Sprites are drawn in code (`VoiceIconSprites.Mic` / `Slash` / `KeyCap`); assign your own to replace them.
 - `VoiceSpeakingIcon` (player prefab, needs `VoicePlayer`): billboard mic above the head (height 2.2 m, 0.35 m) while `VoicePlayer.IsSpeaking`; white body, green fills it from the bottom by `VoicePlayer.VoiceLevel`; never shown on yourself. Seen the same directly and in the mirror. Fill = two `SpriteRenderer`s, the upper one swapped between pre-cut slices (`VoiceIconSprites.BottomSlices`); the level-to-height mapping is `VoiceIconSprites.FillAmount`, shared with the HUD.
-- `VoiceHudIcon` (any scene object): own overlay canvas, bottom-left. Closed = faded white mic + red slash; open = solid mic; green fills it from the bottom by `MicLevel`; key cap bottom-right shows the current `PushToTalk` binding (updates after a rebind; long names shortened in `ShortNames`). Sprites, colours and font are serialized. Hidden until `VoiceChatManager.IsReady`.
-Remove: delete the folder and the two components (FPS test: `BuildVoice` + the two lines in `BuildPlayerPrefab`).
+- `VoiceHudIcon` (any scene object): own overlay canvas, bottom-left. Closed = faded white mic + red slash; open = solid mic; green fills it from the bottom by `MicLevel`; key cap bottom-right shows what the static `VoiceHudIcon.KeyLabel` returns (long names shortened in `ShortNames`; null/empty = no cap). The game sets it in `App/Runtime/VoiceKeyLabel.cs` from the current `PushToTalk` binding (updates after a rebind). The canvas scales itself (1920x1080, Expand). Sprites, colours and font are serialized. Hidden until `VoiceChatManager.IsReady`.
+Remove: delete `Icons/`, `VoiceKeyLabel.cs` and the two components (FPS test: `BuildVoice` + the two lines in `BuildPlayerPrefab`).
 FPS test scene now has `VoiceChatManager`, `VoiceHudIcon`, an FMOD `StudioListener` on the camera and `VoicePlayer` + `VoiceSpeakingIcon` on `FPSPlayer`.
 
 ## Review notes (read-through, not run)
@@ -120,7 +137,7 @@ FPS test scene now has `VoiceChatManager`, `VoiceHudIcon`, an FMOD `StudioListen
 ## Drunk voice with FMOD (step by step)
 FMOD here = the built-in DSP effects of the FMOD core engine (no Studio project needed): each remote voice is an FMOD channel and `VoiceFxChain` plugs DSP units into it.
 1. **It already exists**: preset index 6 `Drunk` = pitch down 0.88, slow deep flange (the wavering "wobbly pitch"), lowpass 3000 Hz (slurred, dull), light distortion. Used when `presets` in `VoiceChatManager` is left empty.
-2. **Own tuning**: `Create > FriendSloppy > Voice FX Preset`, name it `Drunk`, add DSP rows in order (PITCHSHIFT -> FLANGE -> LOWPASS -> DISTORTION). Each row's parameters are `index = value`, the index is the number in FMOD's enum (e.g. `FMOD.DSP_PITCHSHIFT.PITCH` = 0). Drag the asset into `VoiceChatManager.presets`: then that list REPLACES the built-ins, so put `Default` at index 0 and keep the same order on every client.
+2. **Own tuning**: `Create > Proximity Voice > Voice FX Preset`, name it `Drunk`, add DSP rows in order (PITCHSHIFT -> FLANGE -> LOWPASS -> DISTORTION). Each row's parameters are `index = value`, the index is the number in FMOD's enum (e.g. `FMOD.DSP_PITCHSHIFT.PITCH` = 0). Drag the asset into `VoiceChatManager.presets`: then that list REPLACES the built-ins, so put `Default` at index 0 and keep the same order on every client.
 3. **Switch it on**: only the server decides, for everybody: `GetComponent<VoicePlayer>().SetFx(drunkIndex, 8f)` (index from your list; the second number = seconds until it reverts to Default, 0 = until changed). Every client sees the changed `fxPresetIndex` and `VoiceChatManager.TickOutput` re-applies the DSPs on that speaker's channel; no audio is re-sent.
 4. **When stunned**: call that line from the server code that staggers a player (e.g. inside the player's `ServerStagger`, with `staggerDuration + 2f` as the time). It is not wired yet: the stagger code lives on another branch; add the call after merging. Keep it optional (`TryGetComponent<VoicePlayer>`) so Player does not need to reference Voice.
 5. **Trying quickly**: in Play mode on the host, run `player.SetFx(6)` on a remote player's `VoicePlayer` (inspector context menu / a test script); the other client hears it.

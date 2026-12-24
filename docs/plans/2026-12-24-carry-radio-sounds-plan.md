@@ -13,10 +13,12 @@ Work directly on `Dev` in the live Editor, one Unity worker at a time. One commi
       Tested: LAN, host holding the bat and client holding the ball, by turning the view. Walking into props not tried.
 - [x] 3. Hand reaches for the pressed button (`HandReach`), visible to others. Hands never scale. Commit e84ab16.
       Tested: LAN both ways (measured, plus screenshots of the host's hand from the client).
-- [ ] 4. Pick up, carry and throw a staggered friend.
+- [x] 4. Pick up, carry and throw a staggered friend.
 - [x] 5. Radio item that plays music. Tested 2026-12-24: batch Play Mode and LAN on one PC, levels measured with a silent
       output (table in `.claude/features/radio.md`). NOT judged by ear, not by hand, not on two machines.
-- [ ] 6. New test build zip with everything.
+- [x] 6. New test build zip with everything: `Builds/FriendSloppy-Test-2026-12-24.zip` (2026-12-24, 235/235 EditMode tests).
+      Extracted shipped exe loads the first scene headless without exceptions; menu -> Host LAN -> FPSTest + client join
+      proven on a temporary test build of the same code. NOT tried by hand, on two machines or over Steam.
 
 ## 4. Carry a staggered friend (like Gamble With Your Friends) - DONE (batch Play Mode + LAN on one PC; not tried by hand)
 - One player alone lifts a staggered player with RMB, carries them in front and throws with the Q charge.

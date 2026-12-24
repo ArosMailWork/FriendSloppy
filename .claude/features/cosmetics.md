@@ -21,8 +21,12 @@ Add an entry to `Runtime/Generated/CosmeticCatalog.asset`: unique `id` (never re
 - `Head`: upper capsule sphere centre (y 0.35), turns with look yaw AND pitch (so it never sinks into the capsule); eyes at y +0.1.
 - `Hands`: one copy per hand, hand centre, in metres. Hands themselves are never scaled.
 Wrist items are thin rings of beads (a solid disc would cover the owner's view). Players change clothes at the
-[wardrobe](wardrobe.md). Placeholders + palette: `FriendSloppy/Cosmetics/Build Assets` (`CosmeticsAssetBuilder`, overwrites its own 21 entries, keeps others;
+[wardrobe](wardrobe.md). Placeholders + palette: `FriendSloppy/Cosmetics/Build Assets` (`CosmeticsAssetBuilder`, overwrites its own 69 entries, keeps others;
 palette written only when empty). `FPSTestSceneBuilder` calls `CosmeticsAssetBuilder.AddTo` and uses `Sunglasses()` for the dummies.
+
+Placeholder counts: Hat 16, Clothes 12, Face 11, Glasses 10, Shoes 8, Necklace 7, Hands 5. The first three per slot are in
+`CosmeticsAssetBuilder.cs`, the rest in its `.Hats/.Clothes/.Face/.Accessories.cs` parts. `Describe()` lists them without
+writing assets (used by tests).
 
 ## Owner view / cameras
 No layer. `PlayerFeatures/OwnerViewHider` makes the listed roots (`BodyVisual`, `BodyOutfit`, `HeadOutfit`) shadows-only while the
@@ -31,4 +35,4 @@ local player's `ViewCamera` renders; every other camera (a mirror) sees the full
 ## Remove
 Delete the folder, the `CosmeticsAssetBuilder` lines + asmdef ref in the FPS test builder, rebuild. Hands turn white.
 
-Tests: `Tests/Editor/CosmeticTests.cs`.
+Tests: `Tests/Editor/CosmeticTests.cs`, `CosmeticItemsTests.cs` (totals, ids, default).

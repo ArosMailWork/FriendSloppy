@@ -3,6 +3,7 @@
     "rootNamespace": "FriendSloppy.Features.Cosmetics.Tests",
     "references": [
         "FriendSloppy.Features.Cosmetics",
+        "FriendSloppy.Features.Cosmetics.Editor",
         "Mirror",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

@@ -1,0 +1,58 @@
+using System.Collections.Generic;
+using FriendSloppy.Audio;
+using FriendSloppy.Voice;
+using NUnit.Framework;
+
+namespace FriendSloppy.Features.Radio.Tests
+{
+    public class RadioMathsTests
+    {
+        [TestCase(10.0, 10.0, 0.0)]  // just switched on
+        [TestCase(15.0, 10.0, 5.0)]
+        [TestCase(75.0, 10.0, 1.0)]  // third time round a 32 s loop
+        [TestCase(9.0, 10.0, 31.0)]  // client clock a bit behind the server
+        public void LoopPosition_WrapsInsideTheLoop(double now, double since, double expected)
+        {
+            Assert.AreEqual(expected, RadioMaths.LoopPosition(now, since, 32.0), 1e-9);
+        }
+
+        [Test]
+        public void LoopPosition_EmptyLoopIsZero() => Assert.AreEqual(0.0, RadioMaths.LoopPosition(5.0, 1.0, 0.0));
+
+        [Test]
+        public void Drift_GoesTheShortWayRoundTheSeam()
+        {
+            Assert.AreEqual(0.2, RadioMaths.Drift(31.9, 0.1, 32.0), 1e-9);
+            Assert.AreEqual(3.0, RadioMaths.Drift(4.0, 7.0, 32.0), 1e-9);
+        }
+
+        [TestCase(1f)]
+        [TestCase(8f)]
+        [TestCase(20f)]
+        [TestCase(35f)]
+        [TestCase(50f)]
+        public void Gain_IsTheVoiceCurveTimesTrimAndSetting(float distance)
+        {
+            Assert.AreEqual(VoiceSpatial.DistanceGain(distance) * 0.9f * 0.5f, RadioMaths.Gain(distance, 0.9f, 0.5f), 1e-6f);
+        }
+
+        [Test]
+        public void SettingVolume_PrefersMusicThenSfxNeverVoice()
+        {
+            var buses = new List<DynamicAudioManager.BusConfig> { Bus("Master", 0.1f), Bus("Voice", 0.2f) };
+            Assert.AreEqual(1f, RadioMaths.SettingVolume(buses));
+
+            buses.Add(Bus("SFX", 0.6f));
+            Assert.AreEqual(0.6f, RadioMaths.SettingVolume(buses));
+
+            buses.Add(Bus("Music", 0.4f));
+            Assert.AreEqual(0.4f, RadioMaths.SettingVolume(buses));
+
+            buses[buses.Count - 1].Muted = true;
+            Assert.AreEqual(0f, RadioMaths.SettingVolume(buses));
+        }
+
+        private static DynamicAudioManager.BusConfig Bus(string name, float volume) =>
+            new DynamicAudioManager.BusConfig { FriendlyName = name, Volume = volume };
+    }
+}

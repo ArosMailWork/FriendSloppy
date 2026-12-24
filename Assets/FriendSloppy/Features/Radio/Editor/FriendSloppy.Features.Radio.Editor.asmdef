@@ -1,0 +1,24 @@
+{
+    "name": "FriendSloppy.Features.Radio.Editor",
+    "rootNamespace": "FriendSloppy.Features.Radio.Editor",
+    "references": [
+        "FriendSloppy.Features.Radio",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.ItemSounds",
+        "FriendSloppy.Features.ItemPush",
+        "Mirror",
+        "Mirror.Components"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

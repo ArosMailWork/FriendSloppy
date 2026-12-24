@@ -1,0 +1,23 @@
+{
+    "name": "FriendSloppy.Features.Radio",
+    "rootNamespace": "FriendSloppy.Features.Radio",
+    "references": [
+        "FriendSloppy.Core",
+        "FriendSloppy.Audio",
+        "FriendSloppy.Voice",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "Mirror",
+        "FMODUnity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

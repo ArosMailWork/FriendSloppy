@@ -20,8 +20,21 @@ namespace FriendSloppy.Features.Wardrobe
         private static readonly Quaternion HandTurn = Quaternion.Euler(20f, 145f, 0f);
 
         private GameObject _model;
+        private bool _reachable = true;
 
         public CosmeticItem Item { get; private set; }
+
+        /// <summary>False while the doors are not open: the cell cannot be aimed at.</summary>
+        public bool Reachable
+        {
+            set
+            {
+                if (_reachable == value) return;
+
+                _reachable = value;
+                ApplyReachable();
+            }
+        }
 
         public void Show(CosmeticItem item)
         {
@@ -33,8 +46,7 @@ namespace FriendSloppy.Features.Wardrobe
                 _model = null;
             }
 
-            IsInteractable = item != null;
-            GetComponent<BoxCollider>().enabled = item != null;
+            ApplyReachable();
             SetWorn(false);
             SetOutlineTarget(null);
             if (item == null || item.prefab == null) return;
@@ -51,6 +63,12 @@ namespace FriendSloppy.Features.Wardrobe
         }
 
         public override void OnInteract(PlayerInteract playerInteract) => wardrobe.Toggle(Item);
+
+        private void ApplyReachable()
+        {
+            IsInteractable = _reachable && Item != null;
+            GetComponent<BoxCollider>().enabled = IsInteractable;
+        }
 
         private GameObject BuildModel(CosmeticItem item)
         {

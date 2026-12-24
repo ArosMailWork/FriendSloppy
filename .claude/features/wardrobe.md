@@ -7,7 +7,14 @@ PlayerFeatures, VFX, Mirror, TMP). Uses only the public API of Cosmetics. Everyt
 - One icon tab per `CosmeticSlot` (enum order) above the cells. Aiming at a tab shows the slot name; E opens page 1 of it.
   The open tab has a gold plate with a dark icon. The wardrobe starts on the first slot.
 - 9 cells (3 x 3) per page; a slot has as many pages as it needs; an empty slot has one empty page.
-- The two open doors are the page buttons (E on `<` / `>`), wrap inside the open slot. Title: slot name + `page x / y`.
+- `<` / `>` are fixed buttons at both ends of the title board (E), wrap inside the open slot. Title: slot name + `page x / y`.
+- Every tab or page press: doors shut (0.25 s), content swaps, stay shut 0.1 s, doors open (0.25 s); title fades with
+  them. Pressing again is always allowed (last choice wins; an opening door turns back). Cells cannot be aimed at, previewed
+  or worn unless the doors are fully open. Disabling mid-animation jumps to open with the chosen content.
+- Two folding doors (2 leaves x 0.28 m each side, y 0.16-1.125) cover the cells only; open, each folded pair stands
+  35 degrees forward beside the cabinet. No colliders.
+- The hand reaches for every wardrobe press (`PlayerInteract.ReachForTarget`), unless the hands are busy with something
+  that claims both (grab, emote).
 - Aiming at an item: yellow outline + name/prompt + `PlayerCosmetics.Preview` (only you; visible in the mirror).
   Looking away, walking off or a blocked state cancels it.
 - E wears the item (synced by `PlayerCosmetics`); E on the worn item takes it off. Worn = green "WORN" plate.
@@ -18,7 +25,9 @@ PlayerFeatures, VFX, Mirror, TMP). Uses only the public API of Cosmetics. Everyt
 |---|---|
 | `Runtime/Wardrobe` | Tabs, pages, content from the catalogue at runtime, preview, wear / take off |
 | `Runtime/WardrobeCell` | Item model scaled into the cell (colliders removed; hand items sit on a stand-in hand), worn mark |
-| `Runtime/WardrobeDoor` | Page button with a swing |
+| `Runtime/WardrobePageButton` | Fixed `<` / `>` button |
+| `Runtime/WardrobeDoor` | Pose of one folding door (visual only) |
+| `Runtime/WardrobeTransition` | Pure shut / swap / open timing, durations at the top (tests in `Tests/Editor`) |
 | `Runtime/WardrobeTab` | Category tab; `Wardrobe` clones one inactive template per slot at start |
 | `Runtime/WardrobeIcons` | White category icons drawn in code (one shape per slot) |
 | `Runtime/WardrobeInteractable` | `IInteractable` on a plain MonoBehaviour: `InteractableBase` would send hover/press commands |

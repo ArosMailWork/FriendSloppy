@@ -10,7 +10,7 @@ namespace ProximityVoice
     {
         const int Hop = 480;                  // the library's fixed frame: 10 ms
         const float Scale = 32768f;           // the library works in 16 bit range
-        const float VoiceScore = 0.5f;        // at or above this a frame counts as voice
+        public const float VoiceScore = 0.5f; // at or above this a frame counts as voice
         const int HoldFrames = 30;            // stays open this long (x10 ms) after the last voice, so word ends survive
         const float PauseGain = 0.2f;         // -14 dB on whatever is left between words
 

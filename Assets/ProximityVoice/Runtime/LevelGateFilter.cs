@@ -1,4 +1,4 @@
-// Open mic: drops quiet frames (returns an empty frame, like UniVoice's VAD filters). Runs one frame (20 ms) behind, so
+// Open mic: empties quiet frames (zero samples: nothing is sent, the encoder ends the burst). Runs one frame (20 ms) behind, so
 // the soft start of a word is already included when the gate opens.
 using System;
 using System.Runtime.InteropServices;
@@ -25,12 +25,14 @@ namespace ProximityVoice
         public AudioFrame Run(AudioFrame input)
         {
             ReadOnlySpan<float> samples = MemoryMarshal.Cast<byte, float>(input.samples);
-            bool open = level.Pass(voice() >= 0.5f ? MicLevelMeter.Loudness(samples) : 0f, threshold(), samples.Length * 1000 / input.frequency);
+            bool open = level.Pass(voice() >= 0.5f ? MicLevelMeter.Loudness(samples) : 0f, threshold(), VoiceCaptureChain.FrameSize * 1000 / VoiceCaptureChain.SampleRate);
             AudioFrame previous = held;
             held = input;
             bool send = (open || wasOpen) && previous.samples != null && input.timestamp - previous.timestamp < StaleTicks;
             wasOpen = open;
-            return send ? previous : default;
+            if (send) return previous;
+            input.samples = Array.Empty<byte>();
+            return input;
         }
     }
 }

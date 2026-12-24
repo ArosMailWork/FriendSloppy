@@ -71,20 +71,37 @@ namespace ProximityVoice
         }
 
         /// <summary>UniVoice input filter: 48 kHz mono float frame in, one Opus packet out. The frame timestamp becomes a
-        /// media clock (start of the talk burst + samples sent), so the receiver can tell lost audio from silence.</summary>
+        /// media clock (start of the talk burst + samples sent), so the receiver can tell lost audio from silence. A frame
+        /// without samples (mic closed) ends the burst with <see cref="SilenceFrames"/> frames of silence, then nothing.</summary>
         public sealed class EncodeFilter : IAudioFilter
         {
             readonly IVoiceEncoder encoder = CreateEncoder();
             readonly byte[] packet = new byte[MaxPacket];
             float[] samples = new float[VoiceCaptureChain.FrameSize];
             long clock;
+            int tail; // silence frames still to send
+
+            /// <summary>Sent after speech, as Discord does, so the receiver's decoder fades out instead of guessing.</summary>
+            public const int SilenceFrames = 5;
 
             public AudioFrame Run(AudioFrame input)
             {
-                if (input.samples == null || input.samples.Length == 0) return input;
+                if (input.samples == null) return input;
                 int count = input.samples.Length / sizeof(float);
-                if (samples.Length < count) samples = new float[count];
-                Buffer.BlockCopy(input.samples, 0, samples, 0, input.samples.Length);
+                if (count > 0)
+                {
+                    if (samples.Length < count) samples = new float[count];
+                    Buffer.BlockCopy(input.samples, 0, samples, 0, input.samples.Length);
+                    tail = SilenceFrames;
+                }
+                else
+                {
+                    if (tail == 0) return input;
+                    tail--;
+                    // Silence is encoded, not faked: it carries the last milliseconds still inside the encoder.
+                    count = VoiceCaptureChain.FrameSize;
+                    Array.Clear(samples, 0, count);
+                }
                 int bytes = encoder.Encode(samples, count, packet);
 
                 long duration = count * TimeSpan.TicksPerSecond / SampleRate;

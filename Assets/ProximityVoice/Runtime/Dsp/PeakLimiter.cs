@@ -1,5 +1,5 @@
-// Look-ahead peak limiter (48 kHz): output never exceeds the ceiling. The very top of extreme peaks is rounded off first,
-// so a single spike does not duck the whole voice. Peaks are detected between the samples too ("true peak").
+// Look-ahead peak limiter (48 kHz): output never exceeds the ceiling. It only turns the volume down around a peak (no
+// waveform bending); below the ceiling the signal is just delayed. Peaks between the samples count too ("true peak").
 // Delays the signal by 5 ms. Works in 1 ms blocks; feed it blocks whose length is a multiple of Block.
 using System;
 
@@ -9,15 +9,14 @@ namespace ProximityVoice
     {
         public const int Block = 48;
         const int Ahead = 5;              // blocks of look-ahead
-        const float Release = 0.1f;       // share of the way back to unity per block (about 10 ms)
-        const float Top = 0.95f;          // above the knee samples are bent softly towards this
+        const float Release = 0.02f;      // share of the way back to unity per block (about 50 ms)
 
         readonly float[] delay = new float[Block * Ahead];
         readonly float[] need = new float[Ahead + 1]; // gain each upcoming block can take, newest last
         float gain = 1f;
         int delayPos;
 
-        readonly float ceiling, knee;
+        readonly float ceiling;
         static readonly float[] Between = Interpolator(); // 8 taps for each of the 3 points between two samples
         readonly float[] history = new float[8];
 
@@ -33,9 +32,8 @@ namespace ProximityVoice
             return taps;
         }
 
-        /// <summary>For decoded audio: the codec overshoots the peaks it was given, so they are bent softly instead of
-        /// ducking the whole voice.</summary>
-        public static PeakLimiter ForReceive() => new PeakLimiter(0.86f, 0.7f);
+        /// <summary>For decoded audio: only a safety. The sender's ceiling is lower, so the codec's overshoot fits under this.</summary>
+        public static PeakLimiter ForReceive() => new PeakLimiter(0.95f);
 
         /// <summary>Highest level around the newest samples, the reconstructed wave between them included.</summary>
         float TruePeak(float sample)
@@ -52,9 +50,8 @@ namespace ProximityVoice
             return peak;
         }
 
-        /// <param name="ceiling">highest output level (true peak); 0.82 = -1.7 dBFS.</param>
-        /// <param name="knee">soft saturation starts here; above the ceiling = none.</param>
-        public PeakLimiter(float ceiling = 0.82f, float knee = 1f) { this.ceiling = ceiling; this.knee = knee; for (int i = 0; i < need.Length; i++) need[i] = 1f; }
+        /// <param name="ceiling">highest output level (true peak); 0.84 = -1.5 dBFS.</param>
+        public PeakLimiter(float ceiling = 0.84f) { this.ceiling = ceiling; for (int i = 0; i < need.Length; i++) need[i] = 1f; }
 
         public void Process(float[] samples, int count)
         {
@@ -63,9 +60,6 @@ namespace ProximityVoice
                 float peak = 0f;
                 for (int i = 0; i < Block; i++)
                 {
-                    float x = samples[offset + i], level = Math.Abs(x);
-                    if (level > knee && knee < ceiling)
-                        samples[offset + i] = Math.Sign(x) * (knee + (Top - knee) * (float)Math.Tanh((level - knee) / (Top - knee)));
                     peak = Math.Max(peak, TruePeak(samples[offset + i]));
                 }
                 Array.Copy(need, 1, need, 0, Ahead);

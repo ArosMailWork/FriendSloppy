@@ -1,6 +1,6 @@
 // Everything that happens to the microphone before encoding, in this order:
-// mono -> 48 kHz -> high-pass -> WebRTC echo cancel -> phase rotator -> built-in suppressor (steady hiss) -> RNNoise -> automatic gain + compressor -> presence -> multiband compressor -> loudness drive -> trim
-// -> soft saturation + limiter.
+// mono -> 48 kHz -> high-pass -> WebRTC echo cancel -> one noise suppressor (RNNoise) -> gentle automatic gain -> trim
+// -> look-ahead limiter for the rare peaks. Nothing here saturates or compresses.
 // Output is exactly FrameSize samples (20 ms) per block. New stage = a field and one line in ProcessFrame.
 using System;
 using Concentus;
@@ -10,23 +10,16 @@ namespace ProximityVoice
     public sealed class VoiceCaptureChain
     {
         public const int SampleRate = 48000, FrameSize = 960;
-        /// <summary>How loud processed speech should be, in LUFS. Higher (closer to 0) = louder and more distorted.</summary>
-        public const float TargetLoudness = -8f;
-        const float SaturationKnee = 0.45f;
-        const float CodecLossDb = 2.1f; // the codec and the receive limiter take this much off the loudness again
+        /// <summary>How loud processed speech is, in LUFS (with automatic volume on). The one number to tune.</summary>
+        public const float TargetLoudness = -16f;
         const int ResamplerQuality = 8; // 0..10, the library default of 2 loses treble
 
         readonly HighPassFilter highPass = new HighPassFilter(SampleRate);
         readonly EchoCanceller echo = EchoCanceller.TryCreate();
-        readonly PhaseRotator rotator = new PhaseRotator(SampleRate);
         readonly RnNoise rnNoise = RnNoise.TryCreate();
-        readonly NoiseSuppressor noise = new NoiseSuppressor(); // catches the steady hiss RNNoise leaves
-        readonly AutoGain autoGain = new AutoGain();
-        readonly Compressor compressor = new Compressor(SampleRate);
-        readonly PresenceBoost presence = new PresenceBoost(SampleRate);
-        readonly MultibandCompressor bands = new MultibandCompressor(SampleRate);
-        readonly LoudnessDriver loudness = new LoudnessDriver(TargetLoudness + CodecLossDb);
-        readonly PeakLimiter limiter = new PeakLimiter(0.8f, SaturationKnee); // below the receive ceiling: room for the codec
+        NoiseSuppressor fallback; // only when the RNNoise library is missing
+        readonly AutoGain autoGain = new AutoGain(TargetLoudness);
+        readonly PeakLimiter limiter = new PeakLimiter();
         readonly float[] frame = new float[FrameSize];
         float[] mono = new float[FrameSize], resampled = new float[FrameSize * 2];
         readonly float[] fifo = new float[FrameSize * 16];
@@ -88,20 +81,11 @@ namespace ProximityVoice
         {
             highPass.Process(frame, FrameSize);
             if (EchoCancellation) echo?.Process(frame, FrameSize, Playback);
-            rotator.Process(frame, FrameSize);
-            noise.Process(frame, FrameSize, NoiseSuppression);
-            rnNoise?.Process(frame, FrameSize, NoiseSuppression);
-            autoGain.Process(frame, FrameSize, SampleRate, AutoVolume);
-            if (AutoVolume) compressor.Process(frame, FrameSize);
-            presence.Process(frame, FrameSize);
-            if (AutoVolume)
-            {
-                bands.Process(frame, FrameSize);
-                loudness.Drive(frame, FrameSize, SampleRate, autoGain.Speaking);
-            }
+            if (rnNoise != null) rnNoise.Process(frame, FrameSize, NoiseSuppression);
+            else (fallback ??= new NoiseSuppressor()).Process(frame, FrameSize, NoiseSuppression);
+            autoGain.Process(frame, FrameSize, VoiceProbability >= RnNoise.VoiceScore, AutoVolume);
             for (int i = 0; i < FrameSize; i++) frame[i] *= Trim;
             limiter.Process(frame, FrameSize);
-            if (AutoVolume) loudness.Measure(frame, FrameSize, SampleRate, autoGain.Speaking);
         }
     }
 }

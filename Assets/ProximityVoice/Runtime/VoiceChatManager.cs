@@ -148,7 +148,6 @@ namespace ProximityVoice
             ApplyChainSettings();
             micInput?.Poll();
             talk.Mode = settings.inputMode;
-            Session.InputEnabled = IsMicOpen;
             // No frames for a while (device gone): let the meter fall to zero.
             float target = Time.unscaledTime - lastMicFrame < 0.2f ? micTarget : 0f;
             MicLevel = MicLevelMeter.Smooth(MicLevel, target, Time.unscaledDeltaTime);
@@ -361,6 +360,7 @@ namespace ProximityVoice
 
             List<IAudioFilter> filters = Session.InputFilters;
             filters.Clear();
+            filters.Add(new TalkFilter(() => IsMicOpen));
             if (settings.inputMode == VoiceInputMode.VoiceActivation)
                 filters.Add(gate ??= new LevelGateFilter(() => settings.openMicThreshold, () => chain.VoiceProbability));
             filters.Add(probe);

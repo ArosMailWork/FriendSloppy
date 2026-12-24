@@ -83,10 +83,14 @@ namespace FriendSloppy.Settings.Tests
         [Test]
         public void SpatialVoiceIsFullNearFadesAndStopsAtTheMaximum()
         {
-            Assert.That(VoiceSpatial.DistanceGain(3.9f, 4f, 40f), Is.EqualTo(1f));
-            Assert.That(VoiceSpatial.DistanceGain(12f, 4f, 40f), Is.InRange(0.4f, 0.55f));
-            Assert.That(VoiceSpatial.DistanceGain(39f, 4f, 40f), Is.LessThan(0.02f));
-            Assert.That(VoiceSpatial.DistanceGain(40f, 4f, 40f), Is.EqualTo(0f));
+            AnimationCurve curve = VoiceSpatial.DefaultFalloff();
+            float At(float metres) => VoiceSpatial.DistanceGain(metres, 8f, 50f, curve);
+            Assert.That(VoiceSpatial.DistanceGain(29f), Is.EqualTo(At(29f)), "the shared entry uses the same curve");
+            Assert.That(At(8f), Is.EqualTo(1f));
+            Assert.That(At(10f), Is.GreaterThan(0.98f), "eases out of full volume");
+            Assert.That(At(29f), Is.EqualTo(0.5f).Within(0.01f));
+            Assert.That(At(48f), Is.LessThan(0.01f), "eases into silence");
+            Assert.That(At(50f), Is.EqualTo(0f));
             VoiceSpatial.Ears(1f, 2f, out float left, out float right);
             Assert.That(right, Is.EqualTo(1f));
             Assert.That(left, Is.InRange(0.3f, 0.4f));

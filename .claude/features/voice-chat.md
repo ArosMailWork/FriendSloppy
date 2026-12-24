@@ -51,16 +51,18 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 ## API
 
 - `VoiceChatManager.Instance`: `Settings`, `IsReady`, `Session` / `Client` / `AudioServer` (raw UniVoice objects), `LocalPeerId`, `PushToTalkHeld`, `IsMicOpen`, `MicLevel`, `Settings.muteSelf`, `ApplyInputSettings()` (call after changing input mode), `SetMicrophoneDevice(name)`, `GetMicrophoneDevices()`, `SetPeerVolume/GetPeerVolume(peerId)` (local), `SetPeerMuted/IsPeerMuted(peerId)` (via UniVoice voice settings, server stops relaying; volume and mute are cleared when the peer leaves, ids get reused), `PeerIds`, `SpeakingChanged(peerId, bool)`, `IsLocalSpeaking`, `IsPeerSpeaking(peerId)`, `TryGetPlayer(peerId, out VoicePlayer)`, `PresetCount/GetPreset/GetPresetName/IsValidPresetIndex`.
-- `VoicePlayer`: `PeerId`, `IsSpeaking`, `FxPresetIndex`, `IsGlobalVoice`, `[Server] SetFx(index, duration=0)`, `[Server] SetGlobalVoice(bool)`, `RequestFx(index)` -> `[Command] CmdRequestFx` (owner only, index validated, cooldown, reverts after `clientRequestedFxDuration`).
+- `VoicePlayer`: `PeerId`, `IsSpeaking`, `FxPresetIndex`, `IsGlobalVoice`, `[Server] SetFx(index, duration=0)`, `[Server] SetGlobalVoice(bool)`, `[Server] SetVoiceGain(db)`, `RequestFx(index)` -> `[Command] CmdRequestFx` (owner only, index validated, cooldown, reverts after `clientRequestedFxDuration`).
 - `FmodVoicePlayback.VoiceGroup`: FMOD `ChannelGroup` "Voice" (global DSPs / bus routing).
 - New capture stage: one field and one line in `VoiceCaptureChain.ProcessFrame`. No UniVoice output filter may be added: the jitter buffer expects the Opus packet.
 
 ## Distance and loudness
-Gains are computed by `VoiceSpatial` (not FMOD 3D): full level up to 4 m (`VoicePlayer.minDistance`), then (4/d)^0.7, extra fade from 24 m, silent from 40 m. A speaker fully to one side: near ear 100 %, far ear 35 %; inside 1 m the direction matters less.
+Gains are computed by `VoiceSpatial` (not FMOD 3D): full volume up to 8 m, silent from 50 m, in between along `VoicePlayer.falloff` (AnimationCurve, default ease in/out, editable on the player prefab). Other modules that should fade like a voice call `VoiceSpatial.DistanceGain(distance)` (default distances and curve, not a prefab's edited one). A speaker fully to one side: near ear 100 %, far ear 35 %; inside 1 m the direction matters less.
 
-| distance | 0-4 m | 6 m | 10 m | 15 m | 20 m | 30 m | 40 m |
-|---|---|---|---|---|---|---|---|
-| dB | 0 | -2.5 | -5.6 | -8.0 | -9.8 | -16.2 | silent |
+| distance | 0-8 m | 10 m | 15 m | 20 m | 30 m | 40 m | 45 m | 50 m |
+|---|---|---|---|---|---|---|---|---|
+| dB (default curve) | 0 | -0.1 | -0.7 | -1.9 | -6.7 | -17 | -28 | silent |
+
+Boost per speaker like VRChat's voice gain: `[Server] VoicePlayer.SetVoiceGain(db)`, 0..24 dB, default 0 (voices are already leveled; more than a few dB flattens peaks in the group limiter).
 
 Target loudness: `VoiceCaptureChain.TargetLoudness` = -8 LUFS (BS.1770), one constant to tune. After the chain, codec and receive limiter (`PeakLimiter.ForReceive`, ceiling -1.3 dBFS), synthetic speech at -40 / -30 / -20 dBFS input measures -8.3 to -8.4 LUFS. Signal to error, chain output vs heard: 7 dB (saturation-heavy, coloured). Chain after auto gain: `Compressor`, `PresenceBoost`, `MultibandCompressor`, `LoudnessDriver`, `PeakLimiter`. Noise reduction without auto volume: white 73 dB, fan 75 dB, keyboard clicks 23 dB; echo alone about 90 dB (synthetic, 120 and 300 ms late). LAN, two Windows builds with a synthetic mic (2D voice): -8.7 / -8.3 LUFS at voice volume 100 %, -6.8 / -6.3 LUFS at 200 %, peaks <= -1 dBFS. CPU: chain 1.8 ms per 20 ms frame in the build; no managed allocations in the chain. Test audio: `Builds/voice-samples/` (synthetic only; `compare_A-raw-mic.wav` / `compare_B-in-game.wav`).
 

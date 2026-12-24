@@ -16,8 +16,12 @@ namespace FriendSloppy.Voice
         [Header("3D voice")]
         [Tooltip("Where the voice comes from (mouth/head). Defaults to this transform.")]
         [SerializeField] Transform voiceAnchor;
-        [SerializeField] float minDistance = 4f;
-        [SerializeField] float maxDistance = 40f;
+        [Tooltip("Metres up to which the voice is at full volume.")]
+        [SerializeField] float fullVolumeDistance = VoiceSpatial.FullDistance;
+        [Tooltip("Metres from which the voice is silent.")]
+        [SerializeField] float silentDistance = VoiceSpatial.SilentDistance;
+        [Tooltip("Volume (0..1) from the full volume distance (left) to the silent distance (right).")]
+        [SerializeField] AnimationCurve falloff = VoiceSpatial.DefaultFalloff();
 
         [Header("Client requests")]
         [Tooltip("Allow clients to change their own effect through CmdRequestFx.")]
@@ -28,6 +32,10 @@ namespace FriendSloppy.Voice
         [SyncVar(hook = nameof(OnPeerIdChanged))] int voicePeerId = -1;
         [SyncVar] int fxPresetIndex;
         [SyncVar] bool globalVoice;
+        [SyncVar] float voiceGainDb;
+
+        /// <summary>Largest boost <see cref="SetVoiceGain"/> accepts.</summary>
+        public const float MaxVoiceGainDb = 24f;
 
         int registeredPeerId = -1;
         float lastFxRequest = -999f;
@@ -37,8 +45,11 @@ namespace FriendSloppy.Voice
         public int FxPresetIndex => fxPresetIndex;
         public bool IsGlobalVoice => globalVoice;
         public Transform Anchor => voiceAnchor != null ? voiceAnchor : transform;
-        public float MinDistance => minDistance;
-        public float MaxDistance => maxDistance;
+        public float MinDistance => fullVolumeDistance;
+        public float MaxDistance => silentDistance;
+        public AnimationCurve Falloff => falloff;
+        /// <summary>Extra volume of this speaker in dB, 0 = none.</summary>
+        public float VoiceGainDb => voiceGainDb;
 
         /// <summary>Local player: is my mic transmitting. Remote player: is their voice currently audible.</summary>
         public bool IsSpeaking
@@ -104,6 +115,11 @@ namespace FriendSloppy.Voice
         /// <summary>Server: switch between proximity (3D) and global (2D) voice for this speaker.</summary>
         [Server]
         public void SetGlobalVoice(bool value) => globalVoice = value;
+
+        /// <summary>Server: make this speaker louder for everyone, 0..24 dB. Voices are already loud: from a few dB
+        /// on, the limiter flattens the peaks and it starts to sound rough.</summary>
+        [Server]
+        public void SetVoiceGain(float db) => voiceGainDb = Mathf.Clamp(db, 0f, MaxVoiceGainDb);
 
         // requiresAuthority stays true (default): only the owning client of this object can call it.
         [Command]

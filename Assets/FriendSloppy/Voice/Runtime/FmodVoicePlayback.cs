@@ -102,7 +102,8 @@ namespace FriendSloppy.Voice
         Channel channel;
         bool started, disposed;
         float lastFeedTime = -999f;
-        float fullLevelDistance = 4f, maxDistance = 40f;
+        float fullLevelDistance = VoiceSpatial.FullDistance, maxDistance = VoiceSpatial.SilentDistance;
+        AnimationCurve falloff = VoiceSpatial.DefaultFalloff();
         VoiceFxPreset pendingFx;
 
         /// <summary>True once the FMOD stream of this speaker has started.</summary>
@@ -111,7 +112,12 @@ namespace FriendSloppy.Voice
         /// <summary>True while audio arrived within the last 250 ms.</summary>
         public bool IsSpeaking { get; private set; }
 
-        public void SetDistances(float fullLevel, float max) { fullLevelDistance = fullLevel; maxDistance = max; }
+        public void SetDistances(float fullLevel, float max, AnimationCurve curve)
+        {
+            fullLevelDistance = fullLevel;
+            maxDistance = max;
+            falloff = curve;
+        }
 
         /// <summary>Main thread. Queue one received Opus packet with the sender's media timestamp.</summary>
         public void Feed(long timestamp, byte[] packet)
@@ -158,7 +164,7 @@ namespace FriendSloppy.Voice
                     float distance = to.magnitude;
                     Vector3 earRight = Vector3.Cross(new Vector3(u.x, u.y, u.z), new Vector3(f.x, f.y, f.z)).normalized;
                     VoiceSpatial.Ears(distance > 0f ? Vector3.Dot(to / distance, earRight) : 0f, distance, out left, out right);
-                    volume *= VoiceSpatial.DistanceGain(distance, fullLevelDistance, maxDistance);
+                    volume *= VoiceSpatial.DistanceGain(distance, fullLevelDistance, maxDistance, falloff);
                 }
             }
             channel.setMixLevelsOutput(left, right, 0f, 0f, 0f, 0f, 0f, 0f);

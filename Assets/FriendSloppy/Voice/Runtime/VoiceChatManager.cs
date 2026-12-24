@@ -193,7 +193,7 @@ namespace FriendSloppy.Voice
             {
                 output.BoundPlayer = player;
                 output.AppliedFxIndex = -1;
-                if (player != null) output.Playback.SetDistances(player.MinDistance, player.MaxDistance);
+                if (player != null) output.Playback.SetDistances(player.MinDistance, player.MaxDistance, player.Falloff);
             }
 
             if (player != null && output.AppliedFxIndex != player.FxPresetIndex)
@@ -203,7 +203,8 @@ namespace FriendSloppy.Voice
             }
 
             bool global = player != null && player.IsGlobalVoice;
-            output.Playback.Tick(player != null ? player.Anchor : null, GetPeerVolume(peerId), global);
+            float boost = player != null ? Mathf.Pow(10f, player.VoiceGainDb / 20f) : 1f;
+            output.Playback.Tick(player != null ? player.Anchor : null, GetPeerVolume(peerId) * boost, global);
 
             bool speaking = output.IsSpeaking;
             if (speaking) LogPlayback(peerId, output, player, global);

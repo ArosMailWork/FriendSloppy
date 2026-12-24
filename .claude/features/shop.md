@@ -14,6 +14,15 @@ Module `Assets/FriendSloppy/Features/Shop`. Server authoritative.
 `Runtime/TeamShop` (wallet, unlocks, buy, refresh) - `ShopGood` (box) - `ShopButton` - `ShopSettings` (all numbers) -
 `ShopLedger` (pure rules, tests) - `Editor/ShopBuilder`.
 
+## Saved outfit with a locked item
+The server does not wear it (no error); the player's local save keeps it until the player changes that slot, so it
+comes back on a later join once the team owns it.
+
+## In FPSTest (checked 2026-12-24, batch mode, LAN on one PC)
+Shop at (-13, 0, -17). Buy, refresh, not enough money, empty basket, carried box, late joiner and host restart behave as
+above. Seen from about 3 m the BUY / REFRESH buttons hide the two outer boxes; box labels are small beyond that.
+Not tried by hand.
+
 ## Seams
 - `PlayerCosmetics.UnlockRule` / `UnlocksChanged`: the only link to cosmetics and wardrobe. No shop in the scene = all free.
 - Minigames pay with `TeamShop.Instance.AddMoney(amount)` (server).

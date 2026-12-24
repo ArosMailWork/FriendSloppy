@@ -50,6 +50,10 @@ Empty elements keep the drawn icon. A scene rebuild clears the list, so then set
 - To replace only the wardrobe in FPSTest, call `WardrobeBuilder.Build` from a temporary editor script (do not re-run the
   full scene builder).
 
+Checked 2026-12-24 (batch Play Mode, 1.3 m and 2 m): shut doors cover every cell, open doors leave cells, tabs, title
+and mirror free, last quick press wins, the hand reaches on every press; `<` / `>` accept about 8 degrees off centre at
+1.3 m and 4-6 degrees at 2 m. Not tried by hand. The LOCKED plate has the same green as WORN.
+
 ## Placement (FPSTest)
 `FPSTestSceneBuilder`: `WardrobePosition`, `WardrobeYaw`. The mirror shows you straight along its normal, so the wardrobe
 is turned about 57 degrees away from it: standing 1.3-2 m in front you see the cabinet and yourself. Keep that if moved.

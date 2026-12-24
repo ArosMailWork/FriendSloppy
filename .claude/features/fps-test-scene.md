@@ -45,6 +45,8 @@ Interact masks = everything except the Player layer and Ignore Raycast. Pivot of
 - **Outline**: real shaders/materials live in `VFX/Runtime/Resources` (see [interact.md](interact.md)); the former stand-ins are gone.
 - **Art**: materials use the toon shader `Roystan/ToonURP` (URP Lit fallback); TMP texts use Rolade fonts; see [art-assets.md](art-assets.md). Rebuild the scene after pulling.
 
+**Shop** at (-13, 0, -17), see [shop.md](shop.md). **Radio** at (-1, 0, -6), off at start, see [radio.md](radio.md).
+
 **Stagger dummies** (`StaggerDummies`, 2 red capsule NPCs with a nose cube, z = -9, x = -2 / 2): `StaggerDummy` (own asmdef `Runtime/Stagger/FriendSloppy.Samples.FPSTest.Stagger`, because a Mirror NetworkBehaviour makes the weaver process its assembly and it rejects `FPSTestPlayerBody` writing the `hasBody` SyncVar), `StaggerImpactDetector`, `Grabbable`, server-simulated like props. Throw the 5 kg box hard at one -> it tumbles, then stands up; a small ball does nothing; grab it with RMB only while it is down. Both doors carry `SlamStagger` (a door swung into a player staggers them, see [stagger.md](stagger.md)).
 
 Props use `NetworkTransformUnreliable` ServerToClient (the server simulates grabbed props); the grab beam uses `Features/Grab/Runtime/Resources/GrabBeam.mat` (see grab.md).

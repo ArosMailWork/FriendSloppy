@@ -20,6 +20,9 @@ Add an entry to `Runtime/Generated/CosmeticCatalog.asset`: unique `id` (never re
 - `Body`: player pivot (lower capsule sphere centre; radius 0.4, ground y -0.4).
 - `Head`: upper capsule sphere centre (y 0.35), turns with look yaw AND pitch (so it never sinks into the capsule); eyes at y +0.1.
 - `Hands`: one copy per hand, hand centre, in metres. Hands themselves are never scaled.
+The drawn capsule is stretched in height, so the top of the head is a flattened dome, wider than a sphere around the
+`Head` origin: place things that hug the forehead with `OnHead()` (builder), and bend wide cloth with `Wrap()`.
+
 Wrist items are thin rings of beads (a solid disc would cover the owner's view). Players change clothes at the
 [wardrobe](wardrobe.md). Placeholders + palette: `FriendSloppy/Cosmetics/Build Assets` (`CosmeticsAssetBuilder`, overwrites its own 69 entries, keeps others;
 palette written only when empty). `FPSTestSceneBuilder` calls `CosmeticsAssetBuilder.AddTo` and uses `Sunglasses()` for the dummies.

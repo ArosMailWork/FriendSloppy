@@ -1,4 +1,5 @@
 // Screen tab: resolution, fullscreen mode (both NeedsConfirm), vsync, FPS cap. Not applied inside the Editor (Game view owns the size).
+// A window too big for the desktop is shrunk and moved back on screen, else its edges (and the HUD there) are cut off.
 // Delete this file to remove the group.
 using System.Collections.Generic;
 using UnityEngine;
@@ -14,11 +15,16 @@ namespace FriendSloppy.Settings
         // Frame-rate caps offered in the UI; the last entry means "no cap".
         private static readonly int[] FpsCaps = { 30, 60, 120, 144, 240, -1 };
         private static readonly string[] FpsLabels = { "30", "60", "120", "144", "240", "Unlimited" };
+        // Room for the window's borders and title bar, in pixels at 100 % Windows scaling (Unity does not report it).
+        private static readonly Vector2Int WindowFrame = new Vector2Int(16, 40);
 
         private static bool _ready; // false while registering, so the first Apply does not run with half-loaded values
 
         private const string ResolutionId = "screen.resolution";
         private const string ModeId = "screen.mode";
+
+        private static Vector3Int _seen;       // last checked width, height, mode
+        private static bool _moveOnScreen;     // a shrunk window still has to be placed inside the desktop
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         public static void Install()
@@ -40,6 +46,14 @@ namespace FriendSloppy.Settings
             });
             _ready = true;
             ApplyScreen();
+            if (!Application.isEditor)
+            {
+                _seen = default;
+                _moveOnScreen = false;
+                SettingsRunner.Ensure();
+                SettingsRunner.Tick -= KeepWindowOnScreen;
+                SettingsRunner.Tick += KeepWindowOnScreen;
+            }
 
             SettingsService.Register(new SettingDef
             {
@@ -86,6 +100,35 @@ namespace FriendSloppy.Settings
             Vector2Int size = Sizes[Mathf.Clamp((int)SettingsService.Get(ResolutionId), 0, Sizes.Count - 1)];
             FullScreenMode mode = ModeValues[Mathf.Clamp((int)SettingsService.Get(ModeId), 0, ModeValues.Length - 1)];
             Screen.SetResolution(size.x, size.y, mode);
+        }
+
+        /// <summary>Largest part of `wanted` whose window, frame included, still fits the desktop work area.</summary>
+        public static Vector2Int FitWindow(Vector2Int wanted, Vector2Int workArea, Vector2Int frame) =>
+            Vector2Int.Min(wanted, workArea - frame);
+
+        // Watches the real window, so it covers the menu, the mode Unity restored at start-up and Alt+Enter alike.
+        private static void KeepWindowOnScreen()
+        {
+            var now = new Vector3Int(Screen.width, Screen.height, (int)Screen.fullScreenMode);
+            if (now == _seen) return; // the display query below allocates
+            _seen = now;
+            if (Screen.fullScreenMode != FullScreenMode.Windowed) { _moveOnScreen = false; return; }
+
+            DisplayInfo display = Screen.mainWindowDisplayInfo;
+            float scale = Screen.dpi > 0f ? Screen.dpi / 96f : 1f;
+            var frame = new Vector2Int(Mathf.CeilToInt(WindowFrame.x * scale), Mathf.CeilToInt(WindowFrame.y * scale));
+            var size = new Vector2Int(Screen.width, Screen.height);
+            Vector2Int fit = FitWindow(size, display.workArea.size, frame);
+            if (fit != size)
+            {
+                _moveOnScreen = true;
+                Screen.SetResolution(fit.x, fit.y, FullScreenMode.Windowed); // takes effect next frame: checked again then
+            }
+            else if (_moveOnScreen)
+            {
+                _moveOnScreen = false;
+                Screen.MoveMainWindowTo(display, display.workArea.position + (display.workArea.size - size - frame) / 2);
+            }
         }
     }
 }

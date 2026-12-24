@@ -43,7 +43,7 @@ PlayerPrefs: `settings.<id>` (float), `settings.version` = 1 (bump + migrate in 
 
 ## Risks / to verify in Unity
 - URP property setters (`renderScale`, `msaaSampleCount`, `shadowDistance`) on the runtime copy; AA changes apply to cameras existing at the time (a camera spawned later gets it on next scene load / next change).
-- Resolution/fullscreen: untested in builds; the Editor ignores them.
+- Resolution/fullscreen: the Editor ignores them. In a build, a Windowed window too big for the desktop work area (e.g. native size) is shrunk and moved back on screen (`ScreenSettingsGroup.FitWindow`), whether it came from the menu, start-up or Alt+Enter; the menu still shows the chosen size. The fit is unit-tested only, not yet seen in a build.
 - Brightness 0 = "no override" (scene exposure kept).
 - Audio: `DynamicAudioManager` now creates itself (it was in no scene, so no bus slider ever appeared) and its discovery touches `RuntimeManager.CoreSystem` (IsInitialized stays false until something does). The FMOD project has NO banks yet (`FMODStudioSettings.Banks` empty), so there are no buses: `Master` falls back to the FMOD core master channel group; real buses (Music/SFX/...) show up once banks are loaded.
 - FOV default 70 replaces the camera's own FOV at startup.

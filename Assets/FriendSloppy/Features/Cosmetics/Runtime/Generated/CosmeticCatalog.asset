@@ -139,6 +139,294 @@ MonoBehaviour:
     prefab: {fileID: 6090727622125418481, guid: fa1c44029f6697240adbdd4582804ccd, type: 3}
     anchor: 1
     wornByDefault: 0
+  - id: hat.wizard
+    displayName: Wizard Hat
+    slot: 0
+    prefab: {fileID: 2698561607655217034, guid: 2f3015ed7cf6ad64ab3374e0a57a513d, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.cowboy
+    displayName: Cowboy Hat
+    slot: 0
+    prefab: {fileID: 9140872915748096434, guid: 7d02a4f09e532684aa73a4ae1828cada, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.viking
+    displayName: Viking Helmet
+    slot: 0
+    prefab: {fileID: 7580673164587868182, guid: 8084ccd97e8eeec4a93b7926bd7b0862, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.propeller
+    displayName: Propeller Cap
+    slot: 0
+    prefab: {fileID: 6802520865091270467, guid: 664a77cae16fb6c40b01e8ba28a99a77, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.chef
+    displayName: Chef Hat
+    slot: 0
+    prefab: {fileID: 1201028968084195128, guid: 0efcbf187c6556e4f83c47596de4ad0a, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.party
+    displayName: Party Cone
+    slot: 0
+    prefab: {fileID: 2857606644518242219, guid: 0b1d809aeec22034e9702c166facca7d, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.bunny
+    displayName: Bunny Ears
+    slot: 0
+    prefab: {fileID: 1370394928800537442, guid: 5d29b00185a118746811613e273a4788, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.halo
+    displayName: Halo
+    slot: 0
+    prefab: {fileID: 1639488496135926202, guid: f6ee5d0a844d92f49a9c4b7cf06c9e21, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.cone
+    displayName: Traffic Cone
+    slot: 0
+    prefab: {fileID: 412987817013387430, guid: 08aef5509926b4041865adb620d93a85, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.pan
+    displayName: Frying Pan
+    slot: 0
+    prefab: {fileID: 8065337098853082892, guid: bbb4b00d84503d84d92633ad1c831772, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.duck
+    displayName: Rubber Duck
+    slot: 0
+    prefab: {fileID: 1913284227858480567, guid: 7064ecd47a6028044b8e387c8d469c1c, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.headphones
+    displayName: Headphones
+    slot: 0
+    prefab: {fileID: 6195773890928564116, guid: be50b97f7b72bdd4585a5be4f1bd5d16, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: hat.mushroom
+    displayName: Mushroom Cap
+    slot: 0
+    prefab: {fileID: 5199845726613398304, guid: 14a8de21a1e39c344a48cb58304decf0, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: clothes.tutu
+    displayName: Tutu
+    slot: 1
+    prefab: {fileID: 5684736123292598673, guid: 5b7086b6baae880409edc3fb382d39fa, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.cape
+    displayName: Hero Cape
+    slot: 1
+    prefab: {fileID: 3093699970063488343, guid: 85193e17a0d5f4740b3fc0f11ead06fa, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.armor
+    displayName: Knight Armor
+    slot: 1
+    prefab: {fileID: 8400451296478561449, guid: 5599e352917f3834d861728567c3252f, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.barrel
+    displayName: Barrel
+    slot: 1
+    prefab: {fileID: 1462428727674584255, guid: 76d178d1975925246aa05b7e1f86de6c, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.duckring
+    displayName: Duck Float
+    slot: 1
+    prefab: {fileID: 2457935503631844179, guid: b9906f4d2ad2e6440a7a6b0ec48703e7, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.hula
+    displayName: Grass Skirt
+    slot: 1
+    prefab: {fileID: 4196062435554425868, guid: 30215202b9f191e448eda750d7dedb67, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.bee
+    displayName: Bee Costume
+    slot: 1
+    prefab: {fileID: 4556803953496221785, guid: 783610a2af951114ca4a781d4049ae55, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.apron
+    displayName: Apron
+    slot: 1
+    prefab: {fileID: 2420746006690309675, guid: 6e03e27f67ee8604f9b0fffb3c7de00e, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: clothes.jetpack
+    displayName: Jetpack
+    slot: 1
+    prefab: {fileID: 7645700363248183435, guid: a81e948e2550d614c9f8a98a777bfd4b, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: glasses.heart
+    displayName: Heart Glasses
+    slot: 2
+    prefab: {fileID: 5843277400462188107, guid: 8ca9f297433239d4ca3d1e657bb4cd3a, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: glasses.star
+    displayName: Star Glasses
+    slot: 2
+    prefab: {fileID: 6948347854610782859, guid: d770c72e4b1410049ac31fc060a72791, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: glasses.3d
+    displayName: 3D Glasses
+    slot: 2
+    prefab: {fileID: 3767944611172019817, guid: 721c380cf14b8d843a026c171fe1777c, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: glasses.monocle
+    displayName: Monocle
+    slot: 2
+    prefab: {fileID: 7995352489460970497, guid: a07bc98144be1dc43a4f115c537a3434, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: glasses.goggles
+    displayName: Ski Goggles
+    slot: 2
+    prefab: {fileID: 2550737645937603464, guid: 42468a3c9db365c4b85f527cb2a9bb8d, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: glasses.shutter
+    displayName: Shutter Shades
+    slot: 2
+    prefab: {fileID: 4270832758175075899, guid: 5a73b0fa97970fe458aab7ce658fd0c9, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: glasses.eyepatch
+    displayName: Eye Patch
+    slot: 2
+    prefab: {fileID: 7130816787995038070, guid: 284371b333e541b4991fed1f14819ce7, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: necklace.bowtie
+    displayName: Bow Tie
+    slot: 3
+    prefab: {fileID: 7958500323966513794, guid: 1a7f9e1c7b645bd49a00cd4d8f83aa42, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: necklace.lei
+    displayName: Flower Lei
+    slot: 3
+    prefab: {fileID: 907306488902992641, guid: 1f0b1930b33ea6f48afda7e7711a65c7, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: necklace.cowbell
+    displayName: Cowbell
+    slot: 3
+    prefab: {fileID: 2155612193335727857, guid: d94405b20bc6aa5479dab4d804eb73a8, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: necklace.medal
+    displayName: Winner Medal
+    slot: 3
+    prefab: {fileID: 2741938453331464378, guid: 40cf267446bec214fac95f3fd0ab31c4, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: shoes.flippers
+    displayName: Flippers
+    slot: 4
+    prefab: {fileID: 8477036878994789478, guid: 538fc2c25fc5e3f4eacc7a5301a64e4c, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: shoes.skates
+    displayName: Roller Skates
+    slot: 4
+    prefab: {fileID: 3622273322375310155, guid: d644def3ef6ee594abd21f3657ec4421, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: shoes.bunny
+    displayName: Bunny Slippers
+    slot: 4
+    prefab: {fileID: 7217738213065108713, guid: 34322119f3f0a5641895abe629171408, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: shoes.elf
+    displayName: Elf Shoes
+    slot: 4
+    prefab: {fileID: 7468308974290282763, guid: 6b3809ce319e4cb4d9b9b4a6fd892efd, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: shoes.skis
+    displayName: Skis
+    slot: 4
+    prefab: {fileID: 8143995876514023692, guid: b6fc3152843222946bcd6262ec82d844, type: 3}
+    anchor: 0
+    wornByDefault: 0
+  - id: hands.watch
+    displayName: Wristwatch
+    slot: 5
+    prefab: {fileID: 32047586482317942, guid: 2c8f5b7c7fd9c7c42bf199fd0f26f632, type: 3}
+    anchor: 2
+    wornByDefault: 0
+  - id: hands.spikes
+    displayName: Spiked Bands
+    slot: 5
+    prefab: {fileID: 6923286359013501044, guid: 920fa5d0e3e6daf4c9fd7c853155ea41, type: 3}
+    anchor: 2
+    wornByDefault: 0
+  - id: face.clownnose
+    displayName: Clown Nose
+    slot: 6
+    prefab: {fileID: 3038756383713321459, guid: a60e3bb5d06fa534b9640de6bbb5286b, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: face.snout
+    displayName: Pig Snout
+    slot: 6
+    prefab: {fileID: 3616405198959112066, guid: 2d275bb38e09fb84b985a3f0d8e3964a, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: face.beak
+    displayName: Duck Beak
+    slot: 6
+    prefab: {fileID: 8980753348342825261, guid: c486e9ef93f1eb749a6e7e4bacc75452, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: face.beard
+    displayName: Big Beard
+    slot: 6
+    prefab: {fileID: 5119697445188262632, guid: 9c8ecf5f038aa0049a3cc092887b906c, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: face.tongue
+    displayName: Tongue Out
+    slot: 6
+    prefab: {fileID: 6820192690772283290, guid: 32e1df4472752714b96752da650f9e01, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: face.fangs
+    displayName: Vampire Fangs
+    slot: 6
+    prefab: {fileID: 5632023235564077257, guid: e540c592a6e1d8748a60842ac68c94fa, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: face.brows
+    displayName: Angry Brows
+    slot: 6
+    prefab: {fileID: 850540670743648908, guid: b1b89d9c81a01a64c8e276e117824a3d, type: 3}
+    anchor: 1
+    wornByDefault: 0
+  - id: face.cheeks
+    displayName: Rosy Cheeks
+    slot: 6
+    prefab: {fileID: 953590731807003860, guid: 8a018d16e198ac34d82c80d5402967de, type: 3}
+    anchor: 1
+    wornByDefault: 0
   palette:
   - serializedVersion: 2
     rgba: 4293296178

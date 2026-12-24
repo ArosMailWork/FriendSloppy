@@ -75,10 +75,10 @@ namespace FriendSloppy.Features.Cosmetics.Editor
             });
             Outfit(c, "clothes.apron", "Apron", t =>
             {
-                Box(t, new Vector3(0f, 0.09f, 0.41f), new Vector3(0.3f, 0.2f, 0.025f), White);
-                Box(t, new Vector3(0f, -0.1f, 0.39f), new Vector3(0.4f, 0.21f, 0.025f), White, new Vector3(18f, 0f, 0f));
+                Wrap(t, 0.09f, 0.2f, 0.3f, 0.41f, White);  // bib
+                Wrap(t, -0.1f, 0.2f, 0.42f, 0.41f, White);  // skirt
                 Disc(t, new Vector3(0f, -0.005f, 0f), 0.825f, 0.04f, Red);
-                Box(t, new Vector3(0f, -0.09f, 0.41f), new Vector3(0.2f, 0.1f, 0.02f), Red, new Vector3(18f, 0f, 0f));
+                Wrap(t, -0.09f, 0.1f, 0.2f, 0.425f, Red);  // pocket
                 Sides(s => Box(t, new Vector3(s * 0.15f, 0.22f, 0.38f), new Vector3(0.035f, 0.11f, 0.03f), Red,
                     new Vector3(0f, s * 22f, 0f)));
             });
@@ -97,6 +97,19 @@ namespace FriendSloppy.Features.Cosmetics.Editor
                 });
                 Disc(t, new Vector3(0f, -0.09f, 0f), 0.825f, 0.06f, Charcoal);
             });
+        }
+
+        // A panel bent around the front of the body (narrow strips), so wide cloth does not stick out at its edges.
+        private static void Wrap(Transform t, float y, float height, float width, float radius, Color color)
+        {
+            const int strips = 5;
+            float step = width / strips / radius * Mathf.Rad2Deg;
+            for (int i = 0; i < strips; i++)
+            {
+                float yaw = (i - (strips - 1) * 0.5f) * step;
+                Box(t, Quaternion.Euler(0f, yaw, 0f) * new Vector3(0f, y, radius),
+                    new Vector3(width / strips + 0.006f, height, 0.025f), color, new Vector3(0f, yaw, 0f));
+            }
         }
 
         private static void Outfit(CosmeticCatalog c, string id, string displayName, System.Action<Transform> parts) =>

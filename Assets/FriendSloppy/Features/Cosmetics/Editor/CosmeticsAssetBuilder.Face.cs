@@ -60,7 +60,7 @@ namespace FriendSloppy.Features.Cosmetics.Editor
             });
             Glasses(c, "glasses.goggles", "Ski Goggles", t =>
             {
-                Disc(t, new Vector3(0f, 0.11f, 0f), 0.8f, 0.07f, Teal); // strap
+                Disc(t, new Vector3(0f, 0.11f, 0f), 0.815f, 0.07f, Teal); // strap, just outside the head
                 Sides(s =>
                 {
                     var turn = new Vector3(0f, s * 20f, 0f);
@@ -91,9 +91,24 @@ namespace FriendSloppy.Features.Cosmetics.Editor
                 for (int i = 0; i < 72; i++) // strap: a tilted circle around the head, through the patch
                 {
                     float a = i * Mathf.PI * 2f / 72f;
-                    Ball(t, (front * Mathf.Cos(a) + side * Mathf.Sin(a)) * 0.403f, Vector3.one * 0.038f, Black);
+                    Ball(t, OnHead(front * Mathf.Cos(a) + side * Mathf.Sin(a)), Vector3.one * 0.038f, Black);
                 }
             });
+        }
+
+        // Where a ray from the head origin leaves the drawn body: the capsule mesh is stretched in height, so its cap is a
+        // flattened dome (0.4 wide, 0.2875 tall, starting at y 0.1125), wider than a sphere around the head origin.
+        private static Vector3 OnHead(Vector3 direction)
+        {
+            const float radius = 0.403f, capY = 0.1125f, capHeight = 0.29f;
+            Vector3 d = direction.normalized;
+            float flat = (d.x * d.x + d.z * d.z) / (radius * radius);
+            float side = flat > 0f ? 1f / Mathf.Sqrt(flat) : float.MaxValue;
+            if (d.y * side <= capY) return d * side;
+
+            float a = flat + d.y * d.y / (capHeight * capHeight), b = -2f * d.y * capY / (capHeight * capHeight);
+            float c = capY * capY / (capHeight * capHeight) - 1f;
+            return d * ((-b + Mathf.Sqrt(b * b - 4f * a * c)) / (2f * a));
         }
 
         private static void MoreFaces(CosmeticCatalog c)
@@ -111,11 +126,11 @@ namespace FriendSloppy.Features.Cosmetics.Editor
             });
             Face(c, "face.beard", "Big Beard", t =>
             {
-                Ball(t, new Vector3(0f, -0.17f, 0.35f), new Vector3(0.34f, 0.22f, 0.14f), Silver);
-                Sides(s => Ball(t, new Vector3(s * 0.19f, -0.11f, 0.31f), new Vector3(0.15f, 0.17f, 0.11f), Silver));
+                Ball(t, new Vector3(0f, -0.17f, 0.37f), new Vector3(0.38f, 0.24f, 0.14f), Silver);
+                Sides(s => Ball(t, new Vector3(s * 0.17f, -0.11f, 0.345f), new Vector3(0.15f, 0.18f, 0.12f), Silver));
                 Sides(s => Ball(t, new Vector3(s * 0.07f, -0.06f, 0.4f), new Vector3(0.17f, 0.06f, 0.06f), Silver,
                     new Vector3(0f, s * 12f, -s * 15f)));
-                Ball(t, new Vector3(0f, -0.28f, 0.3f), new Vector3(0.16f, 0.17f, 0.1f), Silver);
+                Ball(t, new Vector3(0f, -0.27f, 0.37f), new Vector3(0.18f, 0.17f, 0.11f), Silver);
             });
             Face(c, "face.tongue", "Tongue Out", t =>
             {

@@ -114,5 +114,43 @@ namespace ProximityVoice.Tests
             Assert.That(gap, Is.LessThanOrEqualTo(maxGapMs));
             Assert.That(step, Is.LessThan(0.06f));
         }
+
+        // FMOD takes 2048 samples at once (see FmodVoicePlayback.StreamBufferSamples): more than the smallest delay.
+        [Test]
+        public void LargeReadsWaitForEnoughAudio()
+        {
+            var buffer = new VoiceJitterBuffer();
+            var encoder = VoiceCodec.CreateEncoder();
+            var tone = new float[960];
+            var packet = new byte[1100];
+            var block = new float[2048];
+            var heard = new List<float>();
+            long start = 1000000 * Ms;
+            int sent = 0;
+            for (int read = 0; read < 100; read++)
+            {
+                long now = start + read * 2048 * TimeSpan.TicksPerSecond / 48000;
+                for (; sent * 20 * Ms <= now - start; sent++)
+                {
+                    for (int i = 0; i < 960; i++) tone[i] = 0.3f * (float)Math.Sin(2 * Math.PI * 220 * (sent * 960 + i) / 48000.0);
+                    int n = encoder.Encode(tone, 960, packet);
+                    buffer.Push(start + sent * 20 * Ms, packet.Take(n).ToArray(), now);
+                }
+                buffer.Read(block, block.Length, now);
+                heard.AddRange(block);
+            }
+            Measure(heard.ToArray(), out float gap, out _);
+            Assert.That(buffer.TargetDelayMs, Is.GreaterThanOrEqualTo(2048 / 48 + 20));
+            Assert.That(gap, Is.LessThanOrEqualTo(5f));
+        }
+
+        // A stream buffer smaller than FMOD's mixer block crackled: 960 samples against blocks of 1024.
+        [TestCase(1024u, 48000, 2048u)]
+        [TestCase(512u, 48000, 2048u)]
+        [TestCase(2048u, 48000, 4096u)]
+        [TestCase(1024u, 44100, 2229u)]
+        [TestCase(1024u, 0, 2048u)]
+        public void StreamBufferHoldsTwoMixerBlocks(uint block, int outputRate, uint expected) =>
+            Assert.That(FmodVoicePlayback.StreamBufferSamples(block, outputRate), Is.EqualTo(expected));
     }
 }

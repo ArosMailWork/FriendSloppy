@@ -30,6 +30,7 @@ namespace ProximityVoice
         readonly long[] offsets = new long[HistorySize];
         readonly float[] pcm = new float[Frame * 6], next = new float[Frame * 6];
         int offsetCount, offsetPos, pcmCount, pcmPos, concealed;
+        int readMs; // audio taken by one Read: the queue must cover that much at once
         long expected = long.MinValue, waitingSince;
         bool playing;
         float queuedMs, speed = 1f, phase = 1f;
@@ -60,7 +61,8 @@ namespace ProximityVoice
                 offsetCount = Math.Min(offsetCount + 1, HistorySize);
                 long min = long.MaxValue, max = long.MinValue;
                 for (int i = 0; i < offsetCount; i++) { min = Math.Min(min, offsets[i]); max = Math.Max(max, offsets[i]); }
-                TargetDelayMs = (int)Math.Min(MaxDelayMs, Math.Max(MinDelayMs, (max - min) / TimeSpan.TicksPerMillisecond + MarginMs));
+                long wait = Math.Max((max - min) / TimeSpan.TicksPerMillisecond, readMs) + MarginMs;
+                TargetDelayMs = (int)Math.Min(MaxDelayMs, Math.Max(MinDelayMs, wait));
 
                 if (playing && timestamp < expected) return; // its turn has passed
                 if (queue.Count == 0 && !playing) waitingSince = now;
@@ -78,6 +80,7 @@ namespace ProximityVoice
         {
             lock (gate)
             {
+                readMs = count * 1000 / Rate;
                 int done = 0;
                 while (done < count)
                 {

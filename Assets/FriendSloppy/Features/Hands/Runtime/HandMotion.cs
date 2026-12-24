@@ -3,6 +3,7 @@
 // Gestures overlay locomotion: while one plays only breath + walk bob are scaled by gestureMotionWeight (sway/tilt/air stay full). Works on every copy: only uses root position + camera rotation.
 // Extend: add a new layer = one more offset added into Evaluate(); tunables live in the settings classes below.
 using System;
+using FriendSloppy.PlayerFeatures;
 using UnityEngine;
 
 namespace FriendSloppy.Features.Hands
@@ -51,6 +52,7 @@ namespace FriendSloppy.Features.Hands
         public float damping = 9f;         // spring damping (lower = more bounce)
     }
 
+    [DefaultExecutionOrder(100)] // after the controller has turned the ViewPoint, so a reaching hand stays on its world point
     public class HandMotion : MonoBehaviour
     {
         [Header("Master")]
@@ -78,25 +80,22 @@ namespace FriendSloppy.Features.Hands
         private Vector3 _swingPos;                       // right hand only, set by SetSwingOffset
         private Quaternion _swingRot = Quaternion.identity;
 
-        [Header("Press reach")]
-        [SerializeField] private Vector3 shoulder = new Vector3(0.25f, -0.3f, 0f); // right shoulder in view space, mirrored for the left (m)
-        [SerializeField] private float armLength = 1.2f;    // farthest the hand gets from the shoulder (m)
-        [SerializeField] private float handRadius = 0.1f;   // the hand stops this far before the surface (m)
-
         // Press reach, one per hand so that changing hands lets the other one finish its way back.
         private readonly bool[] _reaching = new bool[2];
-        private readonly Vector3[] _reachPoint = new Vector3[2];                      // world space
-        private readonly float[] _reachStart = new float[2];
+        private readonly Vector3[] _reachPoint = new Vector3[2], _reachNormal = new Vector3[2]; // world space, on the surface
+        private readonly float[] _reachStart = new float[2], _reachTravel = new float[2];
         private readonly Vector3[] _reachFrom = new Vector3[2], _reach = new Vector3[2]; // at the press / now, on top of the pose
 
         public bool IsReaching => _reaching[0] || _reaching[1];
         public bool RightHandSwinging => _swingPos != Vector3.zero || _swingRot != Quaternion.identity;
 
-        public void StartReach(Vector3 worldPoint, bool leftHand)
+        public void StartReach(Vector3 worldPoint, Vector3 normal, bool leftHand)
         {
             int i = leftHand ? 0 : 1;
             _reaching[i] = true;
             _reachPoint[i] = worldPoint;
+            _reachNormal[i] = normal;
+            _reachTravel[i] = HandReach.TravelTime(Vector3.Distance(transform.position, worldPoint));
             _reachFrom[i] = _reach[i]; // zero for a resting hand
             _reachStart[i] = Time.time;
         }
@@ -249,18 +248,18 @@ namespace FriendSloppy.Features.Hands
         private Vector3 Reach(int i, Vector3 basePos, Vector3 offset)
         {
             float time = Time.time - _reachStart[i];
-            if (time >= HandReach.Duration || (i == 1 && RightHandSwinging))
+            if (time >= HandReach.Duration(_reachTravel[i]) || (i == 1 && RightHandSwinging))
             {
                 _reaching[i] = false;
                 _reach[i] = Vector3.zero;
                 return offset;
             }
 
-            Vector3 target = _hand[i].parent.InverseTransformPoint(_reachPoint[i]);
-            target -= target.normalized * handRadius;
-            Vector3 from = new Vector3(i == 0 ? -shoulder.x : shoulder.x, shoulder.y, shoulder.z);
-            target = HandReach.Clamp(from, target, armLength);
-            _reach[i] = HandReach.Offset(_reachFrom[i], target - basePos - offset, time);
+            float radius = _hand[i].lossyScale.x * 0.5f; // the hand is a unit sphere (diameter 1), scaled
+            Vector3 center = HandReach.Center(_reachPoint[i], _reachNormal[i], radius);
+            Vector3 target = _hand[i].parent.InverseTransformPoint(center);
+            target = Vector3.ClampMagnitude(target, HandReachLimit.Distance); // hand space origin is the eye
+            _reach[i] = HandReach.Offset(_reachFrom[i], target - basePos - offset, time, _reachTravel[i]);
             return offset + _reach[i];
         }
     }

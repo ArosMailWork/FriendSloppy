@@ -30,7 +30,7 @@ E on target: IInteractable.OnInteract -> CmdOnInteract(playerInteract)
 Hover/hold commands follow the same pattern (`CmdOnHover`, `CmdOnHold`...). `PlayerInteract` stays a `NetworkBehaviour` because commands send it to the server.
 
 ## Press reach (visual)
-On a press of anything with `PlaysPressAnimation`, `PlayerInteract` reaches a free hand to the aim hit point ([hands.md](hands.md)): at once locally, `CmdReach` -> `RpcReach` for the others (server drops points farther than 10 m). Right hand; left one while an item is held; none while the hands are claimed by something else.
+On a press of anything with `PlaysPressAnimation`, `PlayerInteract` makes a free hand touch the aim hit point, using the hit's surface normal ([hands.md](hands.md)): at once locally, `CmdReach` -> `RpcReach` (point + normal) for the others (server drops points farther than `HandReachLimit.Distance`, 10 m). The point is on the collider, so a collider larger than the visual gets touched at the collider. Right hand; left one while an item is held; none while the hands are claimed by something else.
 
 ## Button click and door sound
 `InteractableBase.ClicksOnPress` (false by default; true for `PressButton`, `ShopButton`, `PaintColorButton`): `PlayerInteract` plays `button_press` at the aim point, at once locally and through `CmdClick` / `RpcClick` for the others. A new button only overrides the property. Wardrobe targets have their own sounds. `Door` plays `door_open` on every client when it starts opening.

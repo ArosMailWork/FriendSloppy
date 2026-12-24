@@ -100,7 +100,7 @@ namespace ProximityVoice
                 if (value == HearSelf) return;
                 if (value)
                 {
-                    self = new FmodVoicePlayback();
+                    self = new FmodVoicePlayback(ownVoice: true);
                     selfEncoder = new VoiceCodec.EncodeFilter();
                 }
                 else { self.Dispose(); self = null; selfEncoder = null; }

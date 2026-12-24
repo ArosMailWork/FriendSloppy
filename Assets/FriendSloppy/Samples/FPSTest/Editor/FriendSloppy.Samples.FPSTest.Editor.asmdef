@@ -30,6 +30,7 @@
         "FriendSloppy.Features.PaintTub.Editor",
         "FriendSloppy.Features.PlanarMirror.Editor",
         "FriendSloppy.Features.Wardrobe.Editor",
+        "FriendSloppy.Features.Shop.Editor",
         "FriendSloppy.Features.Emotes",
         "FriendSloppy.Features.Emotes.Editor",
         "FriendSloppy.Features.Hands.Editor",

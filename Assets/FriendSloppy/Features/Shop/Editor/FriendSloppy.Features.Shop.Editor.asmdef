@@ -1,0 +1,14 @@
+{
+    "name": "FriendSloppy.Features.Shop.Editor",
+    "rootNamespace": "FriendSloppy.Features.Shop.Editor",
+    "references": [
+        "FriendSloppy.Features.Shop",
+        "FriendSloppy.Features.Cosmetics",
+        "FriendSloppy.Features.Grab",
+        "Mirror",
+        "Mirror.Components",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "autoReferenced": false
+}

@@ -11,6 +11,7 @@ using FriendSloppy.Features.Cosmetics.Editor;
 using FriendSloppy.Features.PaintTub.Editor;
 using FriendSloppy.Features.PlanarMirror.Editor;
 using FriendSloppy.Features.Wardrobe.Editor;
+using FriendSloppy.Features.Shop.Editor;
 using FriendSloppy.Features.Emotes;
 using FriendSloppy.Features.Emotes.Editor;
 using FriendSloppy.Features.Grab;
@@ -115,6 +116,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private static readonly Vector3 MirrorPosition = new Vector3(-19.75f, 1.07f, -13f); // centre of the glass
         private static readonly Vector2 MirrorSize = new Vector2(4f, 2f);
         private static readonly Vector3 WardrobePosition = new Vector3(-18.6f, 0f, -10.5f);
+        private static readonly Vector3 ShopPosition = new Vector3(-13f, 0f, -17f); // counter, south of the stairs
         private const float WardrobeYaw = 123f;   // degrees; its front faces east-south-east
 
         private static readonly List<string> Report = new List<string>();
@@ -555,6 +557,10 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 MakeMaterial("WardrobeWood", new Color(0.45f, 0.26f, 0.14f)), MakeMaterial("WardrobeBack", new Color(0.2f, 0.12f, 0.09f)),
                 MakeMaterial("WardrobeWorn", new Color(0.15f, 0.6f, 0.25f)), MakeMaterial("WardrobeHand", new Color(0.85f, 0.65f, 0.55f)),
                 MakeMaterial("WardrobeSelected", new Color(1f, 0.8f, 0.2f)),
+                LoadFont("Rolade-Bold"));
+            ShopBuilder.Build(ShopPosition, Quaternion.identity, catalog,
+                MakeMaterial("ShopWood", new Color(0.55f, 0.36f, 0.2f)), MakeMaterial("ShopBox", new Color(0.75f, 0.6f, 0.4f)),
+                MakeMaterial("ShopBuy", new Color(0.15f, 0.65f, 0.25f)), MakeMaterial("ShopRefresh", new Color(0.2f, 0.45f, 0.85f)),
                 LoadFont("Rolade-Bold"));
             Report.Add("Bathroom: paint tub + colour panel + mirror + wardrobe in the south-west corner");
         }

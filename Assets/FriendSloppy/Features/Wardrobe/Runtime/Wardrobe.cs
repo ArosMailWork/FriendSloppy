@@ -4,6 +4,7 @@
 // the catalogue and slot list at runtime, so a new entry or slot appears without a scene rebuild. More cells = more
 // cell objects in the list. Remove: delete Features/Wardrobe and the builder lines. Docs: .claude/features/wardrobe.md
 using System.Collections.Generic;
+using FriendSloppy.Audio;
 using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.PlayerFeatures;
 using TMPro;
@@ -46,11 +47,16 @@ namespace FriendSloppy.Features.Wardrobe
             ShowPage();
         }
 
-        private void OnEnable() => PlayerFeatureHost.LocalPlayerReady += OnLocalPlayerReady;
+        private void OnEnable()
+        {
+            PlayerFeatureHost.LocalPlayerReady += OnLocalPlayerReady;
+            PlayerCosmetics.UnlocksChanged += RefreshMarks;
+        }
 
         private void OnDisable()
         {
             PlayerFeatureHost.LocalPlayerReady -= OnLocalPlayerReady;
+            PlayerCosmetics.UnlocksChanged -= RefreshMarks;
 
             // Disabled mid-animation: end it open with the chosen content (not while the scene is unloading).
             if (_transition.Finish() && gameObject.scene.isLoaded) ShowPage();
@@ -59,7 +65,7 @@ namespace FriendSloppy.Features.Wardrobe
             if (_player != null)
             {
                 _player.CancelPreview();
-                _player.LookChanged -= RefreshWorn;
+                _player.LookChanged -= RefreshMarks;
             }
 
             _player = null;
@@ -68,12 +74,12 @@ namespace FriendSloppy.Features.Wardrobe
 
         private void OnLocalPlayerReady(PlayerFeatureHost host)
         {
-            if (_player != null) _player.LookChanged -= RefreshWorn;
+            if (_player != null) _player.LookChanged -= RefreshMarks;
             _player = host.Context.Get<PlayerCosmetics>();
             if (_player == null) return;
 
-            _player.LookChanged += RefreshWorn;
-            RefreshWorn();
+            _player.LookChanged += RefreshMarks;
+            RefreshMarks();
         }
 
         public void Flip(int step)
@@ -89,6 +95,7 @@ namespace FriendSloppy.Features.Wardrobe
             if (_pages == null) return;
 
             _pages.Select((int)slot);
+            Play(GameSfx.WdTab);
             ChangeContent();
         }
 
@@ -97,20 +104,32 @@ namespace FriendSloppy.Features.Wardrobe
         {
             if (!_transition.IsOpen || _player == null || item == null) return; // no wearing behind the doors
 
-            if (_player.Look.Get(item.slot) == item.id) _player.Unequip(item.slot);
-            else _player.Equip(item.slot, item.id);
+            if (_player.Look.Get(item.slot) == item.id)
+            {
+                _player.Unequip(item.slot);
+                Play(GameSfx.WdOff);
+            }
+            else Play(_player.Equip(item.slot, item.id) ? GameSfx.WdWear : GameSfx.ShopDeny);
         }
 
         private void Update()
         {
-            if (_transition.Tick(Time.deltaTime)) ShowPage();
+            if (_transition.Tick(Time.deltaTime))
+            {
+                ShowPage();
+                Play(GameSfx.WdOpen);
+            }
+
             ApplyDoors();
             UpdatePreview();
         }
 
+        private void Play(string sound) => GameSfx.Play(sound, transform.position + Vector3.up);
+
         // The tab marks the choice at once; cells and title follow when the doors are shut.
         private void ChangeContent()
         {
+            if (_transition.IsOpen) Play(GameSfx.WdClose);
             _transition.Request();
             MarkTabs();
             ApplyDoors();
@@ -176,14 +195,15 @@ namespace FriendSloppy.Features.Wardrobe
             MarkTabs();
             if (title != null) title.text = $"{Category}\n<size=55%>page {Page + 1} / {PageCount}</size>";
 
-            RefreshWorn();
+            RefreshMarks();
         }
 
-        private void RefreshWorn()
+        private void RefreshMarks()
         {
             foreach (WardrobeCell cell in cells)
                 if (cell.Item != null)
-                    cell.SetWorn(_player != null && _player.Look.Get(cell.Item.slot) == cell.Item.id);
+                    cell.SetState(_player != null && _player.Look.Get(cell.Item.slot) == cell.Item.id,
+                        !PlayerCosmetics.IsUnlocked(cell.Item.id));
         }
     }
 }

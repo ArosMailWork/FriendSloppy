@@ -1,0 +1,167 @@
+// The team shop (server authoritative): one shared wallet; goods thrown into the basket are bought with the buy button and
+// unlock for the whole team; the refresh button puts other items on the shelf. Minigames pay with AddMoney.
+// Add an item = add it to the cosmetic catalogue. Prices: ShopSettings. Remove: delete Features/Shop and the builder line.
+using System.Collections.Generic;
+using System.Linq;
+using FriendSloppy.Audio;
+using FriendSloppy.Features.Cosmetics;
+using Mirror;
+using TMPro;
+using UnityEngine;
+
+namespace FriendSloppy.Features.Shop
+{
+    public class TeamShop : NetworkBehaviour
+    {
+        [SerializeField] private CosmeticCatalog catalog;
+        [SerializeField] private ShopSettings settings = new ShopSettings();
+        [SerializeField] private ShopGood[] goods;
+        [SerializeField] private Transform basket;        // centre of the drop zone
+        [SerializeField] private Vector3 basketSize = new Vector3(1.2f, 1f, 1f);
+        [SerializeField] private TMP_Text sign;
+
+        private const string SaveKey = "shop.team";
+
+        [System.Serializable]
+        private class Save
+        {
+            public int money;
+            public List<string> unlocked;
+        }
+
+        [SyncVar] private int _money;
+        private readonly SyncList<string> _unlocked = new SyncList<string>();
+        private readonly System.Random _random = new System.Random();
+
+        public static TeamShop Instance { get; private set; }
+        public int Money => _money;
+        public CosmeticCatalog Catalog => catalog;
+        public int PriceOf(string id) => settings.PriceOf(id);
+
+        public bool IsUnlocked(string id) => ShopLedger.Owned(id, settings, _unlocked);
+
+        private void Awake()
+        {
+            Instance = this;
+            PlayerCosmetics.UnlockRule = IsUnlocked;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance != this) return;
+
+            Instance = null;
+            PlayerCosmetics.UnlockRule = null;
+        }
+
+        public override void OnStartServer()
+        {
+            _money = settings.startMoney;
+            _unlocked.Clear();
+            Save save = settings.saveProgress ? JsonUtility.FromJson<Save>(PlayerPrefs.GetString(SaveKey, "")) : null;
+            if (save != null)
+            {
+                _money = save.money;
+                if (save.unlocked != null) _unlocked.AddRange(save.unlocked);
+            }
+
+            Restock();
+        }
+
+        public override void OnStartClient()
+        {
+            _unlocked.OnChange += OnUnlockedChanged;
+            PlayerCosmetics.NotifyUnlocksChanged();
+        }
+
+        public override void OnStopClient() => _unlocked.OnChange -= OnUnlockedChanged;
+
+        private void OnUnlockedChanged(SyncList<string>.Operation _, int __, string ___) => PlayerCosmetics.NotifyUnlocksChanged();
+
+        [Server]
+        public void AddMoney(int amount)
+        {
+            _money = Mathf.Max(0, _money + amount);
+            Store();
+        }
+
+        [Server]
+        public void Buy()
+        {
+            List<ShopGood> chosen = InBasket();
+            int total = ShopLedger.Total(chosen.Select(g => g.ItemId), settings, _unlocked);
+            if (chosen.Count == 0 || total > _money)
+            {
+                RpcSound(GameSfx.ShopDeny);
+                return;
+            }
+
+            _money -= total;
+            foreach (ShopGood good in chosen)
+            {
+                if (!IsUnlocked(good.ItemId)) _unlocked.Add(good.ItemId);
+                good.ServerPut(""); // gone until the next refresh
+            }
+
+            Store();
+            RpcSound(GameSfx.ShopBuy);
+        }
+
+        [Server]
+        public void Refresh()
+        {
+            if (_money < settings.refreshCost)
+            {
+                RpcSound(GameSfx.ShopDeny);
+                return;
+            }
+
+            _money -= settings.refreshCost;
+            Restock();
+            Store();
+            RpcSound(GameSfx.ShopRoll);
+        }
+
+        // Goods somebody is carrying stay as they are.
+        [Server]
+        private void Restock()
+        {
+            var kept = goods.Where(g => g.IsHeld).Select(g => g.ItemId).ToList();
+            List<string> stock = ShopLedger.PickStock(catalog.items.Where(i => i != null && !kept.Contains(i.id)).Select(i => i.id),
+                settings, _unlocked, goods.Length, _random);
+            int next = 0;
+            foreach (ShopGood good in goods)
+                if (!good.IsHeld) good.ServerPut(next < stock.Count ? stock[next++] : "");
+        }
+
+        // A carried box does not count: it has to be dropped or thrown in.
+        private List<ShopGood> InBasket() => goods.Where(g => g.ItemId.Length > 0 && !g.IsHeld && Inside(g.transform.position)).ToList();
+
+        private bool Inside(Vector3 point)
+        {
+            Vector3 local = basket.InverseTransformPoint(point);
+            return Mathf.Abs(local.x) <= basketSize.x * 0.5f && Mathf.Abs(local.y) <= basketSize.y * 0.5f
+                && Mathf.Abs(local.z) <= basketSize.z * 0.5f;
+        }
+
+        private void Store()
+        {
+            if (!settings.saveProgress) return;
+
+            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(new Save { money = _money, unlocked = _unlocked.ToList() }));
+            PlayerPrefs.Save();
+        }
+
+        [ClientRpc]
+        private void RpcSound(string sound) => GameSfx.Play(sound, basket.position);
+
+        private void Update()
+        {
+            if (!isClient || sign == null) return;
+
+            int total = ShopLedger.Total(InBasket().Select(g => g.ItemId), settings, _unlocked);
+            string text = $"Team money ${_money}\nBasket ${total}\n<size=60%>refresh ${settings.refreshCost}</size>";
+            if (sign.text != text) sign.text = text;
+        }
+    }
+}

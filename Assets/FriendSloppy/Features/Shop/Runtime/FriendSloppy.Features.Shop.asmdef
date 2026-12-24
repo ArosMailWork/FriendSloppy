@@ -1,0 +1,14 @@
+{
+    "name": "FriendSloppy.Features.Shop",
+    "rootNamespace": "FriendSloppy.Features.Shop",
+    "references": [
+        "FriendSloppy.Audio",
+        "FriendSloppy.Features.Cosmetics",
+        "FriendSloppy.Features.Grab",
+        "FriendSloppy.Features.Interact",
+        "Mirror",
+        "Mirror.Components",
+        "Unity.TextMeshPro"
+    ],
+    "autoReferenced": true
+}

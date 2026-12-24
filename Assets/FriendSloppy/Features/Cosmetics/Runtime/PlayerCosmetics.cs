@@ -47,6 +47,14 @@ namespace FriendSloppy.Features.Cosmetics
             return _look.HasColor;
         }
 
+        // ------------------------------------------------------------------ unlocks
+
+        /// <summary>Set by whoever sells outfits; null = everything is free. Try-on (preview) is always allowed.</summary>
+        public static Func<string, bool> UnlockRule;
+        public static event Action UnlocksChanged;
+        public static bool IsUnlocked(string id) => string.IsNullOrEmpty(id) || UnlockRule == null || UnlockRule(id);
+        public static void NotifyUnlocksChanged() => UnlocksChanged?.Invoke();
+
         // ------------------------------------------------------------------ owner API
 
         /// <summary>Owner only. False if not the owner or the colour is not in the palette.</summary>
@@ -62,7 +70,7 @@ namespace FriendSloppy.Features.Cosmetics
         /// <summary>Owner only. Empty id = take the slot off. False if not the owner or the id does not fit the slot.</summary>
         public bool Equip(CosmeticSlot slot, string id)
         {
-            if (!isLocalPlayer || !catalog.IsValid(slot, id)) return false;
+            if (!isLocalPlayer || !catalog.IsValid(slot, id) || !IsUnlocked(id)) return false;
 
             _preview[(int)slot] = null;
             Remember((_wanted ?? _look).With(slot, id));
@@ -114,11 +122,17 @@ namespace FriendSloppy.Features.Cosmetics
         [Command]
         private void CmdEquip(int slot, string id)
         {
-            if (catalog.IsValid((CosmeticSlot)slot, id)) _look = _look.With((CosmeticSlot)slot, id);
+            if (catalog.IsValid((CosmeticSlot)slot, id) && IsUnlocked(id)) _look = _look.With((CosmeticSlot)slot, id);
         }
 
         [Command]
-        private void CmdRestore(CosmeticLook look) => _look = catalog.Sanitize(look, _look.color);
+        private void CmdRestore(CosmeticLook look)
+        {
+            look = catalog.Sanitize(look, _look.color);
+            for (int i = 0; i < CosmeticLook.SlotCount; i++) // a saved item this team has not bought stays off
+                if (!IsUnlocked(look.Get((CosmeticSlot)i))) look = look.With((CosmeticSlot)i, "");
+            _look = look;
+        }
 
         // ------------------------------------------------------------------ all copies
 

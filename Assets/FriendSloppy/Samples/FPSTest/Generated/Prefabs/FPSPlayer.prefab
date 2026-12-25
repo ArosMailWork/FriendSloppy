@@ -166,6 +166,7 @@ GameObject:
   - component: {fileID: 4076434457121287685}
   - component: {fileID: 4596864022360200041}
   - component: {fileID: 3893372208397801959}
+  - component: {fileID: 4159783361681562713}
   - component: {fileID: 2772034276552599297}
   - component: {fileID: 2389898089938110597}
   - component: {fileID: 5191064104882426278}
@@ -330,6 +331,19 @@ MonoBehaviour:
   syncInterval: 0
   viewPoint: {fileID: 1816917670131581579}
   body: {fileID: 146786406291392478}
+--- !u!114 &4159783361681562713
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7144573353514171412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc29e70870234dfd62738bd8ff7c8622, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Player::FriendSloppy.Player.PlayerCrouchBody
+  bodyMesh: {fileID: 8280841425859447334}
 --- !u!114 &2772034276552599297
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -19,6 +19,7 @@
         "FriendSloppy.Features.Weapons",
         "FriendSloppy.Features.Sports",
         "FriendSloppy.Features.ThrowChargeHud",
+        "FriendSloppy.Features.InventoryHud",
         "FriendSloppy.Features.SlamStagger",
         "FriendSloppy.Features.RoomReset",
         "FriendSloppy.Features.FallRespawn",

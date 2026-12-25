@@ -4,21 +4,28 @@ using UnityEngine;
 
 namespace FriendSloppy.Features.MagicStones
 {
-    public enum SwapAction { Nothing, Choose, Swap }
+    /// <summary>Where the swap stone is: in its slot, in the air, or stuck to something.</summary>
+    public enum SwapState : byte { Held, Flying, Stuck }
+
+    public enum SwapAction { Nothing, Throw, Swap }
 
     public static class MagicRules
     {
-        /// <summary>What a press does. aimedPlayer = netId of another player under the crosshair, 0 = none.</summary>
-        public static SwapAction DecideSwap(uint chosen, uint aimedPlayer)
-        {
-            if (aimedPlayer != 0 && aimedPlayer != chosen) return SwapAction.Choose;
-            return chosen != 0 ? SwapAction.Swap : SwapAction.Nothing;
-        }
+        /// <summary>What a left click does with the swap stone.</summary>
+        public static SwapAction DecideSwap(SwapState state) =>
+            state == SwapState.Held ? SwapAction.Throw : state == SwapState.Stuck ? SwapAction.Swap : SwapAction.Nothing;
 
-        /// <summary>Mana is only asked for once every other condition holds, so a failed use costs nothing.</summary>
-        public static bool TrySpend(bool allowed, int cost, Func<int, bool> spend) => allowed && spend(cost);
+        /// <summary>The thrown stone's position t seconds after the throw.</summary>
+        public static Vector3 ArcPoint(Vector3 origin, Vector3 velocity, float gravity, float t) =>
+            origin + velocity * t + Vector3.down * (0.5f * gravity * t * t);
 
-        public static int AfterUse(int uses) => Math.Max(0, uses - 1);
+        /// <summary>Mana is only asked for once every other condition holds, so a failed use costs nothing.
+        /// practice = no round is running: free.</summary>
+        public static bool TrySpend(bool allowed, int cost, bool practice, Func<int, bool> spend) =>
+            allowed && (practice || spend(cost));
+
+        /// <summary>Durability left after one successful use; practice uses cost none.</summary>
+        public static int AfterUse(int uses, bool practice = false) => practice ? uses : Math.Max(0, uses - 1);
 
         public static bool IsBroken(int uses) => uses <= 0;
 

@@ -1,5 +1,6 @@
-// MagicStones feature: base of every magic stone, a hand Item used with left mouse. The client says what it aims at, the server
-// checks everything and pays team mana. Add a stone: derive, set AimRange, implement ServerCast (check first, ServerPay last).
+// MagicStones feature: base of every magic stone, a hand Item used with left mouse. The client says where it looks and what it
+// aims at, the server checks everything and pays team mana. Add a stone: derive, implement ServerCast (check first, ServerPay
+// last), add it to the StoneCatalog. ServerSave/ServerLoad carry its state across scene changes.
 using FriendSloppy.Features.HandItems;
 using FriendSloppy.Features.InventoryHud;
 using FriendSloppy.Features.Ritual;
@@ -19,27 +20,41 @@ namespace FriendSloppy.Features.MagicStones
         public virtual Texture HudPicture => null;
         public virtual string HudText => null;
 
-        /// <summary>How far the client looks for a target (m).</summary>
-        protected abstract float AimRange { get; }
+        /// <summary>No round is running (waiting room): stones work for practice, free.</summary>
+        protected static bool Practice => !(RitualManager.Instance && RitualManager.Instance.Running);
 
-        /// <summary>Server: the user holds this stone and is not blocked. aimed may be null or anything the client claims.</summary>
-        protected abstract void ServerCast(PlayerInventory user, NetworkIdentity aimed);
+        /// <summary>Client: the target under the crosshair, for stones that need one.</summary>
+        protected virtual NetworkIdentity LocalAim() => null;
+
+        /// <summary>Server: the user holds this stone and is not blocked. aimed may be null or anything the client claims.
+        /// look = the user's view direction.</summary>
+        protected abstract void ServerCast(PlayerInventory user, NetworkIdentity aimed, Vector3 look);
+
+        /// <summary>Server: write what has to survive a scene change.</summary>
+        public virtual void ServerSave(ref SavedStone saved)
+        {
+        }
+
+        public virtual void ServerLoad(SavedStone saved)
+        {
+        }
 
         // Also called on other clients for the same press: only the holder casts.
         protected override void OnUseItem(bool isPressed)
         {
             if (!isPressed || !Holder || !Holder.isLocalPlayer) return;
-            CmdCast(MagicAim.Find(Holder.Context, AimRange));
+            CmdCast(LocalAim(), Holder.Context.ViewPoint.forward);
         }
 
         [Command(requiresAuthority = false)]
-        private void CmdCast(NetworkIdentity aimed, NetworkConnectionToClient sender = null)
+        private void CmdCast(NetworkIdentity aimed, Vector3 look, NetworkConnectionToClient sender = null)
         {
             if (!Holder || sender == null || Holder.connectionToClient != sender) return;
             if (Holder.holdingItem != this || Holder.IsBlockedOnServer || NetworkTime.time < _nextUse) return;
+            if (!(look.sqrMagnitude > 0.5f && look.sqrMagnitude < 2f)) return; // a unit vector; also rejects NaN
 
             _nextUse = NetworkTime.time + Settings.useInterval;
-            ServerCast(Holder, aimed);
+            ServerCast(Holder, aimed, look.normalized);
         }
 
         /// <summary>Server: range and line of sight to a claimed target.</summary>
@@ -52,11 +67,10 @@ namespace FriendSloppy.Features.MagicStones
         [Server]
         protected bool ServerPay(bool allowed, string refusal)
         {
-            RitualManager ritual = RitualManager.Instance;
-            if (MagicRules.TrySpend(allowed, Settings.manaCost, cost => ritual && ritual.ServerTrySpendMana(cost))) return true;
+            if (MagicRules.TrySpend(allowed, Settings.manaCost, Practice, cost => RitualManager.Instance.ServerTrySpendMana(cost)))
+                return true;
 
-            if (!allowed) ServerTell(refusal);
-            else ServerTell(ritual && ritual.Running ? $"Not enough mana ({Settings.manaCost})" : "No ritual running");
+            ServerTell(allowed ? $"Not enough mana ({Settings.manaCost})" : refusal);
             return false;
         }
 

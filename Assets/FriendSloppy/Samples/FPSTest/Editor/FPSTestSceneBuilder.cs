@@ -13,6 +13,7 @@ using FriendSloppy.Features.PaintTub.Editor;
 using FriendSloppy.Features.PlanarMirror.Editor;
 using FriendSloppy.Features.Wardrobe.Editor;
 using FriendSloppy.Features.Shop.Editor;
+using FriendSloppy.Features.MagicStones.Editor;
 using FriendSloppy.Features.Expedition.Editor;
 using FriendSloppy.Features.Emotes;
 using FriendSloppy.Features.Emotes.Editor;
@@ -67,7 +68,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private const float EyeHeight = 0.45f;       // ViewPoint height above the pivot (PlayerSettings.headHeight)
         private const float CrouchEyeHeight = 0.15f; // ViewPoint height while crouching
         private const float HeadCentre = PlayerHeight - 2f * PlayerRadius; // upper capsule sphere centre above the pivot
-        private const int InventorySlots = 2;        // pocket slots (keys 1..2)
 
         // ---- PlayerSettings asset values (movement feel) ----
         private const float MoveSpeed = 5f;          // walk speed (m/s)
@@ -138,6 +138,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private static readonly Vector3 CarPosition = new Vector3(7.5f, 0f, -15f); // east of the spawn row
         private static readonly Vector3 MapBoardPosition = new Vector3(4.8f, 0f, -17.2f); // west of the car, not covering its ready sign
         private static readonly Vector3 ShopPosition = new Vector3(-13f, 0f, -17f); // counter, south of the stairs
+        private static readonly Vector3 StoneStandPosition = new Vector3(-10.4f, 0f, -17f); // beside the shop counter
         private const float WardrobeYaw = 123f;   // degrees; its front faces east-south-east
 
         private static readonly List<string> Report = new List<string>();
@@ -418,7 +419,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var inventory = root.AddComponent<PlayerInventory>();
             inventory.pocketTransform = pocket;
             inventory.throwPosition = throwPoint;
-            inventory.inventorySlotCount = InventorySlots;
             SetObject(inventory, "throwSettings", throwSettings);
 
             // Voice chat: player-side link (peer id, FX) + the speaking icon above the head. The anchor is the ViewPoint (mouth height).
@@ -576,6 +576,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 RadioBuilder.Create(new Vector3(-1f, 0f, -6f), // near the spawn, off until someone uses it
                     MakeMaterial("RadioBody", new Color(0.8f, 0.25f, 0.2f)), MakeMaterial("RadioTrim", new Color(0.15f, 0.15f, 0.17f)));
             BuildModules();
+            MagicStonesBuilder.BuildCatalog(); // stone prefabs for the starting gift and scene changes
             BuildBathroom(playerPrefab.GetComponent<PlayerCosmetics>().Catalog);
             return cam;
         }
@@ -671,6 +672,9 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 MakeMaterial("ShopWood", new Color(0.55f, 0.36f, 0.2f)), MakeMaterial("ShopBox", new Color(0.75f, 0.6f, 0.4f)),
                 MakeMaterial("ShopBuy", new Color(0.15f, 0.65f, 0.25f)), MakeMaterial("ShopRefresh", new Color(0.2f, 0.45f, 0.85f)),
                 LoadFont("Rolade-Bold"));
+            if (_modules.magicStoneStand)
+                MagicStonesBuilder.AddStoneStand(StoneStandPosition, Quaternion.identity,
+                    MakeMaterial("ShopWood", new Color(0.55f, 0.36f, 0.2f)), LoadFont("Rolade-Bold"));
         }
 
         /// <summary>Screen-space canvas: crosshair dot + target name/prompt label (InteractLabel module).</summary>

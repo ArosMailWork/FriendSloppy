@@ -36,6 +36,8 @@ namespace FriendSloppy.Networking
         public event Action ClientDisconnected;
         /// <summary>Server only: raised just BEFORE Mirror destroys the objects owned by a disconnecting client, so features can hand owned props back to the server.</summary>
         public static event Action<NetworkConnectionToClient> ServerClientDisconnecting;
+        /// <summary>Server only: a scene change starts, the objects of the old scene (players included) still exist.</summary>
+        public static event Action ServerSceneLeaving;
         /// <summary>Raised on the client for transport errors.</summary>
         public event Action<string> ClientErrored;
 
@@ -46,7 +48,11 @@ namespace FriendSloppy.Networking
 
         // Domain reload is disabled in Play mode.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => ServerClientDisconnecting = null;
+        private static void ResetStatics()
+        {
+            ServerClientDisconnecting = null;
+            ServerSceneLeaving = null;
+        }
 
         /// <summary>
         /// While true, the scene load started by Mirror stays at 90% (allowSceneActivation = false) so the old scene stays
@@ -118,6 +124,7 @@ namespace FriendSloppy.Networking
         public override void OnServerChangeScene(string newSceneName)
         {
             base.OnServerChangeScene(newSceneName);
+            ServerSceneLeaving?.Invoke();
             if (newSceneName != offlineScene && !Application.isBatchMode) SceneChangeStarted?.Invoke(newSceneName);
         }
 

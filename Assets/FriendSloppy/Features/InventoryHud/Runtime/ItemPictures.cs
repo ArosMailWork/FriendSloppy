@@ -30,20 +30,24 @@ namespace FriendSloppy.Features.InventoryHud
             _cache.Clear();
         }
 
-        private static Texture2D Render(Item item)
-        {
-            if (!item.modelTransform) return null;
+        private static Texture2D Render(Item item) => item.modelTransform
+            ? Snapshot(item.modelTransform, item.AuthoredModelScale, child => child.gameObject == item.handRig) // live scale may be mid pop-in
+            : null;
 
+        /// <summary>A picture of any object's meshes (scripts and colliders are not copied). The caller owns the texture.
+        /// Null when nothing could be rendered.</summary>
+        public static Texture2D Snapshot(Transform source, Vector3 scale, System.Predicate<Transform> skip)
+        {
             var stage = new GameObject("ItemPictureStage");
             stage.transform.position = StagePosition;
             RenderTexture target = null;
             RenderTexture previous = RenderTexture.active;
             try
             {
-                Transform model = CopyMeshes(item.modelTransform, stage.transform, child => child.gameObject == item.handRig);
+                Transform model = CopyMeshes(source, stage.transform, skip);
                 model.localPosition = Vector3.zero;
                 model.localRotation = Quaternion.identity;
-                model.localScale = item.AuthoredModelScale; // the live scale may be mid pop-in tween
+                model.localScale = scale;
 
                 Renderer[] renderers = stage.GetComponentsInChildren<Renderer>();
                 if (renderers.Length == 0) return null;
@@ -156,6 +160,11 @@ namespace FriendSloppy.Features.InventoryHud
                 var block = new MaterialPropertyBlock();
                 renderer.GetPropertyBlock(block);
                 copyRenderer.SetPropertyBlock(block);
+            }
+            else if (source.TryGetComponent(out SkinnedMeshRenderer skinned) && skinned.enabled)
+            {
+                copy.gameObject.AddComponent<MeshFilter>().sharedMesh = skinned.sharedMesh; // bind pose is enough for a small picture
+                copy.gameObject.AddComponent<MeshRenderer>().sharedMaterials = skinned.sharedMaterials;
             }
 
             foreach (Transform child in source)

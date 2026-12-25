@@ -11,6 +11,8 @@
         "FriendSloppy.Features.InventoryHud",
         "FriendSloppy.Features.Grab",
         "FriendSloppy.Features.Ritual",
+        "FriendSloppy.Features.Shop",
+        "FriendSloppy.Networking",
         "Mirror",
         "Mirror.Components",
         "Unity.TextMeshPro",

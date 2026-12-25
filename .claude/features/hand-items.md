@@ -1,5 +1,9 @@
 # Hand items (pick up, slots, use, throw)
 
+**2 slots, no separate hand slot.** One slot is always selected; its item is in the hand (`holdingItem`). Pick-up goes into the
+selected slot if empty, else the other empty one, else it replaces the selected item (which drops). Pure rules: `SlotRules` (tested
+in `Tests/Editor`). An item with `IsOut` (thrown swap stone) reserves its slot: no throw, no replace, no knock-out; Q calls `ServerRecall`.
+
 Feature folder `Assets/FriendSloppy/Features/HandItems/Runtime/`, asmdef `FriendSloppy.Features.HandItems`, namespace `FriendSloppy.Features.HandItems`.
 References: Core, Input, Networking, Audio, VFX, `PlayerFeatures`, `FriendSloppy.Features.Interact`, Mirror, Mirror.Components, Unity.Localization, Unity.ResourceManager.
 Removing `Interact` breaks it (items are interactables). Player and Grab do not reference it.
@@ -7,25 +11,26 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 ## Controls
 | Input | Action |
 |---|---|
-| E on an `Item` | pick it into the hand (the old held item goes to the first free pocket, else it drops) |
-| 1 / 2 / 3 (`OnItemSelectEvent`) | swap the hand with that pocket slot (empty hand: take it, empty slot: stash) |
-| Scroll (`OnScrollEvent`) | swap with the next / previous filled pocket slot |
+| E on an `Item` | pick it up (slot rule above) |
+| 1 / 2 (`OnItemSelectEvent`) | select that slot (empty slot = empty hand) |
+| Scroll (`OnScrollEvent`) | select the other slot |
 | Left mouse (`OnUseItemEvent`) | `Item.OnUseItem(bool)` of the held item (press and release) |
 | Throw key (`OnThrowItemEvent`) | hold to charge (`OnThrowChargeChanged`; `PlayerInventory` is an `IThrowCharge`, shown by the `ThrowChargeHud` arc, see [grab.md](grab.md)), release to throw; right mouse (`OnGrabEvent` press) cancels. Only while an Item is in the hand: while the player GRABS a prop (right mouse, see [grab.md](grab.md)) the same key charges the grab throw instead |
 
-`Item.ServerDrop()` also empties the pocket slot of a pocketed item (`PlayerInventory.ServerRemoveItem`), so any code may drop an item without leaving a ghost entry.
+`Item.ServerDrop()` also frees the item's slot (`PlayerInventory.ServerRemoveItem`), so any code may drop an item without leaving a ghost entry.
+`Item.ServerGiveTo(inventory, slot)` puts a free item straight into a slot (stone gift, stand, scene change).
 
 ## Hands lock and blocking
 - While an item is in the hand `PlayerInventory` owns the hands (`context.TryClaimHands(this)`), released when the hand is empty. Because of that Grab (right mouse) does nothing while an item is held, and while Grab owns the hands the inventory has no held item, so Q belongs to exactly one of them (the hands lock decides). Left mouse stays with `Item.OnUseItem`.
 - Pick up / slot change / throw press are ignored when `context.IsActionBlocked` or when another feature owns the hands (`PlayerInventory.CanPickUp`, local check; the server cannot see the client-side hands lock).
 - While holding it sets `context.SetSpeedMultiplier(this, 1 - item.slowPercent)` (the controller multiplies its speed by `context.SpeedMultiplier`).
-- On knockback or on entering stagger `context.ServerKnockedBack(velocity after the hit)` is raised; the inventory (server) knocks the held item out: it starts where it is held, inherits that velocity (capped by `knockOutMaxVelocity` 4.5) plus `knockOutForce` 6 upwards with randomness (`ItemThrowSettings`). Bat in FPSTest lands about 5-10 m away. Pockets are untouched.
+- On knockback or on entering stagger `context.ServerKnockedBack(velocity after the hit)` is raised; the inventory (server) knocks the held item out: it starts where it is held, inherits that velocity (capped by `knockOutMaxVelocity` 4.5) plus `knockOutForce` 6 upwards with randomness (`ItemThrowSettings`). Bat in FPSTest lands about 5-10 m away. The other slot is untouched.
 - While blocked on the server (staggered) `Item.ServerOnInteract` and `CmdSelectSlot` refuse (`IsBlockedOnServer`); a refused pick-up shows the model again on the client (`TargetPickUpRefused`).
 
 ## Files
 | File | Purpose |
 |---|---|
-| `PlayerInventory` | `IPlayerFeature` + NetworkBehaviour: `holdingItem` SyncVar, `Pockets` SyncList, slot/scroll/throw input, server commands `CmdSelectSlot` (bounds check), `CmdThrowItem` (NaN/Infinity reject, velocity/force/torque clamps), events for the HUD (`OnLocalInventoryUpdated`, `OnThrowChargeChanged`, `OnClientItemPickup/Thrown`). |
+| `PlayerInventory` | `IPlayerFeature` + NetworkBehaviour: two slot SyncVars + selected index (`holdingItem`, `ItemIn(i)`, `SelectedSlot`, `EmptySlot`), `static ServerStarted`, `CmdRecallItem`, slot/scroll/throw input, server commands `CmdSelectSlot` (bounds check), `CmdThrowItem` (NaN/Infinity reject, velocity/force/torque clamps), events for the HUD (`OnLocalInventoryUpdated`, `OnThrowChargeChanged`, `OnClientItemPickup/Thrown`). |
 | `Item` | `InteractableBase` subclass for pick-up objects: server pick-up/drop/throw/hand enter-exit, hand rig + tint (`IHandTint` from PlayerFeatures, implemented by `PlayerCosmetics`, followed live while held), `OnUseItem` hook, `CmdUseItem` (only the holder's connection). Derive for real items. |
 | `ItemAction` | Data row shown by the held-item HUD (name, key, hold). |
 | `SpawnableSO` | Spawnable id/name/description/prefab asset. |
@@ -43,17 +48,17 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 ## Network flow
 ```
 E on item -> Item.OnInteract (needs inventory.CanPickUp) -> CmdOnInteract -> Item.ServerOnInteract -> ServerPickup
-   Holder SyncVar, inventory.ServerAddItem (holdingItem SyncVar) -> RpcPickup (parent to hand, kinematic, colliders off)
-   client hook OnHoldingItemChanged -> TryClaimHands + speed multiplier + HUD events
-late join (client OnStartClient of PlayerInventory) -> Item.ClientRestoreHeld for the held and pocketed items (Rpcs are not replayed; the server does nothing)
-holder's client leaves or dies -> PlayerInventory (FriendSloppyNetworkManager.ServerClientDisconnecting) drops held + pocketed items before the player is destroyed
-1/2 or scroll -> CmdSelectSlot(slot) -> server swaps hand/pocket, ServerHandEnter/Exit
+   Holder SyncVar, inventory.ServerAddItem (slot SyncVar) -> RpcPickup (parent to hand, kinematic, colliders off)
+   client slot / selection hooks -> TryClaimHands + speed multiplier + HUD events
+late join (client OnStartClient of PlayerInventory) -> Item.ClientRestoreHeld for both slots (Rpcs are not replayed; the server does nothing)
+holder's client leaves or dies -> PlayerInventory (FriendSloppyNetworkManager.ServerClientDisconnecting) drops both slots before the player is destroyed
+1/2 or scroll -> CmdSelectSlot(slot) -> server changes the selection, ServerHandExit/Enter
 left mouse -> Item.TryUseItem -> OnUseItem locally + CmdUseItem -> RpcUseItem (other clients)
 Throw release -> CmdThrowItem(vel, dir, force, torque) -> clamps -> Item.ServerThrow ; CmdOnItemThrown -> RpcOnItemThrown (SFX)
 ```
 
 ## Prefab setup
-- Player: add `PlayerInventory` (root or child). Set `handTransform`, `pocketTransform`, `throwPosition`, optional `playerHands`, `inventorySlotCount` (3), `throwSfxLoopComponent`, `localOnInventoryUpdate` GameEvent as before. Needs a Rigidbody on the root (inherited throw velocity). Assign an `ItemThrowSettings` asset (or put it in `Resources/`).
+- Player: add `PlayerInventory` (root or child). Set `handTransform`, `pocketTransform`, `throwPosition`, optional `playerHands`, `throwSfxLoopComponent`, `localOnInventoryUpdate` GameEvent as before. Needs a Rigidbody on the root (inherited throw velocity). Assign an `ItemThrowSettings` asset (or put it in `Resources/`).
 - Item: `NetworkIdentity`, `Rigidbody`, colliders, `Model` child (+ `HandRig` child optional), `Item` (or subclass), `SpawnableSO`, NetworkTransform/NetworkRigidbody as before. Register in NetworkManager spawnable prefabs.
 - HUD: unchanged panels; `HandItemsHudBinding` (App) connects them when the player has a `PlayerInventory`.
 
@@ -72,12 +77,12 @@ Delete `Features/HandItems/` (and `Features/CarryPlayer/`, which depends on it),
 
 ## Known risks
 - Item `NetworkTransform`/`NetworkRigidbody*` MUST have `syncDirection = ServerToClient` (the server simulates thrown items). Mirror's `Reset()` (AddComponent in the editor) defaults it to `ClientToServer`; then the host is not the owner and `NetworkRigidbodyUnreliable.FixedUpdate` forces `isKinematic = true` every physics step, so a thrown item froze mid-air with zero velocity. `FPSTestSceneBuilder.BuildHandBall` sets it; do the same on real item prefabs.
-- Taking an item out of a pocket (1/2, scroll) re-parents it to `handTransform` in `Item.SetHandEnter` (it used to stay under the pocket, away from the hand).
+- Selecting the other slot (1/2, scroll) re-parents it to `handTransform` in `Item.SetHandEnter` (it used to stay under the pocket, away from the hand).
 - Items have no server knowledge of the client-side hands lock: a modified client could still pick up while grabbing (harmless, Grab drops itself on `HandsChanged`).
 - `Item.onThrowVfx` is optional (HandBall in FPSTest has none): `RpcOnThrow` returns early without it. An exception inside any `[ClientRpc]` makes Mirror disconnect that client (the host's own connection too), so Rpc bodies must never touch optional references unguarded.
 - If the server gives an item while another feature owns the hands the claim fails silently (the item is in hand, the lock is not ours).
 - `Item.OnEnable` tweens `modelTransform` scale from 0 to the Model's AUTHORED scale (captured in `OnAwake` as `_modelScale`; it used to tween to `Vector3.one`). Confirmed in Play: that made HandBall's 0.4 sphere a 1 m ball that filled the view (looked 'invisible/blocking'); now it is 0.4 and sits at the lower right of the view. `ShowModelOnPickUp => false` still disables the tween (`MeleeWeapon`).
 - Held visibility: the Model is hidden locally on E (`OnLocalPickUp`) and shown again by `SetHandEnter` (Rpc). The held item sits under `handTransform`, which is under the ViewPoint so the camera binder keeps it visible. HandBall's 'invisible' look was the oversized scale above (fixed, checked in Play). The Bat swing moves the hand, not its Model (see [weapons.md](weapons.md)).
 
-`ServerDropHoldingItem` returns the item it dropped (`holdingItem` is already null by then). The sample player has 2 pockets;
-the key 3 binding stays in the input asset and the server ignores a slot that does not exist.
+`ServerDropHoldingItem` returns the item it dropped (`holdingItem` is already null by then). The key 3 binding stays in the
+input asset and is ignored.

@@ -16,6 +16,10 @@ Module `Assets/FriendSloppy/Features/Shop`. Server authoritative.
 `Runtime/TeamShop` (wallet, unlocks, buy, refresh) - `ShopGood` (good on its pedestal) - `ShopButton` - `ShopSettings` (all numbers) -
 `ShopLedger` (pure rules, tests) - `Editor/ShopBuilder`.
 
+## Other counters
+`TeamShop.ServerTrySpend(amount)` (server): pays from the team wallet with the buy / deny sound, false = not enough. Used by the
+magic stone stand beside the shop ([magic-stones.md](magic-stones.md)).
+
 ## Saved outfit with a locked item
 The server does not wear it (no error); the player's local save keeps it until the player changes that slot, so it
 comes back on a later join once the team owns it.

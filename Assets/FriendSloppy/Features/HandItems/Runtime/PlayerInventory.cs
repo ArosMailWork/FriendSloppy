@@ -1,10 +1,9 @@
-// HandItems feature, player side (IPlayerFeature + NetworkBehaviour). One item in the hand (holdingItem) plus pocket slots.
-// Local input: slot keys 1/2 (one per pocket) or scroll = swap with a pocket, Throw key = (charged) throw. Left mouse use lives in Item.
+// HandItems feature, player side (IPlayerFeature + NetworkBehaviour). Two slots, one always selected: its item is in the hand.
+// Local input: keys 1/2 or scroll = select a slot, Throw key = (charged) throw. Left mouse use lives in Item. Slot rules: SlotRules.
 // While an item is held it owns the hands lock (context.TryClaimHands) and slows the player (context.SetSpeedMultiplier).
 // The server validates slot index and throw numbers. Extend: derive Item for new item behaviour; tune throws in ItemThrowSettings.
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using FriendSloppy.Audio;
 using Mirror;
 using UnityEngine;
@@ -24,6 +23,9 @@ namespace FriendSloppy.Features.HandItems
         public event Action OnLocalInventoryUpdated;
 
         [Header("References")]
+        /// <summary>Server: an inventory started (also after a scene change, players are spawned again).</summary>
+        public static event Action<PlayerInventory> ServerStarted;
+
         public Transform handTransform;
         public Transform pocketTransform;
         public Transform throwPosition;
@@ -34,14 +36,26 @@ namespace FriendSloppy.Features.HandItems
         [Tooltip("Throw tuning. Empty = Resources/ItemThrowSettings, else built-in defaults.")]
         [SerializeField] private ItemThrowSettings throwSettings;
 
-        [SyncVar(hook = nameof(OnHoldingItemChanged))]
-        public Item holdingItem;
+        // Two SyncVars, not a SyncList: a late joiner resolves them even when the item spawns after the player.
+        [SyncVar(hook = nameof(OnSlotChanged))] private Item _slot0;
+        [SyncVar(hook = nameof(OnSlotChanged))] private Item _slot1;
+        [SyncVar(hook = nameof(OnSelectedChanged))] private int _selected;
 
-        public readonly SyncList<Item> Pockets = new SyncList<Item>();
+        public int SelectedSlot => _selected;
 
-        [Header("Settings")]
-        [Tooltip("Number of pocket slots (keys 1..N).")]
-        public uint inventorySlotCount;
+        /// <summary>The item of the selected slot (the one in the hand), null = empty hand.</summary>
+        public Item holdingItem => ItemIn(_selected);
+
+        public Item ItemIn(int slot) => slot == 0 ? _slot0 : _slot1;
+
+        /// <summary>False only when both slots are full and the selected one is reserved (nothing can be picked up).</summary>
+        public bool HasRoom => PickUpSlot >= 0;
+
+        /// <summary>The empty slot (the selected one first), -1 = both full.</summary>
+        public int EmptySlot => SlotRules.EmptySlot(_selected, holdingItem, ItemIn(SlotRules.Other(_selected)));
+
+        private int PickUpSlot => SlotRules.PickUpSlot(_selected, holdingItem, ItemIn(SlotRules.Other(_selected)),
+            holdingItem && holdingItem.IsOut);
 
         public GameEvent localOnInventoryUpdate;
 
@@ -54,13 +68,13 @@ namespace FriendSloppy.Features.HandItems
         private float _currentThrowPercentage;
         private bool _isThrowCancelled;
         private bool _localAlreadyThrown;
-        private int _lastSlot = -1;
+        private Item _shownHeld;
 
         /// <summary>The player's context (null until the feature host initialised it).</summary>
         public PlayerContext Context => _context;
 
-        /// <summary>Local checks before taking a new item: feature on, not blocked, hands free (or already ours).</summary>
-        public bool CanPickUp => enabled && _context != null && !_context.IsActionBlocked && HandsFreeForUs;
+        /// <summary>Local checks before taking a new item: feature on, not blocked, hands free (or already ours), a slot for it.</summary>
+        public bool CanPickUp => enabled && _context != null && !_context.IsActionBlocked && HandsFreeForUs && HasRoom;
 
         /// <summary>Local check before sending "use item": presses are ignored while blocked, releases always pass.</summary>
         public bool CanUseItem(bool isPressed) => enabled && _context != null && (!isPressed || !_context.IsActionBlocked);
@@ -135,8 +149,8 @@ namespace FriendSloppy.Features.HandItems
         public override void OnStartServer()
         {
             base.OnStartServer();
-            for (int i = 0; i < inventorySlotCount; i++) Pockets.Add(null);
             FriendSloppyNetworkManager.ServerClientDisconnecting += OnServerClientDisconnecting;
+            ServerStarted?.Invoke(this);
         }
 
         public override void OnStopServer()
@@ -145,32 +159,23 @@ namespace FriendSloppy.Features.HandItems
             FriendSloppyNetworkManager.ServerClientDisconnecting -= OnServerClientDisconnecting;
         }
 
-        // Held and pocketed items are children of the player, which is destroyed with its connection: drop them first.
+        // Slot items are children of the player, which is destroyed with its connection: drop them first.
         private void OnServerClientDisconnecting(NetworkConnectionToClient conn)
         {
             if (conn != connectionToClient) return;
 
-            ServerDropHoldingItem();
-            foreach (Item item in new List<Item>(Pockets))
-                if (item) ServerRemoveItemFromPocket(item);
+            for (int i = 0; i < SlotRules.Count; i++)
+                if (ItemIn(i)) ItemIn(i).ServerDrop();
         }
 
         public override void OnStartClient()
         {
             base.OnStartClient();
-            Pockets.Callback += OnPocketsChanged;
             if (isServer) return;
 
-            // Late join: items already held or pocketed (all spawned objects exist by the time OnStartClient runs).
-            if (holdingItem) holdingItem.ClientRestoreHeld(this, false);
-            foreach (Item item in Pockets)
-                if (item) item.ClientRestoreHeld(this, true);
-        }
-
-        public override void OnStopClient()
-        {
-            base.OnStopClient();
-            Pockets.Callback -= OnPocketsChanged;
+            // Late join: items already in a slot (all spawned objects exist by the time OnStartClient runs).
+            for (int i = 0; i < SlotRules.Count; i++)
+                if (ItemIn(i)) ItemIn(i).ClientRestoreHeld(this, i != _selected);
         }
 
         public void SetPlayerHandsVisible(bool visible)
@@ -178,41 +183,31 @@ namespace FriendSloppy.Features.HandItems
             if (playerHands != null) playerHands.SetActive(visible);
         }
 
-        [Tooltip("Only call this from Item script!!")]
+        /// <summary>Only Item calls this. slot = -1: the normal pick-up rule (a full selected slot drops its item).</summary>
         [Server]
-        public void ServerAddItem(Item item)
+        public void ServerAddItem(Item item, int slot = -1)
         {
-            if (holdingItem == item) return;
+            if (_slot0 == item || _slot1 == item) return;
 
-            if (holdingItem)
-            {
-                bool stashed = false;
-                for (int i = 0; i < Pockets.Count; i++)
-                {
-                    if (Pockets[i] != null) continue;
+            if (slot < 0) slot = PickUpSlot;
+            if (slot < 0) return;
 
-                    Pockets[i] = holdingItem;
-                    holdingItem = null;
-                    Pockets[i].ServerHandExit(this);
-                    stashed = true;
-                    break;
-                }
-
-                if (!stashed) holdingItem.ServerDrop();
-            }
-
-            holdingItem = item;
+            if (ItemIn(slot)) ItemIn(slot).ServerDrop();
+            SetSlot(slot, item);
         }
 
-        [Tooltip("Only call this from Item script!!")]
+        /// <summary>Only Item calls this. Frees the slot the item was in (any drop path).</summary>
         [Server]
         public void ServerRemoveItem(Item item)
         {
-            if (holdingItem == item) holdingItem = null;
+            if (_slot0 == item) SetSlot(0, null);
+            else if (_slot1 == item) SetSlot(1, null);
+        }
 
-            // A pocketed item can be dropped too (room reset): its slot must not keep pointing at it.
-            int slot = Pockets.IndexOf(item);
-            if (slot >= 0) Pockets[slot] = null;
+        private void SetSlot(int slot, Item item)
+        {
+            if (slot == 0) _slot0 = item;
+            else _slot1 = item;
         }
 
         [Server]
@@ -228,7 +223,7 @@ namespace FriendSloppy.Features.HandItems
         [Server]
         public void ServerThrowItemRandomly(Vector3 holderVelocity)
         {
-            if (!holdingItem) return;
+            if (!holdingItem || holdingItem.IsOut) return;
 
             // Knocked out of the hand: it starts where it is held, follows the hit (capped) and pops upwards.
             Transform held = holdingItem.transform;
@@ -242,39 +237,30 @@ namespace FriendSloppy.Features.HandItems
             );
         }
 
-        [Server]
-        public void ServerRemoveItemFromPocket(Item item)
+        private void OnSlotChanged(Item oldItem, Item newItem) => OnInventoryChanged();
+
+        private void OnSelectedChanged(int oldSlot, int newSlot) => OnInventoryChanged();
+
+        private void OnInventoryChanged()
         {
-            for (int i = 0; i < Pockets.Count; i++)
+            Item held = holdingItem;
+            bool heldChanged = held != _shownHeld;
+            _shownHeld = held;
+            if (heldChanged)
             {
-                if (Pockets[i] != item) continue;
-
-                item.ServerDrop();
-                Pockets[i] = null;
+                RefreshLocalState(held);
+                if (held) OnClientItemPickup?.Invoke(held);
             }
-        }
 
-        private void OnHoldingItemChanged(Item oldItem, Item newItem)
-        {
-            RefreshLocalState(newItem);
-            if (newItem) OnClientItemPickup?.Invoke(newItem);
-            OnInventoryUpdate(oldItem, newItem);
-        }
-
-        private void OnPocketsChanged(SyncList<Item>.Operation op, int index, Item oldItem, Item newItem) =>
-            OnInventoryUpdate(oldItem, newItem);
-
-        private void OnInventoryUpdate(Item oldItem, Item newItem)
-        {
             if (!isLocalPlayer) return;
-
-            if (newItem) _localAlreadyThrown = false;
 
             localOnInventoryUpdate?.Raise();
             OnLocalInventoryUpdated?.Invoke();
-            StopThrowRoutine();
+            if (!heldChanged) return;
 
-            if (newItem && InputEvents.IsThrowItemPressed) _throwRoutine = StartCoroutine(ThrowRoutine());
+            if (held) _localAlreadyThrown = false;
+            StopThrowRoutine();
+            if (held && !held.IsOut && InputEvents.IsThrowItemPressed) _throwRoutine = StartCoroutine(ThrowRoutine());
         }
 
         // ---- slot selection (keys / scroll) ----
@@ -283,78 +269,36 @@ namespace FriendSloppy.Features.HandItems
 
         private void OnItemSelectEvent(int index)
         {
-            if (!CanChangeSlot) return;
-            if (index <= 0 || index > Pockets.Count) return;
+            if (!CanChangeSlot || index <= 0 || index > SlotRules.Count) return;
 
-            _lastSlot = index - 1;
             CmdSelectSlot(index - 1);
         }
 
-        // Scroll: swap the hand with the next (down) / previous (up) filled pocket slot.
         private void OnScrollEvent(int direction)
         {
-            if (!CanChangeSlot || direction == 0 || Pockets.Count == 0) return;
+            if (!CanChangeSlot || direction == 0) return;
 
-            int step = direction > 0 ? 1 : -1;
-            int count = Pockets.Count;
-            int slot = _lastSlot;
-            for (int i = 0; i < count; i++)
-            {
-                slot = ((slot + step) % count + count) % count;
-                if (Pockets[slot] == null) continue;
-
-                _lastSlot = slot;
-                CmdSelectSlot(slot);
-                return;
-            }
+            CmdSelectSlot(SlotRules.Step(_selected, direction));
         }
 
+        // An empty slot may be selected: the hand is then empty.
         [Command]
         private void CmdSelectSlot(int slot)
         {
-            if (slot < 0 || slot >= Pockets.Count || IsBlockedOnServer) return;
+            if (slot < 0 || slot >= SlotRules.Count || slot == _selected || IsBlockedOnServer) return;
 
-            if (holdingItem == null)
-            {
-                if (Pockets[slot] == null) return;
-
-                Item selected = Pockets[slot];
-                Pockets[slot] = null;
-                holdingItem = selected;
-                holdingItem.ServerHandEnter(this);
-                return;
-            }
-
-            ServerOnItemStash?.Invoke();
-
-            if (Pockets[slot] == null)
-            {
-                Pockets[slot] = holdingItem;
-                holdingItem = null;
-                Pockets[slot].ServerHandExit(this);
-                return;
-            }
-
-            Item previousHeld = holdingItem;
-            Item pocketItem = Pockets[slot];
-            Pockets[slot] = previousHeld;
-            holdingItem = pocketItem;
-            Pockets[slot].ServerHandExit(this);
-            holdingItem.ServerHandEnter(this);
+            Item previous = holdingItem;
+            if (previous) ServerOnItemStash?.Invoke();
+            _selected = slot;
+            if (previous) previous.ServerHandExit(this);
+            if (holdingItem) holdingItem.ServerHandEnter(this);
         }
 
-        [ClientRpc]
-        private void RpcSetItemParent(Item item, bool active)
+        // Throw key while the held item is out in the world (thrown swap stone): call it back.
+        [Command]
+        private void CmdRecallItem()
         {
-            if (active)
-            {
-                item.transform.SetParent(handTransform);
-                item.gameObject.SetActive(true);
-                return;
-            }
-
-            item.gameObject.SetActive(false);
-            item.transform.SetParent(pocketTransform);
+            if (holdingItem && !IsBlockedOnServer) holdingItem.ServerRecall();
         }
 
         // ---- throwing ----
@@ -373,7 +317,15 @@ namespace FriendSloppy.Features.HandItems
 
         private void OnThrowItemEvent(bool isPressed)
         {
-            if (!enabled || !holdingItem || _localAlreadyThrown) return;
+            if (!enabled || !holdingItem) return;
+            if (holdingItem.IsOut) // the slot cannot be thrown: the key calls the item back
+            {
+                StopThrowRoutine();
+                if (isPressed) CmdRecallItem();
+                return;
+            }
+
+            if (_localAlreadyThrown) return;
             if (isPressed && _context != null && _context.IsActionBlocked) return;
 
             if (isPressed)
@@ -390,6 +342,7 @@ namespace FriendSloppy.Features.HandItems
                 return;
             }
 
+            if (_throwRoutine == null) return; // the release of a press that only called an item back
             _localAlreadyThrown = true;
             float force = Mathf.Lerp(_ps.minForce, _ps.maxForce, _currentThrowPercentage);
             float torque = Mathf.Lerp(_ps.minTorque, _ps.maxTorque, _currentThrowPercentage);
@@ -466,7 +419,7 @@ namespace FriendSloppy.Features.HandItems
         [Server]
         private void ServerThrowItem(Vector3 position, Quaternion rotation, Vector3 velocity, Vector3 direction, float force, float torque)
         {
-            if (!holdingItem) return;
+            if (!holdingItem || holdingItem.IsOut) return;
 
             Item currentItem = holdingItem;
             float totalMass = currentItem.Mass + _ps.constantMass;

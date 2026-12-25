@@ -20,7 +20,7 @@ Lifted or flying = staggered without limit; after a throw it gets up after landi
 - `SlamStagger` (`Features/SlamStagger`, server, FixedUpdate): for things moved by Transform / kinematic that raise no collision events (the swinging door). Same maths as the detector (momentum = `weight` x relative speed >= `momentumThreshold`, knock = momentum x `knockPerMomentum` clamped 3..9 m/s, `upBias`), speed = movement of its colliders between physics steps, overlap box per collider. Defaults: `weight` 60 kg, `momentumThreshold` 90, `retriggerDelay` 1.5 s. It ignores a target that is already down and a simulated (non-kinematic) Rigidbody on its own object: **rigidbody hits belong only to `StaggerImpactDetector`, so one hit never staggers twice** (thrown crates need no extra component). Remove: delete the folder, the door components and the builder's `SlamStagger` line + asmdef entry.
 
 ## Held item is knocked out
-On ENTERING stagger (not on repeated hits) `ServerStagger` raises `PlayerContext.ServerKnockedBack(body velocity + impulse)`; HandItems throws the item in the hand (see [hand-items.md](hand-items.md)). Player does not reference HandItems. Pocket items stay.
+On ENTERING stagger (not on repeated hits) `ServerStagger` raises `PlayerContext.ServerKnockedBack(body velocity + impulse)`; HandItems throws the item in the hand (see [hand-items.md](hand-items.md)). Player does not reference HandItems. The other slot's item stays, and so does a thrown swap stone.
 The server copy is also `SetBlocked` while staggered (a remote owner's controller state does not block it), so server commands can refuse pick-ups. A grabbed prop is released by the owner's grabber when the state turns Ragdoll.
 
 ## Authority flow

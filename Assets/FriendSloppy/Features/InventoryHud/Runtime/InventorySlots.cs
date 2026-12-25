@@ -1,5 +1,4 @@
-// Pure view logic of the inventory HUD (no Unity types): safe slot reads, change detection, fallback initials.
-using System.Collections.Generic;
+// Pure view logic of the inventory HUD (no Unity types): change detection, fallback initials.
 
 namespace FriendSloppy.Features.InventoryHud
 {
@@ -9,9 +8,6 @@ namespace FriendSloppy.Features.InventoryHud
         private bool _primed;
 
         public InventorySlots(int count) => _shown = new T[count];
-
-        /// <summary>Content of a slot, null when the list is missing or too short.</summary>
-        public static T Read(IList<T> list, int index) => list != null && index < list.Count ? list[index] : null;
 
         /// <summary>The next Set calls only take over the content: nothing counts as changed until Commit.</summary>
         public void Reset() => _primed = false;

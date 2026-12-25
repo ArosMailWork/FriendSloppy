@@ -1,8 +1,9 @@
-// MagicStones feature: builds the stone prefabs and materials (primitives, toon shader) and the scanner gates of the open scene.
-// Extend: add an AddX method; a spawnable stone goes through Place, which also registers its prefab.
+// MagicStones feature: builds the stone prefabs and materials (primitives, toon shader), the StoneCatalog, the stone stand and
+// the scanner gates of the open scene. Extend: add a look + an AddX method and list the prefab in BuildCatalog.
 using System.Collections.Generic;
 using System.IO;
 using Mirror;
+using TMPro;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -22,21 +23,107 @@ namespace FriendSloppy.Features.MagicStones.Editor
 
         /// <summary>Cyan diamond with two small shards. At the scene root (items must not be parented).</summary>
         public static GameObject AddSwapStone(Vector3 position, NetworkManager network = null) =>
-            Place<SwapStone>("SwapStone", "Swap stone", position, network, model =>
-            {
-                Material crystal = Mat("SwapCrystal", new Color(0.15f, 0.85f, 1f), Glow);
-                Shape(model, "Core", PrimitiveType.Cube, Vector3.zero, new Vector3(0.1f, 0.16f, 0.1f), crystal, new Vector3(0f, 45f, 0f));
-                Shape(model, "ShardLeft", PrimitiveType.Cube, new Vector3(-0.07f, -0.04f, 0f), new Vector3(0.04f, 0.1f, 0.04f), crystal, new Vector3(0f, 45f, 25f));
-                Shape(model, "ShardRight", PrimitiveType.Cube, new Vector3(0.07f, -0.04f, 0f), new Vector3(0.04f, 0.1f, 0.04f), crystal, new Vector3(0f, 45f, -25f));
-            });
+            Place(SwapPrefab(), position, network);
 
         /// <summary>Round magenta eye on a dark ring. At the scene root.</summary>
         public static GameObject AddHypnosisStone(Vector3 position, NetworkManager network = null) =>
-            Place<HypnosisStone>("HypnosisStone", "Hypnosis stone", position, network, model =>
+            Place(HypnosisPrefab(), position, network);
+
+        /// <summary>The prefabs the server can spawn at runtime (starting gift, stand, scene change). Every build that should
+        /// have them calls this once.</summary>
+        public static StoneCatalog BuildCatalog()
+        {
+            MagicStone[] stones =
             {
-                Shape(model, "Orb", PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.14f, Mat("HypnosisCrystal", new Color(1f, 0.2f, 0.8f), Glow), Vector3.zero);
-                Shape(model, "Ring", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.2f, 0.01f, 0.2f), Mat("HypnosisRing", new Color(0.2f, 0.05f, 0.25f)), new Vector3(20f, 0f, 0f));
-            });
+                SwapPrefab().GetComponent<MagicStone>(),
+                HypnosisPrefab().GetComponent<MagicStone>()
+            };
+
+            const string folder = Folder + "/Resources";
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(Folder, "Resources");
+            string path = folder + "/" + nameof(StoneCatalog) + ".asset";
+            var catalog = AssetDatabase.LoadAssetAtPath<StoneCatalog>(path);
+            if (!catalog)
+            {
+                catalog = ScriptableObject.CreateInstance<StoneCatalog>();
+                AssetDatabase.CreateAsset(catalog, path);
+            }
+
+            catalog.stones = stones;
+            EditorUtility.SetDirty(catalog);
+            AssetDatabase.SaveAssets();
+            return catalog;
+        }
+
+        /// <summary>A small counter on the floor point `position` with one display per stone, facing its local +Z. Needs a
+        /// TeamShop in the scene. Scene ids are assigned by the caller.</summary>
+        public static GameObject AddStoneStand(Vector3 position, Quaternion rotation, Material wood, TMP_FontAsset font)
+        {
+            StoneCatalog catalog = BuildCatalog();
+            var root = new GameObject("StoneStand"); // no NetworkIdentity: the displays have their own
+            root.transform.SetPositionAndRotation(position, rotation);
+            Shape(root.transform, "Counter", PrimitiveType.Cube, new Vector3(0f, 0.4f, 0f), new Vector3(1.2f, 0.8f, 0.45f), wood, Vector3.zero)
+                .gameObject.AddComponent<BoxCollider>();
+
+            Display(root.transform, -0.3f, catalog.stones[0], "Swap stone", SwapLook, wood, font);
+            Display(root.transform, 0.3f, catalog.stones[1], "Hypnosis stone", HypnosisLook, wood, font);
+            return root;
+        }
+
+        private static void Display(Transform stand, float x, MagicStone stone, string name, System.Action<Transform> look,
+            Material wood, TMP_FontAsset font)
+        {
+            var go = new GameObject(name + " display");
+            go.transform.SetParent(stand, false);
+            go.transform.localPosition = new Vector3(x, 0.8f, 0f);
+            go.AddComponent<NetworkIdentity>();
+            var box = go.AddComponent<BoxCollider>(); // pad and stone together, so either can be aimed at
+            box.center = new Vector3(0f, 0.18f, 0f);
+            box.size = new Vector3(0.36f, 0.36f, 0.36f);
+            Shape(go.transform, "Pad", PrimitiveType.Cylinder, new Vector3(0f, 0.02f, 0f), new Vector3(0.32f, 0.02f, 0.32f), wood, Vector3.zero);
+
+            var model = new GameObject("Model").transform;
+            model.SetParent(go.transform, false);
+            model.localPosition = new Vector3(0f, 0.2f, 0f);
+            model.localScale = Vector3.one * 1.4f;
+            look(model);
+
+            var label = new GameObject("Label").AddComponent<TextMeshPro>();
+            label.transform.SetParent(go.transform, false);
+            if (font) label.font = font;
+            label.fontSize = 0.8f;
+            label.alignment = TextAlignmentOptions.Center;
+            label.color = Color.white;
+            label.rectTransform.sizeDelta = new Vector2(0.6f, 0.25f);
+            label.rectTransform.anchoredPosition3D = new Vector3(0f, 0.55f, 0f);
+            label.rectTransform.localRotation = Quaternion.Euler(0f, 180f, 0f); // readable from local +Z
+
+            var serialized = new SerializedObject(go.AddComponent<StoneDisplay>());
+            serialized.FindProperty("settings").objectReferenceValue = Settings();
+            serialized.FindProperty("stone").objectReferenceValue = stone;
+            serialized.FindProperty("stoneName").stringValue = name;
+            serialized.FindProperty("label").objectReferenceValue = label;
+            serialized.FindProperty("interactableName").stringValue = name;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static GameObject SwapPrefab() => Prefab<SwapStone>("SwapStone", "Swap stone", SwapLook);
+
+        private static GameObject HypnosisPrefab() => Prefab<HypnosisStone>("HypnosisStone", "Hypnosis stone", HypnosisLook);
+
+        private static void SwapLook(Transform model)
+        {
+            Material crystal = Mat("SwapCrystal", new Color(0.15f, 0.85f, 1f), Glow);
+            Shape(model, "Core", PrimitiveType.Cube, Vector3.zero, new Vector3(0.1f, 0.16f, 0.1f), crystal, new Vector3(0f, 45f, 0f));
+            Shape(model, "ShardLeft", PrimitiveType.Cube, new Vector3(-0.07f, -0.04f, 0f), new Vector3(0.04f, 0.1f, 0.04f), crystal, new Vector3(0f, 45f, 25f));
+            Shape(model, "ShardRight", PrimitiveType.Cube, new Vector3(0.07f, -0.04f, 0f), new Vector3(0.04f, 0.1f, 0.04f), crystal, new Vector3(0f, 45f, -25f));
+        }
+
+        private static void HypnosisLook(Transform model)
+        {
+            Shape(model, "Orb", PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.14f, Mat("HypnosisCrystal", new Color(1f, 0.2f, 0.8f), Glow), Vector3.zero);
+            Shape(model, "Ring", PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.2f, 0.01f, 0.2f), Mat("HypnosisRing", new Color(0.2f, 0.05f, 0.25f)), new Vector3(20f, 0f, 0f));
+        }
 
         /// <summary>A frame on the floor point `position`; its forward (rotation) is the side players are thrown to.
         /// A scene object, not a prefab: every gate has its own size. The parent must not have a NetworkIdentity.</summary>
@@ -67,8 +154,15 @@ namespace FriendSloppy.Features.MagicStones.Editor
             return root;
         }
 
-        private static GameObject Place<T>(string name, string displayName, Vector3 position, NetworkManager network,
-            System.Action<Transform> look) where T : MagicStone
+        private static GameObject Place(GameObject prefab, Vector3 position, NetworkManager network)
+        {
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            instance.transform.position = position;
+            Register(prefab, network);
+            return instance;
+        }
+
+        private static GameObject Prefab<T>(string name, string displayName, System.Action<Transform> look) where T : MagicStone
         {
             string path = Folder + "/" + name + ".prefab";
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -101,10 +195,7 @@ namespace FriendSloppy.Features.MagicStones.Editor
                 Built.Add(path);
             }
 
-            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-            instance.transform.position = position;
-            Register(prefab, network);
-            return instance;
+            return prefab;
         }
 
         private static void Register(GameObject prefab, NetworkManager network)

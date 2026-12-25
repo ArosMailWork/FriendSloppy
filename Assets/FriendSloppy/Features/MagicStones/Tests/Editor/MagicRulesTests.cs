@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -5,23 +6,63 @@ namespace FriendSloppy.Features.MagicStones.Tests
 {
     public class MagicRulesTests
     {
-        [TestCase(0u, 0u, SwapAction.Nothing)]
-        [TestCase(0u, 5u, SwapAction.Choose)]
-        [TestCase(5u, 0u, SwapAction.Swap)]
-        [TestCase(5u, 5u, SwapAction.Swap)]
-        [TestCase(5u, 7u, SwapAction.Choose)]
-        public void DecideSwap(uint chosen, uint aimed, SwapAction expected) =>
-            Assert.AreEqual(expected, MagicRules.DecideSwap(chosen, aimed));
+        [TestCase(SwapState.Held, SwapAction.Throw)]
+        [TestCase(SwapState.Flying, SwapAction.Nothing)]
+        [TestCase(SwapState.Stuck, SwapAction.Swap)]
+        public void DecideSwap(SwapState state, SwapAction expected) => Assert.AreEqual(expected, MagicRules.DecideSwap(state));
+
+        [Test]
+        public void ThrownStoneFliesInAnArc()
+        {
+            Vector3 point = MagicRules.ArcPoint(Vector3.up, new Vector3(10f, 2f, 0f), 4f, 1f);
+            Assert.That(Vector3.Distance(point, new Vector3(10f, 1f, 0f)), Is.LessThan(1e-4f));
+        }
+
+        [Test]
+        public void PracticeIsFree()
+        {
+            Assert.IsTrue(MagicRules.TrySpend(true, 5, true, _ => false));
+            Assert.IsFalse(MagicRules.TrySpend(false, 5, true, _ => true));
+            Assert.AreEqual(3, MagicRules.AfterUse(3, true));
+        }
+
+        [Test]
+        public void StartingGiftOnlyOnce()
+        {
+            var store = new StoneStore<string>();
+            Assert.IsTrue(store.Join("a", out _));
+            Assert.IsFalse(store.Join("a", out _));
+            Assert.IsTrue(store.Join("b", out _));
+        }
+
+        [Test]
+        public void StoreKeepsStonesUntilThePlayerLeaves()
+        {
+            var store = new StoneStore<string>();
+            store.Save("a", new List<SavedStone> { new SavedStone() });
+            Assert.IsTrue(store.Join("a", out List<SavedStone> kept), "saving before joining is ignored");
+            Assert.AreEqual(0, kept.Count);
+
+            store.Save("a", new List<SavedStone> { new SavedStone { slot = 1, kind = 1, uses = 2, readyAt = 7d } });
+            Assert.IsFalse(store.Join("a", out kept));
+            Assert.AreEqual(1, kept.Count);
+            Assert.AreEqual(2, kept[0].uses);
+            Assert.AreEqual(1, kept[0].slot);
+
+            store.Forget("a");
+            Assert.IsTrue(store.Join("a", out kept));
+            Assert.AreEqual(0, kept.Count);
+        }
 
         [Test]
         public void ManaIsOnlyAskedForAfterTheChecks()
         {
             int asked = 0;
-            Assert.IsFalse(MagicRules.TrySpend(false, 5, cost => { asked += cost; return true; }));
+            Assert.IsFalse(MagicRules.TrySpend(false, 5, false, cost => { asked += cost; return true; }));
             Assert.AreEqual(0, asked);
-            Assert.IsTrue(MagicRules.TrySpend(true, 5, cost => { asked += cost; return true; }));
+            Assert.IsTrue(MagicRules.TrySpend(true, 5, false, cost => { asked += cost; return true; }));
             Assert.AreEqual(5, asked);
-            Assert.IsFalse(MagicRules.TrySpend(true, 5, _ => false));
+            Assert.IsFalse(MagicRules.TrySpend(true, 5, false, _ => false));
         }
 
         [Test]

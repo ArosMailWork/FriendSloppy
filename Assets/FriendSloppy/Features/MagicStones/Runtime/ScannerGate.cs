@@ -1,4 +1,4 @@
-// MagicStones feature: a door frame that throws back every player carrying a magic stone (hand or pocket). The kick always
+// MagicStones feature: a door frame that throws back every player carrying a magic stone (either slot, also one that is out). The kick always
 // goes along the gate's forward (its outward side), whichever side the player comes from. The server decides.
 using System.Collections.Generic;
 using FriendSloppy.Audio;
@@ -65,9 +65,8 @@ namespace FriendSloppy.Features.MagicStones
 
         private static bool CarriesStone(PlayerInventory inventory)
         {
-            if (inventory.holdingItem is MagicStone) return true;
-            foreach (Item item in inventory.Pockets)
-                if (item is MagicStone) return true;
+            for (int i = 0; i < SlotRules.Count; i++)
+                if (inventory.ItemIn(i) is MagicStone) return true;
             return false;
         }
 

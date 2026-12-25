@@ -140,6 +140,22 @@ namespace FriendSloppy.Features.Shop
             s_pendingPay += amount;
         }
 
+        /// <summary>Server: pay from the team wallet (other counters, e.g. the stone stand). False = not enough, nothing taken.</summary>
+        [Server]
+        public bool ServerTrySpend(int amount)
+        {
+            if (amount > _money)
+            {
+                RpcSound(GameSfx.ShopDeny);
+                return false;
+            }
+
+            _money -= amount;
+            Store();
+            RpcSound(GameSfx.ShopBuy);
+            return true;
+        }
+
         [Server]
         public void Buy()
         {

@@ -31,10 +31,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         [Header("Extras")]
         [Tooltip("Radio that plays music, near the spawn.")] public bool radio = true;
         [Tooltip("Team shop counter in room 1.")] public bool shop = true;
+        [Tooltip("Stand beside the shop that sells magic stones (needs the shop).")] public bool magicStoneStand = true;
         [Tooltip("Wardrobe, mirror and paint tub in room 1.")] public bool wardrobeAndPaint = true;
         [Tooltip("Emote wheel (hold G).")] public bool emotes = true;
         [Tooltip("Ping markers (middle mouse).")] public bool ping = true;
-        [Tooltip("Bar showing the hand item and the pockets.")] public bool inventoryHud = true;
+        [Tooltip("Bar showing the two inventory slots.")] public bool inventoryHud = true;
 
         /// <summary>The asset with the owner's ticks; created (everything on) only when missing.</summary>
         public static ModuleSwitches LoadOrCreate()

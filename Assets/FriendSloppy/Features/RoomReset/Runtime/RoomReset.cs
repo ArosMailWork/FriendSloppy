@@ -82,15 +82,11 @@ namespace FriendSloppy.Features.RoomReset
             body.GetComponent<NetworkTransformBase>().ServerTeleport(member.Position, member.Rotation);
         }
 
-        // Through the HandItems drop path, so hand, pocket slot and speed stay consistent on every copy.
+        // Through the HandItems drop path, so slot, hand and speed stay consistent on every copy.
         [Server]
         private static void TakeFromPlayer(Item item)
         {
-            PlayerInventory inventory = item.GetComponentInParent<PlayerInventory>(true);
-            if (!inventory) return;
-
-            if (inventory.holdingItem == item) inventory.ServerDropHoldingItem();
-            else inventory.ServerRemoveItemFromPocket(item);
+            if (item.GetComponentInParent<PlayerInventory>(true)) item.ServerDrop();
         }
 
         private void OnDrawGizmos()

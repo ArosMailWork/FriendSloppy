@@ -1,4 +1,4 @@
-// HandItems feature: a pick-up-able world object (InteractableBase). E picks it into the holder's hand/pockets, left mouse = OnUseItem
+// HandItems feature: a pick-up-able world object (InteractableBase). E picks it into one of the holder's two slots, left mouse = OnUseItem
 // (override in a derived item), Throw/drop/slot logic lives in PlayerInventory. Derive from it for real items; server validates all commands.
 using System;
 using System.Collections;
@@ -74,6 +74,15 @@ namespace FriendSloppy.Features.HandItems
         public virtual bool ShouldShowHoverDescription => true;
 
         public float Mass { get; private set; }
+
+        /// <summary>True while the item is away in the world although it still occupies its slot (thrown swap stone):
+        /// its held model is hidden, the slot cannot be thrown or replaced and the Throw key calls ServerRecall.</summary>
+        public virtual bool IsOut => false;
+
+        /// <summary>Server: bring an item that is out back to its slot.</summary>
+        public virtual void ServerRecall()
+        {
+        }
 
         /// <summary>Scale of the Model as authored (the live one is tweened from zero when the item appears).</summary>
         public Vector3 AuthoredModelScale => _modelScale;
@@ -365,13 +374,20 @@ namespace FriendSloppy.Features.HandItems
             if (Holder) return;
             if (!playerInteract.TryGetComponent(out PlayerInventory playerInventory)) return;
 
-            if (playerInventory.IsBlockedOnServer)
+            if (playerInventory.IsBlockedOnServer || !playerInventory.HasRoom)
             {
                 TargetPickUpRefused(playerInventory.connectionToClient);
                 return;
             }
 
             ServerPickup(playerInventory);
+        }
+
+        /// <summary>Server: put a free item straight into a slot of a player (starting gift, shop, scene change).</summary>
+        [Server]
+        public void ServerGiveTo(PlayerInventory playerInventory, int slot)
+        {
+            if (!Holder) ServerPickup(playerInventory, slot);
         }
 
         // The client hid the model when it pressed E; show it again.
@@ -475,7 +491,7 @@ namespace FriendSloppy.Features.HandItems
         public bool GetIsBeingHeld() => Holder;
 
         [Server]
-        private void ServerPickup(PlayerInventory playerInventory)
+        private void ServerPickup(PlayerInventory playerInventory, int slot = -1)
         {
             if (!NetworkServer.active)
             {
@@ -488,14 +504,15 @@ namespace FriendSloppy.Features.HandItems
             Holder = playerInventory;
             if (playerInventory != null)
             {
-                playerInventory.ServerAddItem(this);
+                playerInventory.ServerAddItem(this, slot);
             }
 
             SetPickedUp(playerInventory);
             RpcPickup(playerInventory);
             OnPickedUp(playerInventory);
             ServerPickedUp?.Invoke(playerInventory);
-            ServerHandEnter(playerInventory);
+            if (playerInventory.holdingItem == this) ServerHandEnter(playerInventory);
+            else ServerHandExit(playerInventory); // went into the slot that is not selected
         }
 
         [ClientRpc]
@@ -681,7 +698,7 @@ namespace FriendSloppy.Features.HandItems
             transform.SetLocalPositionAndRotation(-(grip * Vector3.Scale(transform.localScale, gripPoint)), grip); // grip point on the hand
             modelTransform.localPosition = Vector3.zero;
             modelTransform.localRotation = Quaternion.identity;
-            modelTransform.gameObject.SetActive(true);
+            modelTransform.gameObject.SetActive(!IsOut);
 
             if (handRig)
             {

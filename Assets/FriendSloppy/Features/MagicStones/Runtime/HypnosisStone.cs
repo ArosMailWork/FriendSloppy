@@ -15,7 +15,11 @@ namespace FriendSloppy.Features.MagicStones
         private string _text;
         private int _textSeconds;
 
-        protected override float AimRange => Settings.hypnosisRange;
+        protected override NetworkIdentity LocalAim() => MagicAim.Find(Holder.Context, Settings.hypnosisRange);
+
+        public override void ServerSave(ref SavedStone saved) => saved.readyAt = _readyAt;
+
+        public override void ServerLoad(SavedStone saved) => _readyAt = saved.readyAt;
 
         public override string HudText
         {
@@ -28,7 +32,7 @@ namespace FriendSloppy.Features.MagicStones
             }
         }
 
-        protected override void ServerCast(PlayerInventory user, NetworkIdentity aimed)
+        protected override void ServerCast(PlayerInventory user, NetworkIdentity aimed, Vector3 look)
         {
             float left = MagicRules.CooldownLeft(_readyAt, NetworkTime.time);
             if (left > 0f)

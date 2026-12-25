@@ -1,4 +1,4 @@
-// One box of the inventory HUD (also used for the in-hand name tag): picture or initials tile, name, short pop on change.
+// One box of the inventory HUD: picture or initials tile, name, short pop on change, bright frame while selected.
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,6 +12,7 @@ namespace FriendSloppy.Features.InventoryHud
         [SerializeField] private TMP_Text initials;
         [SerializeField] private TMP_Text nameText;
         [SerializeField] private Graphic highlight; // optional: flashes on change
+        [SerializeField] private GameObject selectedFrame; // shown while this slot is selected
 
         private const float EmptyAlpha = 0.45f;  // opacity of an empty box
         private const float PopTime = 0.25f;     // seconds
@@ -34,6 +35,11 @@ namespace FriendSloppy.Features.InventoryHud
         }
 
         public void Pop() => _pop = 1f;
+
+        public void SetSelected(bool selected)
+        {
+            if (selectedFrame && selectedFrame.activeSelf != selected) selectedFrame.SetActive(selected);
+        }
 
         public void StopPop()
         {

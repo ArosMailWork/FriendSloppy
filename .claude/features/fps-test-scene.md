@@ -14,7 +14,7 @@ Result scene: `Generated/FPSTest.unity` (also added to Build Settings, left open
 - Single editor: open `FPSTest`, Play, click **Host** (top-left HUD). Walk around alone.
 - Two players: ParrelSync clone: original = **Host**, clone = **Client** (address `localhost`). Both open `FPSTest`, press Play.
 - On-screen help (`FPSTestCameraBinder.OnGUI`): word-wrapped, bottom-anchored above the `VoiceHudIcon` mic; its size constants mirror that icon's margin + size, update both together.
-- Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold RMB grab a prop, scroll = distance, hold Q while grabbing = charge throw (release = throw), MMB ping (hold = wheel, double tap = danger), LMB use held item (swing the bat), 1/2 slots.
+- Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold RMB grab a prop, scroll = distance, hold Q while grabbing = charge throw (release = throw), MMB ping (hold = wheel, double tap = danger), LMB use held item (swing the bat), 1/2 or scroll = select slot, Q throw / call the swap stone back.
 
 ## What is in the scene
 Floor 40 (x -20..20) x 60 m (z -20..40) + border walls; room 1 z -20..0, room 2 z 0..10, room 3 z 10..40 (see Rooms below). Ramp + platform (east), 6 stairs (west), 4 spawn points (`PlayerSpawnPoint`, z = -16),
@@ -47,7 +47,7 @@ Batch build (project closed in Unity):
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)
 NetworkIdentity, Rigidbody (interpolate, freeze X/Z rotation, gravity off: the controller has its own), CapsuleCollider (zero friction),
 `NetworkRigidbodyUnreliable` (ClientToServer: the owner simulates, copies without authority become kinematic), `PlayerFeatureHost`
-(ViewPoint child, Body), `PlayerController`, `FPSTestPlayerBody`, `PlayerInteract`, `PlayerGrabber`, `PlayerInventory` (2 pocket slots, Hand/Pocket/ThrowPoint children; the grip socket is `Hands/Hand_R/GripSocket`, see [hand-items.md](hand-items.md)),
+(ViewPoint child, Body), `PlayerController`, `FPSTestPlayerBody`, `PlayerInteract`, `PlayerGrabber`, `PlayerInventory` (2 slots, Hand/Pocket/ThrowPoint children; the grip socket is `Hands/Hand_R/GripSocket`, see [hand-items.md](hand-items.md)),
 `PlayerInputReceiver` + `PlayerInput` (FriendSloppyInput, map Player, Invoke Unity Events, disabled) + `LocalPlayerInputActivator`
 `PlayerEmotes` on the root (library from `EmotesAssetBuilder.Build()`, hold G for the wheel), `PlayerPing` (middle mouse, see [ping.md](ping.md)), `Hands` prefab (round hands, built by `HandsAssetBuilder.Build()` on every build, instance under ViewPoint; see [hands.md](hands.md); the camera binder keeps renderers under ViewPoint visible), with every action event of the map wired to `PlayerInputReceiver.OnXxx` (see [input.md](input.md)), capsule `BodyVisual`.
 `PlayerStagger` + `StaggerImpactDetector` + a `Grabbable` (grabbable only while staggered, see [stagger.md](stagger.md)) are on the root; the `PlayerGrabber.aimMask` includes the Player layer so staggered players can be aimed at.
@@ -62,7 +62,7 @@ Interact masks = everything except the Player layer and Ignore Raycast. Pivot of
 - **Outline**: real shaders/materials live in `VFX/Runtime/Resources` (see [interact.md](interact.md)); the former stand-ins are gone.
 - **Art**: materials use the toon shader `Roystan/ToonURP` (URP Lit fallback); TMP texts use Rolade fonts; see [art-assets.md](art-assets.md). Rebuild the scene after pulling.
 
-**Shop** at (-13, 0, -17), see [shop.md](shop.md). **Radio** at (-1, 0, -6), off at start, see [radio.md](radio.md).
+**Shop** at (-13, 0, -17), see [shop.md](shop.md). **Stone stand** beside it at (-10.4, 0, -17), see [magic-stones.md](magic-stones.md). **Radio** at (-1, 0, -6), off at start, see [radio.md](radio.md).
 
 **Stagger dummies** (`StaggerDummies`, 2 red capsule NPCs with a nose cube, z = -9, x = -2 / 2): `StaggerDummy` (own asmdef `Runtime/Stagger/FriendSloppy.Samples.FPSTest.Stagger`, because a Mirror NetworkBehaviour makes the weaver process its assembly and it rejects `FPSTestPlayerBody` writing the `hasBody` SyncVar), `StaggerImpactDetector`, `Grabbable`, server-simulated like props. Throw the 5 kg box hard at one -> it tumbles, then stands up; a small ball does nothing; grab it with RMB only while it is down. Both doors carry `SlamStagger` (a door swung into a player staggers them, see [stagger.md](stagger.md)).
 

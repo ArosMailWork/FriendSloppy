@@ -39,8 +39,8 @@ namespace FriendSloppy.Features.Ritual.Tests
                 candle.modelTransform.SetParent(item.transform);
                 typeof(Item).GetField("Rb", Any).SetValue(candle, body);
                 typeof(Item).GetField("Holder", Any).SetValue(candle, inventory);
-                // through the woven setter, so the SyncVar netId is stored too
-                typeof(PlayerInventory).GetProperty("NetworkholdingItem", Any).SetValue(inventory, candle);
+                inventory.ServerAddItem(candle);
+                Assert.AreSame(candle, inventory.holdingItem);
 
                 Item dropped = inventory.ServerDropHoldingItem();
 

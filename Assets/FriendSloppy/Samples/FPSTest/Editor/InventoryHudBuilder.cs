@@ -1,4 +1,5 @@
-// Builds the inventory bar (bottom right) and the in-hand name tag on the HUD canvas (InventoryHud module).
+// Builds the inventory bar (bottom right, one box per slot) on the HUD canvas (InventoryHud module).
+using FriendSloppy.Features.HandItems;
 using FriendSloppy.Features.InventoryHud;
 using FriendSloppy.UI.Settings;
 using TMPro;
@@ -10,25 +11,25 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 {
     public static class InventoryHudBuilder
     {
-        private const int SlotCount = 2;         // PlayerInventory.inventorySlotCount of the test player
         private const string FontDir = "Assets/FriendSloppy/Art/Fonts/";
-        private const float Box = 120f, Gap = 10f, Margin = 32f, TagHeight = 56f;
+        private const float Box = 120f, Gap = 10f, Margin = 32f;
+        private const float FrameWidth = 5f; // thickness of the selected box's frame
         private static readonly Color Back = new Color(0.07f, 0.08f, 0.11f, 0.65f);
+        private static readonly Color Selected = new Color(1f, 0.85f, 0.2f, 1f);
 
         public static void Build(GameObject canvas)
         {
-            float width = SlotCount * Box + (SlotCount - 1) * Gap;
+            float width = SlotRules.Count * Box + (SlotRules.Count - 1) * Gap;
             var root = UiKit.NewRect("InventoryBar", canvas.transform);
-            Corner(root, new Vector2(1f, 0f), new Vector2(width, Box + Gap + TagHeight), new Vector2(-Margin, Margin));
+            Corner(root, new Vector2(1f, 0f), new Vector2(width, Box), new Vector2(-Margin, Margin));
 
             var hud = canvas.AddComponent<InventoryHud>(); // on the canvas: the bar is toggled, the listener stays active
             var serialized = new SerializedObject(hud);
             serialized.FindProperty("root").objectReferenceValue = root.gameObject;
             SerializedProperty slots = serialized.FindProperty("slots");
-            slots.arraySize = SlotCount;
-            for (int i = 0; i < SlotCount; i++)
+            slots.arraySize = SlotRules.Count;
+            for (int i = 0; i < SlotRules.Count; i++)
                 slots.GetArrayElementAtIndex(i).objectReferenceValue = BuildBox(root, i);
-            serialized.FindProperty("handTag").objectReferenceValue = BuildTag(root, width);
             serialized.ApplyModifiedPropertiesWithoutUndo();
             root.gameObject.SetActive(false);
         }
@@ -56,27 +57,37 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var name = Text(rect, "Name", 20f, "Rolade-Medium");
             Corner(name.rectTransform, new Vector2(0.5f, 0f), new Vector2(Box - 12f, 26f), new Vector2(0f, 4f));
 
-            return Wire(box.gameObject, picture, initials, name, highlight);
+            return Wire(box.gameObject, picture, initials, name, highlight, Frame(rect));
         }
 
-        private static InventoryHudSlot BuildTag(RectTransform root, float width)
+        // Four bright bars around the box. It ignores the box's alpha, so a selected empty box is just as clear.
+        private static GameObject Frame(RectTransform box)
         {
-            var tag = Rounded(root, "HandTag", Back);
-            var rect = tag.rectTransform;
-            Corner(rect, new Vector2(1f, 1f), new Vector2(width, TagHeight), Vector2.zero);
-
-            var picture = Picture(rect, Vector2.zero, 48f);
-            Corner(picture.rectTransform, new Vector2(0f, 0.5f), new Vector2(48f, 48f), new Vector2(8f, 0f));
-            var initials = Text(picture.transform, "Initials", 22f, "Rolade-Bold");
-            UiKit.Stretch(initials.rectTransform);
-
-            var name = Text(rect, "Name", 28f, "Rolade-Bold");
-            UiKit.Place(name.rectTransform, Vector2.zero, Vector2.one, new Vector2(64f, 6f), new Vector2(-12f, -6f));
-
-            return Wire(tag.gameObject, picture, initials, name, null);
+            var frame = UiKit.NewRect("SelectedFrame", box);
+            UiKit.Stretch(frame);
+            frame.gameObject.AddComponent<CanvasGroup>().ignoreParentGroups = true;
+            Bar(frame, "Top", new Vector2(0f, 1f), Vector2.one, new Vector2(0f, FrameWidth));
+            Bar(frame, "Bottom", Vector2.zero, new Vector2(1f, 0f), new Vector2(0f, FrameWidth));
+            Bar(frame, "Left", Vector2.zero, new Vector2(0f, 1f), new Vector2(FrameWidth, 0f));
+            Bar(frame, "Right", new Vector2(1f, 0f), Vector2.one, new Vector2(FrameWidth, 0f));
+            return frame.gameObject;
         }
 
-        private static InventoryHudSlot Wire(GameObject go, RawImage picture, TMP_Text initials, TMP_Text name, Graphic highlight)
+        // A bar along one edge: the anchors span the edge, size gives its thickness.
+        private static void Bar(RectTransform frame, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 size)
+        {
+            var bar = UiKit.Box(frame, name, Selected);
+            bar.raycastTarget = false;
+            var rect = bar.rectTransform;
+            rect.anchorMin = anchorMin;
+            rect.anchorMax = anchorMax;
+            rect.pivot = (anchorMin + anchorMax) * 0.5f;
+            rect.sizeDelta = size;
+            rect.anchoredPosition = Vector2.zero;
+        }
+
+        private static InventoryHudSlot Wire(GameObject go, RawImage picture, TMP_Text initials, TMP_Text name, Graphic highlight,
+            GameObject frame)
         {
             var slot = go.AddComponent<InventoryHudSlot>();
             var serialized = new SerializedObject(slot);
@@ -85,6 +96,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             serialized.FindProperty("initials").objectReferenceValue = initials;
             serialized.FindProperty("nameText").objectReferenceValue = name;
             serialized.FindProperty("highlight").objectReferenceValue = highlight;
+            serialized.FindProperty("selectedFrame").objectReferenceValue = frame;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return slot;
         }

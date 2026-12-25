@@ -31,7 +31,8 @@ Wired: car + board in room 1 of FPSTest (module switch `expedition`); the mansio
   Esc menu objects as FPSTest, added to Build Settings at the catalog path.
 
 ## What travels
-- Hand items, pocketed items, grabbed props: **no** (they are scene objects, destroyed with the scene).
+- Items in the two slots and grabbed props: **no** (destroyed with the scene). Exception: magic stones are kept per player and
+  restored into the same slots ([magic-stones.md](magic-stones.md)).
 - Players are destroyed and spawned again. Late joiners spawn in the current map.
 - Team wallet and unlocks: kept by `TeamShop` for the session. `TeamShop.Instance` is null in a map without a shop: rewards go
   through `TeamShop.ServerPay` (see [shop.md](shop.md)); `PlayerCosmetics.UnlockRule` is off there.

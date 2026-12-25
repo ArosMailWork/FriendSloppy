@@ -16,6 +16,7 @@ E on the weapon = pick up (it is an `Item`). Left mouse = swing (press only). It
 | `staggerDuration` | 2 s | tumble time (0 = the target's default) |
 | `propImpulse` / `maxPropSpeed` | 20 N*s / 11 m/s | loose Rigidbody: new speed = min(max, impulse / mass) (1 kg: 11 m/s, 5 kg: 4, 20 kg: 1) via `PushMath` ([item-push.md](item-push.md)); keep impulse below 35 |
 | `sweepSide` | 0.35 | share of the push sideways with the right-to-left sweep (plus 0.2 up) |
+| `ballWindow` | 0.12 s | `IBatHittable` colliders ([sports.md](sports.md)) skip the normal push; a second server routine checks for them every physics step from hit time -window to +window and calls `ServerBatHit(look)` once per ball. Nothing else gets the window |
 | `gripPoint` / `gripEuler` (from `Item`) | 0 / 0 (Bat: (0,0.15,0) / (35,0,5)) | where the hand holds the weapon / its rotation in the hand (+Y of the model = along the weapon), see [hand-items.md](hand-items.md) |
 | `swing` (`HorizontalSwing`) | see below | the hand sweep; the server waits `swing.HitTime` (~0.21 s, the moment the bat head crosses the screen centre) before the hit check, no separate hit delay number |
 

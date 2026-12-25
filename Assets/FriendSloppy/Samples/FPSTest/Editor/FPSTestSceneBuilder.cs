@@ -77,7 +77,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private const float Gravity = 20f;           // custom gravity (rigidbody useGravity is off)
 
         // ---- Level tunables ----
-        private const float FloorSize = 40f;         // square floor edge (m)
+        private const float FloorWidth = 40f;        // floor size along x, centred on 0 (m)
+        private const float SouthZ = -20f;           // south edge of the floor (room 1 starts here)
+        private const float WallAZ = 0f;             // wall between room 1 and room 2
+        private const float WallBZ = 10f;            // wall between room 2 and room 3
+        private const float NorthZ = 40f;            // north edge of the floor (room 3 ends here)
         private const float WallHeight = 3f;         // height of the two long walls
         private const float WallThickness = 0.4f;    // wall depth
         private const float DoorWidth = 1.5f;        // doorway + door panel width
@@ -111,6 +115,18 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         };
         private const float CarryPropsZ = -12.5f;
 
+        // Room 2 (between the walls): everything keeps both doorways and the walk between them free.
+        private static readonly Vector3 BarPosition = new Vector3(7f, 0f, 8.4f);    // back shelf against wall B, guests on -z
+        private static readonly Vector3 PianoPosition = new Vector3(-12.5f, 0f, 5f);
+        private static readonly Vector3 HarpPosition = new Vector3(6f, 0f, 2.5f);
+        // Room 3 (behind wall B).
+        private static readonly Vector3 BasketballPosition = new Vector3(-10f, 0f, 25f);
+        private static readonly Vector3 BaseballPosition = new Vector3(4f, 0f, 13f); // balls are hit towards +z
+
+        // Room reset: one volume per room (inset by half a wall, so nothing belongs to two rooms) + a button by its entrance.
+        private const float ResetButtonHeight = 1.3f;
+        private const float ResetBottom = -1.5f, ResetTop = 6.5f; // vertical extent of the volumes
+
         // Bathroom corner (south-west): tub + colour panel, mirror on the west wall, wardrobe angled beside it so that the
         // player in front of the wardrobe sees themselves in the mirror on their left.
         private static readonly Vector3 TubPosition = new Vector3(-17.7f, 0f, -18.5f);
@@ -122,12 +138,21 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private const float WardrobeYaw = 123f;   // degrees; its front faces east-south-east
 
         private static readonly List<string> Report = new List<string>();
+        private static ModuleSwitches _modules; // the owner's tick boxes, loaded by Build()
         private static int _playerLayer;
         private static LayerMask _probeMask; // everything except the player's own layer and Ignore Raycast
         private static Material _floorMat, _wallMat, _doorMat, _buttonMat, _playerMat, _ballMat, _rampMat, _batMat;
 
         [MenuItem("Tools/FriendSloppy/Build FPS Test")]
         private static void BuildFromMenu() => Debug.Log(Build());
+
+        /// <summary>Batch mode entry (-executeMethod): logs the report, exit code 1 when the build aborted or failed.</summary>
+        public static void BuildBatch()
+        {
+            string report = Build();
+            Debug.Log(report);
+            if (Application.isBatchMode) EditorApplication.Exit(report.StartsWith("OK") ? 0 : 1);
+        }
 
         /// <summary>Builds everything and returns a short multi-line report. Never shows dialogs.</summary>
         public static string Build()
@@ -151,6 +176,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
                 _playerLayer = EnsureLayer(PlayerLayerName);
                 _probeMask = ~((1 << _playerLayer) | (1 << LayerMask.NameToLayer("Ignore Raycast")));
+                _modules = ModuleSwitches.LoadOrCreate();
+                Report.Add("Modules off: " + _modules.DescribeOff());
                 BuildMaterials();
                 BuildPlayerSettings();
                 ItemThrowSettings throwSettings = BuildThrowSettings();
@@ -374,6 +401,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             interact.raycastLayer = _probeMask;
             var grabber = root.AddComponent<PlayerGrabber>();
             SetMask(grabber, "aimMask", ~(1 << LayerMask.NameToLayer("Ignore Raycast"))); // includes the Player layer: staggered players can be grabbed
+            SetBool(grabber, "slowByLoad", _modules.heavyPropSlowdown);
+            SetBool(grabber, "carryWithInteract", _modules.carryWithE);
             var inventory = root.AddComponent<PlayerInventory>();
             inventory.pocketTransform = pocket;
             inventory.throwPosition = throwPoint;
@@ -398,13 +427,17 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var emoteLibrary = EmotesAssetBuilder.Build();
             var emotes = root.AddComponent<PlayerEmotes>();
             SetObject(emotes, "library", emoteLibrary);
+            emotes.enabled = _modules.emotes;
 
-            root.AddComponent<PlayerPing>(); // middle mouse: tap / double tap / hold wheel
+            root.AddComponent<PlayerPing>().enabled = _modules.ping; // middle mouse: tap / double tap / hold wheel
 
             // Outfit + body/hand colour (synced and saved); items and palette are built by CosmeticsAssetBuilder, idempotent.
             var handRig = hands.GetComponent<FriendSloppy.Features.Hands.PlayerHands>();
             CosmeticsAssetBuilder.AddTo(root, bodyVisual.GetComponent<Renderer>(), bodyAnchor, headAnchor, viewPoint,
                 handRig.LeftHand, handRig.RightHand);
+
+            if (_modules.barAndDrunk) BarBuilder.AddDrunkEffect(root);
+            if (_modules.fallRespawn) RoomResetBuilder.AddFallRespawn(root);
 
             SetLayerRecursive(root, _playerLayer);
             string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
@@ -523,14 +556,16 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildCrates();
             BuildCarryProps();
             BuildStaggerDummies();
-            Door doorB = BuildDoorWall("Wall B (button door)", 10f, -6f);
-            BuildDoorWall("Wall A (hand door)", 0f, 0f);
+            Door doorB = BuildDoorWall("Wall B (button door)", WallBZ, -6f);
+            BuildDoorWall("Wall A (hand door)", WallAZ, 0f);
             BuildPressButton(doorB);
             BuildHandBall();
             BuildBat(new Vector3(1.5f, 0.12f, -6f), Quaternion.Euler(0f, 0f, 90f), _batMat); // lying along x
             Report.Add("Weapon: Bat (MeleeWeapon) at (1.5, -6): E pick up, LMB swing");
-            RadioBuilder.Create(new Vector3(-1f, 0f, -6f), // near the spawn, off until someone uses it
-                MakeMaterial("RadioBody", new Color(0.8f, 0.25f, 0.2f)), MakeMaterial("RadioTrim", new Color(0.15f, 0.15f, 0.17f)));
+            if (_modules.radio)
+                RadioBuilder.Create(new Vector3(-1f, 0f, -6f), // near the spawn, off until someone uses it
+                    MakeMaterial("RadioBody", new Color(0.8f, 0.25f, 0.2f)), MakeMaterial("RadioTrim", new Color(0.15f, 0.15f, 0.17f)));
+            BuildModules();
             BuildBathroom(playerPrefab.GetComponent<PlayerCosmetics>().Catalog);
             BuildNetworkManager(playerPrefab);
             BuildSessionManagers();
@@ -541,6 +576,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var binder = new GameObject("FPSTestCameraBinder").AddComponent<FPSTestCameraBinder>();
             SetObject(binder, "viewCamera", cam);
 
+            ApplyGrabSwitches();
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssignSceneIds();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -548,28 +584,67 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             Report.Add("Scene: " + ScenePath + " (open; press Play, click Host)");
         }
 
+        /// <summary>The rooms' optional modules and the room reset, each behind its switch.</summary>
+        private static void BuildModules()
+        {
+            if (_modules.barAndDrunk) BarBuilder.Build(BarPosition, Quaternion.identity);
+            if (_modules.piano) InstrumentsBuilder.BuildPiano(PianoPosition, Quaternion.identity);
+            if (_modules.harp) InstrumentsBuilder.BuildHarp(HarpPosition, Quaternion.identity);
+            if (_modules.basketball) SportsBuilder.BuildBasketball(BasketballPosition);
+            if (_modules.baseball) SportsBuilder.BuildBaseball(BaseballPosition);
+            if (!_modules.roomReset) return;
+
+            const float wall = WallThickness * 0.5f;
+            float face = wall + 0.05f; // button centre in front of a wall face
+            BuildRoomReset("Room 1", SouthZ, WallAZ - wall, new Vector3(2.2f, ResetButtonHeight, WallAZ - face), 180f);
+            BuildRoomReset("Room 2", WallAZ + wall, WallBZ - wall, new Vector3(2.2f, ResetButtonHeight, WallAZ + face), 0f);
+            BuildRoomReset("Room 3", WallBZ + wall, NorthZ, new Vector3(-4f, ResetButtonHeight, WallBZ + face), 0f);
+            Report.Add("Room reset: one volume + button per room");
+        }
+
+        private static void BuildRoomReset(string name, float fromZ, float toZ, Vector3 button, float buttonYaw)
+        {
+            var volume = new Bounds();
+            volume.SetMinMax(new Vector3(-FloorWidth * 0.5f, ResetBottom, fromZ), new Vector3(FloorWidth * 0.5f, ResetTop, toZ));
+            RoomResetBuilder.Build(name, volume, button, Quaternion.Euler(0f, buttonYaw, 0f));
+        }
+
+        private static void ApplyGrabSwitches()
+        {
+            foreach (Grabbable prop in Object.FindObjectsByType<Grabbable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                SetBool(prop, "pinWhenTooHeavy", _modules.tooHeavyStaysPut);
+                SetBool(prop, "calmHeldBody", _modules.calmHeldBody);
+            }
+        }
+
         /// <summary>Paint tub with its colour panel (PaintTub module) and a wall mirror (PlanarMirror module).</summary>
         private static void BuildBathroom(CosmeticCatalog catalog)
         {
-            var splashMat = SaveMaterial(GeneratedDir + "/Materials/PaintSplash.mat",
-                Shader.Find("Universal Render Pipeline/Particles/Unlit"), Color.white);
-            PaintTubBuilder.Build(TubPosition, PaintPanelPosition, Vector3.right, catalog,
-                MakeMaterial("TubRim", new Color(0.92f, 0.93f, 0.95f)), MakeMaterial("Paint", Color.white), splashMat);
+            if (_modules.wardrobeAndPaint)
+            {
+                var splashMat = SaveMaterial(GeneratedDir + "/Materials/PaintSplash.mat",
+                    Shader.Find("Universal Render Pipeline/Particles/Unlit"), Color.white);
+                PaintTubBuilder.Build(TubPosition, PaintPanelPosition, Vector3.right, catalog,
+                    MakeMaterial("TubRim", new Color(0.92f, 0.93f, 0.95f)), MakeMaterial("Paint", Color.white), splashMat);
 
-            var glassMat = SaveMaterial(GeneratedDir + "/Materials/MirrorGlass.mat",
-                Shader.Find("FriendSloppy/PlanarMirrorGlass"), Color.white);
-            PlanarMirrorBuilder.Build(MirrorPosition, Vector3.right, MirrorSize, MakeMaterial("MirrorFrame", new Color(0.8f, 0.62f, 0.25f)), glassMat);
-            WardrobeBuilder.Build(WardrobePosition, Quaternion.Euler(0f, WardrobeYaw, 0f), catalog,
-                MakeMaterial("WardrobeWood", new Color(0.45f, 0.26f, 0.14f)), MakeMaterial("WardrobeBack", new Color(0.2f, 0.12f, 0.09f)),
-                MakeMaterial("WardrobeWorn", new Color(0.15f, 0.6f, 0.25f)),
-                MakeMaterial("WardrobeLocked", new Color(0.55f, 0.12f, 0.12f)), MakeMaterial("WardrobeHand", new Color(0.85f, 0.65f, 0.55f)),
-                MakeMaterial("WardrobeSelected", new Color(1f, 0.8f, 0.2f)),
-                LoadFont("Rolade-Bold"));
+                var glassMat = SaveMaterial(GeneratedDir + "/Materials/MirrorGlass.mat",
+                    Shader.Find("FriendSloppy/PlanarMirrorGlass"), Color.white);
+                PlanarMirrorBuilder.Build(MirrorPosition, Vector3.right, MirrorSize, MakeMaterial("MirrorFrame", new Color(0.8f, 0.62f, 0.25f)), glassMat);
+                WardrobeBuilder.Build(WardrobePosition, Quaternion.Euler(0f, WardrobeYaw, 0f), catalog,
+                    MakeMaterial("WardrobeWood", new Color(0.45f, 0.26f, 0.14f)), MakeMaterial("WardrobeBack", new Color(0.2f, 0.12f, 0.09f)),
+                    MakeMaterial("WardrobeWorn", new Color(0.15f, 0.6f, 0.25f)),
+                    MakeMaterial("WardrobeLocked", new Color(0.55f, 0.12f, 0.12f)), MakeMaterial("WardrobeHand", new Color(0.85f, 0.65f, 0.55f)),
+                    MakeMaterial("WardrobeSelected", new Color(1f, 0.8f, 0.2f)),
+                    LoadFont("Rolade-Bold"));
+                Report.Add("Bathroom: paint tub + colour panel + mirror + wardrobe in the south-west corner");
+            }
+
+            if (!_modules.shop) return;
             ShopBuilder.Build(ShopPosition, Quaternion.identity, catalog,
                 MakeMaterial("ShopWood", new Color(0.55f, 0.36f, 0.2f)), MakeMaterial("ShopBox", new Color(0.75f, 0.6f, 0.4f)),
                 MakeMaterial("ShopBuy", new Color(0.15f, 0.65f, 0.25f)), MakeMaterial("ShopRefresh", new Color(0.2f, 0.45f, 0.85f)),
                 LoadFont("Rolade-Bold"));
-            Report.Add("Bathroom: paint tub + colour panel + mirror + wardrobe in the south-west corner");
         }
 
         /// <summary>Screen-space canvas: crosshair dot + target name/prompt label (InteractLabel module).</summary>
@@ -747,14 +822,15 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private static void BuildLevel()
         {
             Transform level = new GameObject("Level").transform;
-            Box(level, "Floor", new Vector3(0f, -0.5f, 0f), new Vector3(FloorSize, 1f, FloorSize), _floorMat);
+            const float length = NorthZ - SouthZ, centreZ = (NorthZ + SouthZ) * 0.5f;
+            Box(level, "Floor", new Vector3(0f, -0.5f, centreZ), new Vector3(FloorWidth, 1f, length), _floorMat);
 
             // Perimeter walls so nobody walks off the floor.
-            float half = FloorSize * 0.5f;
-            Box(level, "Border N", new Vector3(0f, WallHeight * 0.5f, half), new Vector3(FloorSize, WallHeight, WallThickness), _wallMat);
-            Box(level, "Border S", new Vector3(0f, WallHeight * 0.5f, -half), new Vector3(FloorSize, WallHeight, WallThickness), _wallMat);
-            Box(level, "Border E", new Vector3(half, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, FloorSize), _wallMat);
-            Box(level, "Border W", new Vector3(-half, WallHeight * 0.5f, 0f), new Vector3(WallThickness, WallHeight, FloorSize), _wallMat);
+            float half = FloorWidth * 0.5f;
+            Box(level, "Border N", new Vector3(0f, WallHeight * 0.5f, NorthZ), new Vector3(FloorWidth, WallHeight, WallThickness), _wallMat);
+            Box(level, "Border S", new Vector3(0f, WallHeight * 0.5f, SouthZ), new Vector3(FloorWidth, WallHeight, WallThickness), _wallMat);
+            Box(level, "Border E", new Vector3(half, WallHeight * 0.5f, centreZ), new Vector3(WallThickness, WallHeight, length), _wallMat);
+            Box(level, "Border W", new Vector3(-half, WallHeight * 0.5f, centreZ), new Vector3(WallThickness, WallHeight, length), _wallMat);
 
             // Ramp (east side) leading up to a platform.
             const float thickness = 0.3f;
@@ -909,7 +985,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private static Door BuildDoorWall(string name, float z, float doorX)
         {
             Transform wallRoot = new GameObject(name).transform;
-            float half = FloorSize * 0.5f;
+            float half = FloorWidth * 0.5f;
             float left = doorX - DoorWidth * 0.5f, right = doorX + DoorWidth * 0.5f;
             Box(wallRoot, "Left", new Vector3((-half + left) * 0.5f, WallHeight * 0.5f, z), new Vector3(left + half, WallHeight, WallThickness), _wallMat);
             Box(wallRoot, "Right", new Vector3((right + half) * 0.5f, WallHeight * 0.5f, z), new Vector3(half - right, WallHeight, WallThickness), _wallMat);
@@ -945,7 +1021,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             const float size = 0.3f;
             var go = new GameObject("PressButton (opens Wall B door)");
             // On the south face of wall B, to the right of its doorway.
-            go.transform.position = new Vector3(-3f, 1.3f, 10f - WallThickness * 0.5f - 0.05f);
+            go.transform.position = new Vector3(-3f, 1.3f, WallBZ - WallThickness * 0.5f - 0.05f);
             go.AddComponent<NetworkIdentity>();
             var col = go.AddComponent<BoxCollider>();
             col.size = new Vector3(size, size, 0.1f);
@@ -1184,6 +1260,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         }
 
         private static void SetObject(Object target, string field, Object value) => SetProp(target, field, p => p.objectReferenceValue = value);
+        private static void SetBool(Object target, string field, bool value) => SetProp(target, field, p => p.boolValue = value);
         private static void SetFloat(Object target, string field, float value) => SetProp(target, field, p => p.floatValue = value);
         internal static void SetString(Object target, string field, string value) => SetProp(target, field, p => p.stringValue = value);
         private static void SetMask(Object target, string field, LayerMask value) => SetProp(target, field, p => p.FindPropertyRelative("m_Bits").uintValue = (uint)value.value);

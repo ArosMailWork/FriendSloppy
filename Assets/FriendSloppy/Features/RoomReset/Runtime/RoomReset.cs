@@ -44,6 +44,7 @@ namespace FriendSloppy.Features.RoomReset
             {
                 if (!identity.TryGetComponent(out Rigidbody body) || !identity.TryGetComponent(out NetworkTransformBase _)) continue;
                 if (identity.TryGetComponent(out PlayerFeatureHost _)) continue;
+                if (identity.TryGetComponent(out IRoomResetExempt _)) continue;
 
                 Transform t = identity.transform;
                 if (!RoomVolume.Contains(transform.InverseTransformPoint(t.position), center, size)) continue;

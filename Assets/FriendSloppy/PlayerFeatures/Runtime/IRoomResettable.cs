@@ -5,4 +5,7 @@ namespace FriendSloppy.PlayerFeatures
     {
         void ServerOnRoomReset();
     }
+
+    /// <summary>Marker: a room reset never captures or moves this object (it manages its own place).</summary>
+    public interface IRoomResetExempt { }
 }

@@ -1,13 +1,14 @@
 // One good on its round pedestal on the shelf: a grabbable prop whose content (a catalogue item) the server chooses. Empty = hidden.
 using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.Features.Grab;
+using FriendSloppy.PlayerFeatures;
 using Mirror;
 using TMPro;
 using UnityEngine;
 
 namespace FriendSloppy.Features.Shop
 {
-    public class ShopGood : NetworkBehaviour
+    public class ShopGood : NetworkBehaviour, IRoomResetExempt
     {
         [SerializeField] private TeamShop shop;
         [SerializeField] private Transform display; // the item model goes under this

@@ -4,7 +4,7 @@
 `RoomResetRules` (volume test + cooldown, tested in `Tests/Editor`). Builder: `Samples/FPSTest/Editor/RoomResetBuilder.Build(name, volume, buttonPos, buttonRot)`.
 
 ## Behaviour
-- Members (server, one frame after start): spawned objects with `NetworkIdentity` + `Rigidbody` + `NetworkTransformBase`, not a player, inside the box.
+- Members (server, one frame after start): spawned objects with `NetworkIdentity` + `Rigidbody` + `NetworkTransformBase`, not a player, without `IRoomResetExempt` (shop goods), inside the box.
   Membership is by start position; runtime-spawned objects never join.
 - `ResetRoom()` (server; button = `PressButton.onPressed`): cooldown, then per member: `IRoomResettable.ServerOnRoomReset()` on its components,
   held/pocketed `Item` dropped through `PlayerInventory`, velocity cleared, start pose, start-kinematic re-applied, `ServerTeleport`.

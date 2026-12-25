@@ -8,6 +8,7 @@
         "FriendSloppy.Features.Interact",
         "FriendSloppy.Game",
         "FriendSloppy.Networking",
+        "FriendSloppy.PlayerFeatures",
         "Mirror",
         "Mirror.Components",
         "Unity.TextMeshPro"

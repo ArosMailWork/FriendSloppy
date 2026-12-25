@@ -17,7 +17,7 @@ Result scene: `Generated/FPSTest.unity` (also added to Build Settings, left open
 - Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold RMB grab a prop, scroll = distance, hold Q while grabbing = charge throw (release = throw), MMB ping (hold = wheel, double tap = danger), LMB use held item (swing the bat), 1/2/3 slots.
 
 ## What is in the scene
-Floor 40x40 + border walls, ramp + platform (east), 6 stairs (west), 4 spawn points (`PlayerSpawnPoint`, z = -16),
+Floor 40 (x -20..20) x 60 m (z -20..40) + border walls; room 1 z -20..0, room 2 z 0..10, room 3 z 10..40 (see Rooms below). Ramp + platform (east), 6 stairs (west), 4 spawn points (`PlayerSpawnPoint`, z = -16),
 6 grab crates (0.5-60 kg), 4 co-op carry props near the spawn (`CarryProps`, z = -12.5: ball 1 kg, box 5 kg, barrel 20 kg, heavy block 120 kg = needs 3 players at 45 kg lift each), wall A with a hand-opened door, wall B with a door opened by a red `PressButton` (south face, x = -3),
 `InteractHUD` canvas (`ThrowChargeHud` charge arc under the crosshair + `GrabHud` "Too heavy" hint, see [grab.md](grab.md); crosshair dot + `InteractTargetLabel` name/prompt below the arc + `EmoteWheelUI` radial emote wheel, see [emotes.md](emotes.md); `PingHud` markers + `PingWheelUI`, see [ping.md](ping.md); the crosshair dot follows the Gameplay > Crosshair setting via `CrosshairBinding`), `MenuCanvas` (Esc menu + settings menu, sort order 100, Rolade fonts, see [settings-ui.md](settings-ui.md)), one pick-up `HandBall` (Item), one pick-up `Bat` (`MeleeWeapon`, lying at (1.5, -6), see [weapons.md](weapons.md); its Model has an Animator with empty placeholder clips), a directional light, camera, `NetworkManager` object, `FPSTestCameraBinder`, `VoiceChatManager` + `VoiceHudIcon` (see [voice-chat.md](voice-chat.md)).
 All props are scene objects (NetworkIdentity), so `spawnPrefabs` is empty.
@@ -26,6 +26,22 @@ Every prop, the HandBall and the Bat carry `PropImpactSound` ([item-sounds.md](i
 `Managers` (NetworkIdentity + `PlayerSpawnManager` + `GameManager`): used when the main menu loads this scene as the online map ([game-flow.md](game-flow.md)), idle when playing the scene directly. `VoiceHudIcon` is its own object because the scene's `VoiceChatManager` destroys itself when the menu already made one.
 
 **Bathroom corner** (`BuildBathroom`, south-west): paint tub at (-17.7, -18.5), colour panel on the west wall beside it (z = -16.4), 4 x 2 m mirror on the west wall (z = -13), wardrobe angled beside it (-18.6, -10.5, see [wardrobe.md](wardrobe.md)), see [paint-tub.md](paint-tub.md), [planar-mirror.md](planar-mirror.md). 
+
+## Rooms (positions are constants in the builder; each module has a tick box, see [module-switches.md](module-switches.md))
+
+| Room | Object | Centre (x, z) | Covers x / z |
+|---|---|---|---|
+| 2 | Bar (guests on -z, shelf against wall B) | 7, 8.4 | 4.95..9.05 / 7.55..9.75 |
+| 2 | Giant piano | -12.5, 5 | -16.3..-8.7 / 3.95..6.05 |
+| 2 | Big harp | 6, 2.5 | 4.65..7.35 / 2.3..2.7 |
+| 3 | Basketball court | -10, 25 | -15.5..-4.5 / 16..34 (poles 0.6 m behind) |
+| 3 | Bat rack + baseball stand | 4, 13 | 3.3..7 / 12.75..13.25 |
+
+The old ramp platform (x 10..14, height 2.7) reaches into room 2 up to z 1.5. Room reset: one volume per room, inset by half a wall; buttons at (2.2, -0.25), (2.2, 0.25), (-4, 10.25). The player also gets `DrunkEffect` and `FallRespawn`.
+
+Batch build (project closed in Unity):
+`"C:/Program Files/Unity/Hub/Editor/6000.3.1f1/Editor/Unity.exe" -batchmode -projectPath D:/project/FriendSloppy -executeMethod FriendSloppy.Samples.FPSTest.Editor.FPSTestSceneBuilder.BuildBatch -logFile -`
+(`BuildBatch` exits with code 1 when the build aborts or fails.)
 
 ## Player prefab `FPSPlayer` (layer `Player`, created in TagManager if missing)
 NetworkIdentity, Rigidbody (interpolate, freeze X/Z rotation, gravity off: the controller has its own), CapsuleCollider (zero friction),

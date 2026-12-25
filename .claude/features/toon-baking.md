@@ -36,9 +36,9 @@ What the bake step does (`Editor/MansionBake.cs`, constants at the top):
 - `ContributeGI` (takes part in the bake) on `House`, `Stairs`, `Railings`, `Furniture`, `Decor` only, never on
   networked or physics objects.
 - Thin and tiny renderers use probes. Lightmap UVs (second UV set) are generated for generated meshes.
-- Light probe grid in every room; CPU lightmapper, shadowmask, 24 texels per metre, no bounces.
+- Light probe grid in every room; CPU lightmapper, shadowmask, 16 texels per metre (24 before the house doubled), no bounces.
 - Baked lamps get `shadowStrength` 0 so no realtime shadow map is rendered for them.
-- Result of 2026-12-25: 8 lightmaps, 938 probes, 9 of 23 lamps with baked shadows, 1 (main cellar lamp) with a
+- Result of 2026-12-25 (small house, 24 texels): 8 lightmaps, 938 probes, 9 of 23 lamps with baked shadows, 1 (main cellar lamp) with a
   realtime shadow.
 
 ## Another scene by hand

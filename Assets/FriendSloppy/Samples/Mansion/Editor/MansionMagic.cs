@@ -13,14 +13,14 @@ namespace FriendSloppy.Samples.Mansion.Editor
         // Rooms with valuables: every doorway into them gets a gate.
         private static readonly string[] GatedRooms = { "Library", "Trophy" };
 
-        // room, x, z (on the furniture there)
+        // room, x, z (on the furniture there); never a gated room or one next to the Hall
         private static readonly (string room, float x, float z)[] SwapStones =
         {
-            ("Dining", -11.5f, 3.4f),   // long table
+            ("Attic", -0.6f, 21f),       // old table
             ("Kitchen", -10.8f, 18.8f), // island
         };
 
-        private static readonly (string room, float x, float z) Hypnosis = ("Bathroom", -8.6f, 11.55f); // sink
+        private static readonly (string room, float x, float z) Hypnosis = ("Crypt", -10.6f, 37.4f); // altar
 
         public static void Build(NetworkManager network = null)
         {

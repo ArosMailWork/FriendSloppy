@@ -21,7 +21,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
         private static readonly string[] StaticRoots = { "House", "Stairs", "Railings", "Furniture", "Decor" };
 
         private const float LampSoftness = 0.05f;   // metres, radius of a lamp: small = sharp shadow edges
-        private const float TexelsPerMetre = 24f;   // shadow resolution
+        private const float TexelsPerMetre = 16f;   // shadow resolution; 24 took ~15 min on a house half this size
         private const float SmallSize = 0.2f;       // renderers thinner than this on two axes are lit by probes
         private const float ProbeSpacing = 2.5f;    // metres between probes on the floor plan
         private const float ProbeWallGap = 0.4f;    // keeps probes out of the walls

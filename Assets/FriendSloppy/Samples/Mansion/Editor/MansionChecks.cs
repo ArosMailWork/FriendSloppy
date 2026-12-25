@@ -19,6 +19,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             CheckContents(errors);
             CheckCounts(errors);
             CheckDecor(errors);
+            MansionRouteChecks.Run(errors);
             return errors;
         }
 
@@ -76,6 +77,8 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 Box3 zone = alongX
                     ? new Box3(d.At - d.Width / 2, sill + 0.05f, line - DoorApproach, d.At + d.Width / 2, sill + 2f, line + DoorApproach)
                     : new Box3(line - DoorApproach, sill + 0.05f, d.At - d.Width / 2, line + DoorApproach, sill + 2f, d.At + d.Width / 2);
+                foreach (Stair st in MansionLayout.Stairs)
+                    if ((st.Room == d.A || st.Room == d.B) && zone.Overlaps(Flight(st))) errors.Add($"{name}: blocked by a stair");
                 foreach (Piece p in MansionFurniture.Pieces)
                     if (zone.Overlaps(MansionGeometry.BoxOf(p))) errors.Add($"{name}: blocked by {p.Name} in {p.Room}");
                 foreach (Prop p in MansionProps.Props)
@@ -118,9 +121,10 @@ namespace FriendSloppy.Samples.Mansion.Editor
             foreach (Marker m in MansionProps.Markers)
             {
                 float y = MansionGeometry.SurfaceY(m.Room, m.X, m.Z);
-                bool circle = m.Name.Contains("Circle");
-                float radius = m.Name == "MagicCircle" ? MansionProps.MagicCircleRadius : circle ? MansionProps.SideCircleRadius : 0.05f;
-                if (circle) y = MansionLayout.Find(m.Room).BaseY;
+                bool circle = m.Name.Contains("Circle"), npc = MansionRouteChecks.IsNpcMarker(m);
+                float radius = m.Name == "MagicCircle" ? MansionProps.MagicCircleRadius : circle ? MansionProps.SideCircleRadius
+                    : npc ? MansionRouteChecks.PlayerRadius : 0.05f;
+                if (circle || npc) y = MansionLayout.Find(m.Room).BaseY;
                 var box = new Box3(m.X - radius, y + 0.03f, m.Z - radius, m.X + radius, y + 0.2f, m.Z + radius);
                 if (!Inside(m.Room, box)) errors.Add($"Marker {m.Name} is not inside {m.Room}");
                 if (solids.Exists(s => s.Overlaps(box))) errors.Add($"Marker {m.Name} is not free (furniture or stairs)");
@@ -191,8 +195,26 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 if (!names.Add(p.Name)) errors.Add("Duplicate prop name " + p.Name);
             }
 
-            if (MansionProps.Props.Length < 35 || MansionProps.Props.Length > 45 || heavy < 7) errors.Add($"Prop counts: {MansionProps.Props.Length} total, {heavy} heavy");
+            if (MansionProps.Props.Length < 60 || MansionProps.Props.Length > 75 || heavy < 12) errors.Add($"Prop counts: {MansionProps.Props.Length} total, {heavy} heavy");
             if (MansionLayout.Spawns.Length < 8) errors.Add("Fewer than 8 spawn points");
+            if (MansionLighting.Lamps.Length > 40) errors.Add("More than 40 lamps");
+            foreach (Room r in MansionLayout.Rooms)
+                if (!System.Array.Exists(MansionLighting.Lamps, l => l.Room == r.Name)) errors.Add(r.Name + " has no lamp");
+
+            int up = 0, down = 0;
+            foreach (Stair s in MansionLayout.Stairs)
+            {
+                if (Math.Min(s.YFrom, s.YTo) == 0f && Math.Max(s.YFrom, s.YTo) > 0f) up++;
+                if (Math.Min(s.YFrom, s.YTo) < 0f) down++;
+            }
+
+            if (up < 5 || down < 2) errors.Add($"Stairs: {up} to the upper floor, {down} to the cellar");
+            var minimums = new[] { ("SideCircle_", 6), ("Chalk_", 5), ("Candle_", 14), ("NpcSpawn_", 8), ("HunterSpawn_", 1), ("Patrol_", 16) };
+            foreach (var (prefix, min) in minimums)
+            {
+                int count = System.Array.FindAll(MansionProps.Markers, m => m.Name.StartsWith(prefix)).Length;
+                if (count < min) errors.Add($"Only {count} {prefix} markers");
+            }
 
             var rooms = new HashSet<string>();
             foreach (Marker m in MansionProps.Markers)

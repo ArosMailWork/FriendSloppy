@@ -19,6 +19,14 @@ namespace FriendSloppy.Samples.Mansion.Editor.Tests
         public void MansionData_HasNoProblems() => Assert.That(MansionChecks.Run(), Is.Empty);
 
         [Test]
+        public void Routes_EveryBigFloorHasTwoWaysAndNoDoorCutsOffTwoRooms()
+        {
+            var errors = new System.Collections.Generic.List<string>();
+            MansionRouteChecks.Run(errors);
+            Assert.That(errors, Is.Empty);
+        }
+
+        [Test]
         public void Mana_SmallPropsGiveLittleHeavyMuchAndQuotaIsAbout40Percent()
         {
             int total = 0;

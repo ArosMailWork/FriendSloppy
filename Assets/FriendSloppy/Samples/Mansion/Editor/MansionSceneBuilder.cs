@@ -2,6 +2,7 @@
 // from FPSTestSceneBuilder.BuildPlayableScene; this file adds the house: rooms, stairs, lights, spawns, markers.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using FriendSloppy.Features.Expedition;
 using FriendSloppy.Features.Expedition.Editor;
 using FriendSloppy.Features.Ritual.Editor;
@@ -146,9 +147,11 @@ namespace FriendSloppy.Samples.Mansion.Editor
         {
             Transform parent = Group("Railings");
             BuildStairRails(parent);
-            const float height = MansionLayout.RailHeight, y = MansionLayout.LevelHeight;
-            foreach (float[] r in MansionLayout.Rails)
+            const float height = MansionLayout.RailHeight;
+            foreach (float[] r in MansionLayout.Rails.Concat(MansionLayout.LandingRails))
             {
+                bool gallery = r.Length == 4; // hall gallery: MansionDecor replaces its look
+                float y = (gallery ? 1f : r[4]) * MansionLayout.LevelHeight;
                 var from = new Vector3(r[0], y, r[1]);
                 var to = new Vector3(r[2], y, r[3]);
                 bool alongX = r[1] == r[3];
@@ -156,7 +159,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 Vector3 mid = (from + to) * 0.5f;
 
                 // One collider for the whole run, so nothing slips between the posts.
-                Transform rail = Child(parent, "Rail");
+                Transform rail = Child(parent, gallery ? "Rail" : "Landing rail");
                 var box = rail.gameObject.AddComponent<BoxCollider>();
                 box.center = mid + Vector3.up * (height * 0.5f);
                 box.size = alongX ? new Vector3(length, height, 0.1f) : new Vector3(0.1f, height, length);

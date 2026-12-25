@@ -21,6 +21,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         [Tooltip("Falling off the map for 10 s returns you to a spawn point.")] public bool fallRespawn = true;
 
         [Tooltip("Car and map board in room 1: travel to another map.")] public bool expedition = true;
+        [Tooltip("Dead players become ghosts; revival altar in room 1.")] public bool ghostAndRevival = true;
 
         [Header("Carrying")]
         [Tooltip("Carrying heavy props slows you down.")] public bool heavyPropSlowdown = true;

@@ -1,0 +1,22 @@
+{
+    "name": "FriendSloppy.Features.Ghost",
+    "rootNamespace": "FriendSloppy.Features.Ghost",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Player",
+        "FriendSloppy.Core",
+        "FriendSloppy.Input",
+        "FriendSloppy.Networking",
+        "FriendSloppy.Audio",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.Handcuffs",
+        "ProximityVoice",
+        "FMODUnity",
+        "Mirror",
+        "Mirror.Components",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "autoReferenced": true
+}

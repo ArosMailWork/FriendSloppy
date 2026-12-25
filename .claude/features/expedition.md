@@ -5,13 +5,14 @@ waiting room. It does not know the maps' round rules.
 
 ## Flow
 1. Map board: host presses E = next map. Name, description, quota are synced. Clients get "Only the host can choose".
-2. Car: E = get in / get out (ready flag per connection; players keep walking). Sign shows `x/y ready`. All connected players in
-   (someone still loading counts as not ready) -> 3 s countdown (cancelled by get out / join) -> `ServerChangeScene`.
+2. Truck (`ExpeditionCar`): nothing to press. Every player in play has to stand in the cargo bed (server checks the player
+   pivot against the box `zoneCenter`/`zoneSize`). Sign shows `x/y`. All in (someone still loading counts as outside; players
+   out of play, `IOutOfPlay` = ghosts, are not counted) -> 3 s countdown (cancelled by stepping out / join) -> `ServerChangeScene`.
 3. Map: the round calls `ExpeditionSession.ReportResult(bool)`. Success: quota level +1, 5 s, back to the waiting room.
    Failure: 5 s, `FailureCutscene()` (empty, the place for the cutscene), then `NetworkBootstrap.Leave()`: everybody lands in the
    main menu with "The ritual failed." (`NetworkBootstrap.AnnounceEndReason`, sent 0.5 s before the host stops).
 
-A scene missing from Build Settings: the board says so, the car shows "Map not available" and does not leave.
+A scene missing from Build Settings: the board says so, the truck shows "Map not available" and does not leave.
 
 ## Public API
 - `MapCatalog` (asset `Data/MapCatalog.asset`, created by the builder): `maps[]` = id, displayName, description, scene, baseQuota.
@@ -21,7 +22,7 @@ A scene missing from Build Settings: the board says so, the car shows "Map not a
   (`FriendSloppyNetworkManager.ServerSession`). Server only: clients see the quota on the board only.
 - `ExpeditionBuilder.AddCar(position, rotation, font = null)`, `AddMapBoard(position, rotation, font = null)`: root scene objects
   in the open scene; position is on the floor; the board reads from its local +Z side. No extra state object is needed.
-- Tunables: waits and growth at the top of `ExpeditionSession`, countdown on the car, `baseQuota` in the catalog.
+- Tunables: waits and growth at the top of `ExpeditionSession`, countdown on the truck, `baseQuota` in the catalog.
 
 ## Wiring a scene
 Wired: car + board in room 1 of FPSTest (module switch `expedition`); the mansion reports through `MansionRitual` (see [mansion.md](mansion.md)).

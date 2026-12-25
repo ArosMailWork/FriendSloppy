@@ -49,7 +49,9 @@ namespace ProximityVoice
         /// <summary>Server: seconds until the current effect reverts to Default, 0 = it stays.</summary>
         public float FxTimeLeft => revertRoutine == null ? 0f : Mathf.Max(0f, fxRevertAt - Time.time);
         public bool IsGlobalVoice => globalVoice;
-        public Transform Anchor => voiceAnchor != null ? voiceAnchor : transform;
+        public Transform Anchor => AnchorOverride != null ? AnchorOverride : voiceAnchor != null ? voiceAnchor : transform;
+        /// <summary>Local, not synced: play this speaker from another transform for a while, null = the normal anchor.</summary>
+        public Transform AnchorOverride { get; set; }
         public float MinDistance => fullVolumeDistance;
         public float MaxDistance => silentDistance;
         public AnimationCurve Falloff => falloff;

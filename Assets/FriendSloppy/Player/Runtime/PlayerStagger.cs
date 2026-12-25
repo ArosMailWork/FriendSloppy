@@ -96,6 +96,8 @@ namespace FriendSloppy.Player
         {
             if (_controller.IsLocked || _controller.State == PlayerController.PlayerState.Locked) return;
 
+            if (OutOfPlay.Is(this)) return;
+
             float length = duration > 0f ? duration : defaultDuration;
             _endTime = Mathf.Max(_endTime, Time.time + length);
 
@@ -114,6 +116,13 @@ namespace FriendSloppy.Player
             _rb.AddForce(impulse, ForceMode.VelocityChange);
             Vector3 spin = Vector3.Cross(Vector3.up, impulse) * 0.5f + Random.onUnitSphere * tumbleSpin;
             _rb.AddTorque(spin, ForceMode.VelocityChange);
+        }
+
+        /// <summary>Server only: gets up at once (the player is taken out of play).</summary>
+        [Server]
+        public void ServerEndStagger()
+        {
+            if (_staggered) ServerRecover();
         }
 
         public void ServerHeldChanged(bool held)

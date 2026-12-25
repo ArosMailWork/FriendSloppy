@@ -124,9 +124,10 @@ namespace FriendSloppy.Features.MagicStones
             ServerTell("It stuck: left mouse = swap, Q = call it back");
         }
 
-        // Burnt, disconnected or switched off targets are gone.
+        // Burnt, disconnected, switched off or out of play (dead) targets are gone.
         private bool TryTarget(out NetworkIdentity target) =>
-            NetworkServer.spawned.TryGetValue(_targetId, out target) && target && target.gameObject.activeInHierarchy;
+            NetworkServer.spawned.TryGetValue(_targetId, out target) && target && target.gameObject.activeInHierarchy
+            && !OutOfPlay.Is(target);
 
         // ---- swap ----
 

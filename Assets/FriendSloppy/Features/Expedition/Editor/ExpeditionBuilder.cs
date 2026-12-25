@@ -1,4 +1,4 @@
-// Builds the car and the map board of the waiting room in the open scene (scene objects, saved with the scene).
+// Builds the truck and the map board of the waiting room in the open scene (scene objects, saved with the scene).
 // Extend: more car parts = more Part calls; map entries are data in the MapCatalog asset.
 using FriendSloppy.Features.Interact;
 using Mirror;
@@ -13,42 +13,51 @@ namespace FriendSloppy.Features.Expedition.Editor
         private const string Folder = "Assets/FriendSloppy/Features/Expedition";
         private const string CatalogPath = Folder + "/Data/MapCatalog.asset";
 
-        /// <summary>Car about 4.5 (long, local Z) x 2 x 1.6 m; <paramref name="position"/> is on the floor.</summary>
+        /// <summary>
+        /// Box truck about 3.1 x 7.2 m, cab towards local +Z, open rear with a ramp; <paramref name="position"/> is on the floor.
+        /// </summary>
         public static GameObject AddCar(Vector3 position, Quaternion rotation, TMP_FontAsset font = null)
         {
-            var root = Root("Expedition Car", position, rotation);
+            var root = Root("Expedition Truck", position, rotation);
             Transform t = root.transform;
 
             Material body = Flat("CarBody", new Color(0.85f, 0.45f, 0.12f));
+            Material box = Flat("TruckBox", new Color(0.8f, 0.8f, 0.76f));
+            Material metal = Flat("TruckFloor", new Color(0.3f, 0.3f, 0.33f));
             Material glass = Flat("CarGlass", new Color(0.2f, 0.35f, 0.5f));
             Material tyre = Flat("CarTyre", new Color(0.08f, 0.08f, 0.08f));
             Material front = Flat("CarHeadlight", new Color(1f, 0.95f, 0.6f));
             Material rear = Flat("CarTaillight", new Color(0.8f, 0.05f, 0.05f));
 
-            Part(t, "Chassis", new Vector3(0f, 0.65f, 0f), new Vector3(1.9f, 0.6f, 4.5f), body);
-            Part(t, "Windows", new Vector3(0f, 1.2f, -0.35f), new Vector3(1.75f, 0.5f, 2.3f), glass);
-            Part(t, "Roof", new Vector3(0f, 1.525f, -0.35f), new Vector3(1.85f, 0.15f, 2.4f), body);
-            foreach (float z in new[] { 0.8f, -0.35f, -1.5f }) // pillars between the windows
-                Part(t, "Pillar", new Vector3(0f, 1.2f, z), new Vector3(1.8f, 0.5f, 0.1f), body);
+            // Cargo bed: floor top at 0.45, 2.9 wide, 2.2 high inside, open towards -Z.
+            Solid(t, "Floor", new Vector3(0f, 0.35f, -0.5f), new Vector3(3.1f, 0.2f, 4f), metal);
+            foreach (float x in new[] { -1.5f, 1.5f })
+                Solid(t, "Side", new Vector3(x, 1.55f, -0.5f), new Vector3(0.1f, 2.2f, 4f), box);
+            Solid(t, "Front", new Vector3(0f, 1.55f, 1.45f), new Vector3(2.9f, 2.2f, 0.1f), box);
+            Solid(t, "Roof", new Vector3(0f, 2.7f, -0.5f), new Vector3(3.1f, 0.1f, 4f), box);
+            // 1.4 m long, 0.45 m high: its top edge meets the floor.
+            Solid(t, "Ramp", new Vector3(0f, 0.187f, -3.188f), new Vector3(2.6f, 0.08f, 1.47f), metal)
+                .localRotation = Quaternion.Euler(-17.8f, 0f, 0f);
 
-            foreach (float x in new[] { -0.9f, 0.9f })
-            foreach (float z in new[] { -1.5f, 1.5f })
-                Part(t, "Wheel", new Vector3(x, 0.38f, z), new Vector3(0.76f, 0.13f, 0.76f), tyre, PrimitiveType.Cylinder)
-                    .localRotation = Quaternion.Euler(0f, 0f, 90f);
+            Solid(t, "Cab", new Vector3(0f, 1.2f, 2.4f), new Vector3(3f, 1.9f, 1.8f), body);
+            Part(t, "Windscreen", new Vector3(0f, 1.6f, 3.31f), new Vector3(2.6f, 0.7f, 0.04f), glass);
 
-            foreach (float x in new[] { -0.65f, 0.65f })
+            foreach (float x in new[] { -1.45f, 1.45f })
             {
-                Part(t, "Headlight", new Vector3(x, 0.75f, 2.26f), new Vector3(0.35f, 0.18f, 0.04f), front);
-                Part(t, "Taillight", new Vector3(x, 0.75f, -2.26f), new Vector3(0.35f, 0.18f, 0.04f), rear);
+                foreach (float z in new[] { -1.8f, -0.9f, 2.4f })
+                    Part(t, "Wheel", new Vector3(x, 0.4f, z), new Vector3(0.8f, 0.15f, 0.8f), tyre, PrimitiveType.Cylinder)
+                        .localRotation = Quaternion.Euler(0f, 0f, 90f);
+                Part(t, "Headlight", new Vector3(x * 0.7f, 0.75f, 3.32f), new Vector3(0.4f, 0.2f, 0.04f), front);
+                Part(t, "Taillight", new Vector3(x, 0.6f, -2.52f), new Vector3(0.16f, 0.25f, 0.04f), rear);
             }
 
-            // On the root: PlayerInteract looks for the interactable on the object it hits.
-            Box(root, new Vector3(0f, 0.55f, 0f), new Vector3(2f, 0.9f, 4.5f));
-            Box(root, new Vector3(0f, 1.3f, -0.35f), new Vector3(1.85f, 0.6f, 2.4f));
-
-            var car = root.AddComponent<ExpeditionCar>();
-            Set(car, "sign", Text(t, "Sign", new Vector3(0f, 2.2f, 0f), new Vector2(3f, 0.8f), 2.5f, font));
-            Name(car, "Car", "[E] Get in");
+            var truck = root.AddComponent<ExpeditionCar>();
+            Set(truck, "sign", Text(t, "Sign", new Vector3(0f, 3.25f, -2.5f), new Vector2(3f, 0.9f), 2.5f, font));
+            // Inside the bed, a little short of the rear edge: standing on the ramp does not count.
+            var serialized = new SerializedObject(truck);
+            serialized.FindProperty("zoneCenter").vector3Value = new Vector3(0f, 1.5f, -0.45f);
+            serialized.FindProperty("zoneSize").vector3Value = new Vector3(2.8f, 1.8f, 3.7f);
+            serialized.ApplyModifiedPropertiesWithoutUndo();
             return root;
         }
 
@@ -106,6 +115,14 @@ namespace FriendSloppy.Features.Expedition.Editor
             go.transform.localScale = scale;
             go.GetComponent<MeshRenderer>().sharedMaterial = material;
             return go.transform;
+        }
+
+        // A part players stand on or bump into: keeps the primitive's collider.
+        private static Transform Solid(Transform parent, string name, Vector3 local, Vector3 size, Material material)
+        {
+            Transform part = Part(parent, name, local, size, material);
+            part.gameObject.AddComponent<BoxCollider>();
+            return part;
         }
 
         private static void Box(GameObject root, Vector3 center, Vector3 size)

@@ -14,6 +14,13 @@ namespace FriendSloppy.Features.Expedition.Tests
         }
 
         [Test]
+        public void GhostsAreNotCounted()
+        {
+            var counts = ExpeditionRules.Count(new[] { 1, 2, 3 }, id => id == 3, id => id != 2);
+            Assert.AreEqual((1, 2), counts);
+        }
+
+        [Test]
         public void NextMapWraps()
         {
             Assert.AreEqual(1, ExpeditionRules.NextMap(0, 2));

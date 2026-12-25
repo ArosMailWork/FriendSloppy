@@ -1,5 +1,6 @@
 // Pure expedition rules (quota, map cycling, all ready, countdown, one result per round). No Unity objects: see Tests.
 using System;
+using System.Collections.Generic;
 
 namespace FriendSloppy.Features.Expedition
 {
@@ -10,6 +11,20 @@ namespace FriendSloppy.Features.Expedition
         public static int NextMap(int index, int count) => count > 0 ? (index + 1) % count : 0;
 
         public static bool AllReady(int ready, int players) => players > 0 && ready >= players;
+
+        /// <summary>Ready and total players, leaving out the excluded ones.</summary>
+        public static (int ready, int players) Count<T>(IEnumerable<T> all, Func<T, bool> excluded, Func<T, bool> isReady)
+        {
+            int ready = 0, players = 0;
+            foreach (T player in all)
+            {
+                if (excluded(player)) continue;
+                players++;
+                if (isReady(player)) ready++;
+            }
+
+            return (ready, players);
+        }
     }
 
     /// <summary>What a session remembers between scenes.</summary>

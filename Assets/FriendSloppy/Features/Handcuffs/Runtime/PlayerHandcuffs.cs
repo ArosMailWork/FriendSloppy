@@ -58,7 +58,7 @@ namespace FriendSloppy.Features.Handcuffs
         [Server]
         public void ServerCuff()
         {
-            if (_cuffed) return;
+            if (_cuffed || OutOfPlay.Is(this)) return;
             _cuffed = true;
             Apply(true);
             _holds.Clear();

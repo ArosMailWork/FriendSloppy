@@ -21,6 +21,7 @@ using FriendSloppy.Features.HandItems;
 using FriendSloppy.Features.Hands.Editor;
 using FriendSloppy.Features.Interact;
 using FriendSloppy.Features.SlamStagger;
+using FriendSloppy.Features.Handcuffs.Editor;
 using FriendSloppy.Features.ThrowChargeHud;
 using FriendSloppy.Features.InteractLabel;
 using FriendSloppy.Features.Ping;
@@ -452,6 +453,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             if (_modules.fallRespawn) RoomResetBuilder.AddFallRespawn(root);
 
             SetLayerRecursive(root, _playerLayer);
+            HandcuffsBuilder.AddToPlayer(root, handRig.LeftHand, handRig.RightHand); // after the layers: its aim trigger stays on Default
             string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);

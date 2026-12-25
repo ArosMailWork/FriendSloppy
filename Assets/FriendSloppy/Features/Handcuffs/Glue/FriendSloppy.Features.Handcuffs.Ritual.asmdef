@@ -1,0 +1,7 @@
+{
+    "name": "FriendSloppy.Features.Handcuffs.Ritual",
+    "rootNamespace": "FriendSloppy.Features.Handcuffs.Ritual",
+    "references": ["FriendSloppy.Features.Handcuffs", "FriendSloppy.Features.Interact", "FriendSloppy.PlayerFeatures", "FriendSloppy.Features.Ritual", "Mirror"],
+    "includePlatforms": [],
+    "autoReferenced": true
+}

@@ -41,6 +41,9 @@ namespace FriendSloppy.Features.Interact
         /// <summary>Raised when the player presses an interactable that asks for the hand press animation (button, lever...) with free hands.</summary>
         public event Action<Transform> OnWorldObjectInteracted;
 
+        /// <summary>Server check: a blocked (staggered, handcuffed) player interacts with nothing, whatever the client asked.</summary>
+        public bool IsBlockedOnServer => _context != null && _context.IsActionBlocked;
+
         // ---- IPlayerFeature ----
 
         public void Init(PlayerContext context)

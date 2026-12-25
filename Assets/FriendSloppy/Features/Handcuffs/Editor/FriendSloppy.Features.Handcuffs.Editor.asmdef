@@ -1,0 +1,7 @@
+{
+    "name": "FriendSloppy.Features.Handcuffs.Editor",
+    "rootNamespace": "FriendSloppy.Features.Handcuffs.Editor",
+    "references": ["FriendSloppy.Features.Handcuffs", "FriendSloppy.Features.Interact", "FriendSloppy.PlayerFeatures", "Mirror", "Unity.TextMeshPro", "UnityEngine.UI"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

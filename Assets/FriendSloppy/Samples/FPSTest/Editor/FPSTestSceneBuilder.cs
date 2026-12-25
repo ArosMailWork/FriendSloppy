@@ -652,7 +652,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         {
             foreach (Grabbable prop in Object.FindObjectsByType<Grabbable>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                SetBool(prop, "pinWhenTooHeavy", _modules.tooHeavyStaysPut);
                 SetBool(prop, "calmHeldBody", _modules.calmHeldBody);
             }
         }
@@ -720,23 +719,10 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             SetObject(crosshair, "crosshair", dot);
             Report.Add("HUD: InteractHUD canvas (crosshair follows HudSettings.ShowCrosshair + InteractTargetLabel)");
 
-            BuildGrabHud(canvasGo);
             BuildThrowChargeHud(canvasGo);
             BuildEmoteWheel(canvasGo);
             BuildPingHud(canvasGo);
             if (_modules.inventoryHud) InventoryHudBuilder.Build(canvasGo);
-        }
-
-        /// <summary>Under the target label: "Too heavy" hint while carrying (Grab module).</summary>
-        private static void BuildGrabHud(GameObject canvasGo)
-        {
-            var tooHeavy = MakeLabelText(canvasGo.transform, "TooHeavyHint", 22f, FontStyles.Bold, new Vector2(0f, -132f));
-            tooHeavy.text = "Too heavy";
-            tooHeavy.color = new Color(1f, 0.55f, 0.45f);
-
-            var hud = canvasGo.AddComponent<GrabHud>();
-            SetObject(hud, "tooHeavyText", tooHeavy);
-            tooHeavy.gameObject.SetActive(false);
         }
 
         /// <summary>Arc around the crosshair while a throw is charging, for held items and grabbed props (ThrowChargeHud module).</summary>

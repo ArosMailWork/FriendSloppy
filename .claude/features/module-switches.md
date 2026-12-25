@@ -10,7 +10,7 @@ Ticks apply on the next build: inspector button **Rebuild test scene**, or `Tool
 | piano, harp, basketball, baseball, roomReset, radio, shop | not built |
 | wardrobeAndPaint | wardrobe, mirror, paint tub and colour panel not built |
 | heavyPropSlowdown / carryWithE | `PlayerGrabber.slowByLoad` / `carryWithInteract` = false |
-| tooHeavyStaysPut / calmHeldBody | `Grabbable.pinWhenTooHeavy` / `calmHeldBody` = false on the player and every prop |
+| calmHeldBody | `Grabbable.calmHeldBody` = false on the player and every prop |
 | inventoryHud | the inventory bar is not built |
 | emotes, ping | component on the player disabled |
 

@@ -12,7 +12,9 @@ namespace FriendSloppy.PlayerFeatures
         private readonly HashSet<object> _blockers = new HashSet<object>();
         private readonly Dictionary<object, float> _speedMultipliers = new Dictionary<object, float>();
         private readonly HashSet<object> _lookBlockers = new HashSet<object>();
-        private readonly Dictionary<object, (Vector3 center, float radius)> _leashes = new Dictionary<object, (Vector3, float)>();
+        private readonly Dictionary<object, (Vector3 away, float allowed)> _moveFades = new Dictionary<object, (Vector3, float)>();
+        private readonly HashSet<object> _sprintBlockers = new HashSet<object>();
+        private readonly Dictionary<object, float> _jumpMultipliers = new Dictionary<object, float>();
         private Camera _viewCamera;
 
         public GameObject Root { get; }
@@ -107,23 +109,48 @@ namespace FriendSloppy.PlayerFeatures
             SpeedMultiplier = total;
         }
 
-        public bool HasLeash => _leashes.Count > 0;
+        /// <summary>True while any source forbids sprinting (e.g. a very heavy load).</summary>
+        public bool IsSprintBlocked => _sprintBlockers.Count > 0;
 
-        /// <summary>Keeps the player within radius meters (horizontal) of center until <see cref="ClearLeash"/>. Local player only matters.</summary>
-        public void SetLeash(object source, Vector3 center, float radius)
+        public void SetSprintBlocked(object source, bool blocked)
         {
-            if (source != null) _leashes[source] = (center, radius);
+            if (source == null) return;
+
+            if (blocked) _sprintBlockers.Add(source);
+            else _sprintBlockers.Remove(source);
         }
 
-        public void ClearLeash(object source)
+        /// <summary>Product of all jump multipliers (1 = normal).</summary>
+        public float JumpMultiplier { get; private set; } = 1f;
+
+        public void SetJumpMultiplier(object source, float multiplier)
         {
-            if (source != null) _leashes.Remove(source);
+            if (source == null) return;
+
+            if (Mathf.Approximately(multiplier, 1f)) _jumpMultipliers.Remove(source);
+            else _jumpMultipliers[source] = multiplier;
+
+            float total = 1f;
+            foreach (float value in _jumpMultipliers.Values) total *= value;
+            JumpMultiplier = total;
         }
 
-        /// <summary>The velocity with every part that would break a leash removed.</summary>
-        public Vector3 LimitByLeashes(Vector3 position, Vector3 velocity)
+        /// <summary>
+        /// Leaves only <paramref name="allowed"/> (0..1) of the movement in the horizontal direction <paramref name="away"/>
+        /// (normalized); 1 removes this source's effect. Local player only matters.
+        /// </summary>
+        public void SetMoveFade(object source, Vector3 away, float allowed)
         {
-            foreach ((Vector3 center, float radius) in _leashes.Values) velocity = MoveLeash.Limit(position, velocity, center, radius);
+            if (source == null) return;
+
+            if (allowed >= 1f) _moveFades.Remove(source);
+            else _moveFades[source] = (away, allowed);
+        }
+
+        /// <summary>The wanted velocity with every move fade applied.</summary>
+        public Vector3 LimitMove(Vector3 velocity)
+        {
+            foreach ((Vector3 away, float allowed) in _moveFades.Values) velocity = MoveFade.Limit(velocity, away, allowed);
             return velocity;
         }
 

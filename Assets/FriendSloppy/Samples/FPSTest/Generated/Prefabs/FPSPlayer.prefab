@@ -183,6 +183,8 @@ GameObject:
   - component: {fileID: 7381441227901492459}
   - component: {fileID: 3363832079242863929}
   - component: {fileID: 4774912678799264691}
+  - component: {fileID: 3847079941230593953}
+  - component: {fileID: 3105912605407679990}
   m_Layer: 8
   m_Name: FPSPlayer
   m_TagString: Untagged
@@ -397,6 +399,7 @@ MonoBehaviour:
   syncInterval: 0
   defaultDuration: 3.5
   recoverDelayAfterRelease: 1.2
+  fallLimitY: -30
   tumbleSpin: 5
   linearDamping: 0.4
   angularDamping: 0.6
@@ -448,6 +451,10 @@ MonoBehaviour:
   dampingRatio: 1
   maxAngularSpeed: 8
   angularDamping: 4
+  pinWhenTooHeavy: 1
+  calmHeldBody: 1
+  bodyMaxAngularSpeed: 2.5
+  bodyAngularDamping: 10
   breakDistance: 3.5
   breakGraceTime: 0.75
   throwMinSpeed: 3
@@ -504,6 +511,14 @@ MonoBehaviour:
   minDistance: 1
   maxDistance: 3.5
   scrollStep: 0.35
+  bodyLift: 0.5
+  bodyMinDistance: 1.5
+  carryWithInteract: 1
+  carryRange: 3
+  carryOffset: {x: 0.45, y: -0.35, z: 1.1}
+  slowByLoad: 1
+  freeLoadKg: 5
+  speedAtFullLoad: 0.35
   sendRate: 20
   chargeTime: 1.2
   regrabCooldown: 0.25
@@ -543,13 +558,19 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 76bee52e51a246fbb43b6eebcc2cf1e8, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: FriendSloppy.Voice::FriendSloppy.Voice.VoicePlayer
+  m_EditorClassIdentifier: ProximityVoice::ProximityVoice.VoicePlayer
   syncDirection: 0
   syncMode: 0
   syncInterval: 0
   voiceAnchor: {fileID: 1816917670131581579}
-  minDistance: 4
-  maxDistance: 40
+  fullVolumeDistance: 2
+  silentDistance: 18
+  falloff:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   allowClientFxRequests: 1
   clientFxCooldown: 0.5
 --- !u!114 &3749076687958585418
@@ -563,9 +584,10 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b4e8a1d7c3f64b92905d6e2a7f8c1b30, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: FriendSloppy.Features.VoiceIcons::FriendSloppy.Features.VoiceIcons.VoiceSpeakingIcon
+  m_EditorClassIdentifier: ProximityVoice.Icons::ProximityVoice.Icons.VoiceSpeakingIcon
   sprite: {fileID: 0}
   color: {r: 0.35, g: 1, b: 0.45, a: 1}
+  bodyColor: {r: 1, g: 1, b: 1, a: 1}
   height: 2.2
   worldSize: 0.35
 --- !u!114 &6191257519734019958
@@ -1022,6 +1044,46 @@ MonoBehaviour:
   viewPoint: {fileID: 1816917670131581579}
   leftHand: {fileID: 805840782830725656}
   rightHand: {fileID: 5628436367349346401}
+--- !u!114 &3847079941230593953
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7144573353514171412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 67490eb1ffb841f69f1549e7c145fe88, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.Drunk::FriendSloppy.Features.Drunk.DrunkEffect
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  duration: 30
+  fadeIn: 2
+  screenFadeOut: 2.5
+  voiceFadeOut: 2
+  wave: 0.012
+  swirl: 0.25
+  sway: 0.01
+  voicePreset: Drunk
+--- !u!114 &3105912605407679990
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7144573353514171412}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 458d566859754d888f684ccf24386d4a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.FallRespawn::FriendSloppy.Features.FallRespawn.FallRespawn
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  killHeight: -5
+  delay: 10
 --- !u!1 &7619116429316547226
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6278dfa70ce44fcaa8b3702f6fec0fd, type: 3}
+  m_Name: ModuleSwitches
+  m_EditorClassIdentifier: FriendSloppy.Samples.FPSTest.Editor::FriendSloppy.Samples.FPSTest.Editor.ModuleSwitches
+  barAndDrunk: 1
+  piano: 1
+  harp: 1
+  basketball: 1
+  baseball: 1
+  roomReset: 1
+  fallRespawn: 1
+  heavyPropSlowdown: 1
+  tooHeavyStaysPut: 1
+  calmHeldBody: 1
+  carryWithE: 1
+  radio: 1
+  shop: 1
+  wardrobeAndPaint: 1
+  emotes: 1
+  ping: 1

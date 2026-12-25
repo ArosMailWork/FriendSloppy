@@ -40,7 +40,7 @@ Material:
     - _RimThreshold: 0.1
     - _Segmented: 1
     - _ShadowSmoothness: 0.5
-    - _ShadowSteps: 3
+    - _ShadowSteps: 4
     - _ShadowStrength: 0.25
     - _Smoothness: 0.01
     m_Colors:

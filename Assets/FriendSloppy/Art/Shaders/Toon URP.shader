@@ -17,7 +17,7 @@
         [ToggleUI] _Segmented ("Segmented", Float) = 1
         _ShadowSmoothness("Shadow Smoothness", Range(0.0, 1.0)) = 0.5
         _ShadowStrength("Shadow Strength", Range(0, 1)) = 0.25
-        _ShadowSteps ("Shadow Steps", Int) = 3
+        _ShadowSteps ("Shadow Steps", Int) = 4
 
         //Emission Map
         [HDR]_EmissionColor("Emission Color", Color) = (0,0,0)
@@ -94,7 +94,9 @@
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
+            // Shadows of the lamps baked in Shadowmask mode: a texture on static objects, probes on moving ones
             #pragma multi_compile _ LIGHTMAP_ON
+            #pragma multi_compile _ SHADOWS_SHADOWMASK
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -119,22 +121,13 @@
             #endif
             };
 
-            // Set to 1 by ToonBakedProbes while a scene with baked light probes is loaded. Without it SampleSH would
-            // return the ambient probe and brighten every unbaked scene.
-            float _ToonBakedProbes;
-
-            // Baked light is banded like the realtime light (one band per shadow step), but the band edges are soft and
-            // part of the smooth gradient is kept: hard bands turn lightmap noise and bounce light into blotches.
-            #define BAKED_BAND_EDGE 0.35    // half width of the blend between two bands, in bands (0 = hard edge)
-            #define BAKED_BAND_STRENGTH 0.4 // 0 = smooth baked light, 1 = fully banded
-
-            float3 ToonBaked(float3 light, float bandSize)
-            {
-                float level = max(max(light.r, max(light.g, light.b)), 0.0001);
-                float x = level / bandSize;
-                float banded = (floor(x) + smoothstep(0.5 - BAKED_BAND_EDGE, 0.5 + BAKED_BAND_EDGE, frac(x))) * bandSize;
-                return max(light, 0.0) * (lerp(level, banded, BAKED_BAND_STRENGTH) / level); // scaling keeps the hue
-            }
+            // Half width of the blend at a baked shadow edge, in shadow amount: small = crisp toon edge.
+            #define BAKED_SHADOW_EDGE 0.1
+            // Same for the main light's realtime shadow: a wide blend shows as a smear across the bands of curved bodies.
+            #define MAIN_SHADOW_EDGE 0.1
+            // Lowest share of the main light any surface gets (cast shadow and dark side). Raise = lighter shadows.
+            // Scaled by the light colour, so scenes without a directional light (mansion) are not affected.
+            #define MAIN_LIGHT_FLOOR 0.3
 
             v2f vert (appdata input)
             {
@@ -161,11 +154,13 @@
                 return intensity;
             }
 
-            float3 ToonAdditionalLight(uint lightIndex, float3 positionWS, float3 normal, int steps, float stepSize)
+            // The light itself is always computed here; only its shadow may come from the bake (1 for other lamps).
+            float3 ToonAdditionalLight(uint lightIndex, float3 positionWS, float3 normal, int steps, float stepSize, half4 shadowMask)
             {
-                Light light = GetAdditionalLight(lightIndex, positionWS);
+                Light light = GetAdditionalLight(lightIndex, positionWS, shadowMask);
                 float NdotL = dot(light.direction, normal);
-                return ToonSteps(NdotL, steps, stepSize) * light.color * light.distanceAttenuation;
+                float shadow = smoothstep(0.5 - BAKED_SHADOW_EDGE, 0.5 + BAKED_SHADOW_EDGE, light.shadowAttenuation);
+                return ToonSteps(NdotL, steps, stepSize) * light.color * light.distanceAttenuation * shadow;
             }
 
             half4 frag (v2f i) : SV_Target
@@ -185,8 +180,7 @@
                     float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 #endif
                 float shadow = MainLightRealtimeShadow(shadowCoord);
-                float shadowSmoothness = _Segmented > 0.5 ? _ShadowSmoothness : 1.0;
-                shadow = smoothstep(0.0, shadowSmoothness, shadow);
+                shadow = _Segmented > 0.5 ? smoothstep(0.5 - MAIN_SHADOW_EDGE, 0.5 + MAIN_SHADOW_EDGE, shadow) : shadow;
                 // Fade out at the shadow distance, after sharpening so the fade stays soft
                 shadow = lerp(shadow, 1.0, GetMainLightShadowFade(i.positionWS));
 
@@ -215,6 +209,11 @@
                 Mainlight.xyz = lightIntensity * mainLight.color * shadow;
 
                 float4 AdditionalLight = 0;
+            #if defined(LIGHTMAP_ON)
+                half4 shadowMask = SAMPLE_SHADOWMASK(i.lightmapUV);
+            #else
+                half4 shadowMask = unity_ProbesOcclusion;
+            #endif
                 // Forward+ (cluster loop) needs InputData for the light iterator macro
                 InputData inputData = (InputData)0;
                 inputData.positionWS = i.positionWS;
@@ -223,19 +222,21 @@
                 #if USE_CLUSTER_LIGHT_LOOP
                 for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
                 {
-                    AdditionalLight.xyz += ToonAdditionalLight(dirIndex, i.positionWS, normal, steps, stepSize);
+                    AdditionalLight.xyz += ToonAdditionalLight(dirIndex, i.positionWS, normal, steps, stepSize, shadowMask);
                 }
                 #endif
 
                 uint additionalLightsCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(additionalLightsCount)
-                    AdditionalLight.xyz += ToonAdditionalLight(lightIndex, i.positionWS, normal, steps, stepSize);
+                    AdditionalLight.xyz += ToonAdditionalLight(lightIndex, i.positionWS, normal, steps, stepSize, shadowMask);
                 LIGHT_LOOP_END
 
                 float3 halfVector = normalize(mainLight.direction + viewDir);
                 float NdotH = saturate(dot(normal, halfVector));
                 float specularIntensity = pow(max(0.0001, NdotH * lightIntensity), _Glossiness * 0.1);
-                float specular = smoothstep(0.005, 0.01, specularIntensity);
+                // Unlit faces get none: with _Glossiness 0 the pow above is 1 everywhere, which lit the dark side
+                // wherever the shadow map ended.
+                float specular = lightIntensity > 0.0 ? smoothstep(0.005, 0.01, specularIntensity) : 0.0;
 
                 float rimDot = 1.0 - saturate(dot(viewDir, normal));
                 float rimIntensity = rimDot * pow(saturate(NdotL), _RimThreshold);
@@ -252,16 +253,10 @@
 
                 ToonAlphaClip(_sample.a);
 
-                // Baked lamps and bounce light. Baked lamps are not in the realtime light list, so nothing counts twice.
-                float4 BakedLight = 0;
-                #if defined(LIGHTMAP_ON)
-                    BakedLight.xyz = ToonBaked(SampleLightmap(i.lightmapUV, normal), stepSize);
-                #else
-                    if (_ToonBakedProbes > 0.5) BakedLight.xyz = ToonBaked(SampleSH(normal), stepSize);
-                #endif
+                Mainlight.xyz = max(Mainlight.xyz + specular, MAIN_LIGHT_FLOOR * mainLight.color);
 
-                float4 Lights = AdditionalLight + Mainlight + BakedLight;
-                float4 LightToonEffect = Lights + (_AmbientColor + specular + rim);
+                float4 Lights = AdditionalLight + Mainlight;
+                float4 LightToonEffect = Lights + (_AmbientColor + rim);
                 float4 col = LightToonEffect * _Color * _sample;
                 float4 emission = emissionTex * _EmissionColor * _EmissionStrength;
 
@@ -309,56 +304,6 @@
             {
                 ToonAlphaClip(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a);
                 return input.positionCS.z;
-            }
-            ENDHLSL
-        }
-
-        // Meta Pass: tells the lightmapper the surface colour and emission
-        Pass
-        {
-            Name "Meta"
-            Tags { "LightMode" = "Meta" }
-
-            Cull Off
-
-            HLSLPROGRAM
-            #pragma target 2.0
-            #pragma vertex MetaVert
-            #pragma fragment MetaFrag
-
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MetaInput.hlsl"
-
-            struct Attributes
-            {
-                float4 positionOS : POSITION;
-                float2 uv0 : TEXCOORD0;
-                float2 uv1 : TEXCOORD1;
-                float2 uv2 : TEXCOORD2;
-            };
-
-            struct Varyings
-            {
-                float4 positionCS : SV_POSITION;
-                float2 uv : TEXCOORD0;
-            };
-
-            Varyings MetaVert(Attributes input)
-            {
-                Varyings output;
-                output.positionCS = UnityMetaVertexPosition(input.positionOS.xyz, input.uv1, input.uv2);
-                output.uv = TRANSFORM_TEX(input.uv0, _MainTex);
-                return output;
-            }
-
-            half4 MetaFrag(Varyings input) : SV_Target
-            {
-                float4 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
-                ToonAlphaClip(albedo.a);
-
-                MetaInput meta = (MetaInput)0;
-                meta.Albedo = albedo.rgb * _Color.rgb;
-                meta.Emission = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, input.uv).rgb * _EmissionColor.rgb * _EmissionStrength;
-                return UnityMetaFragment(meta);
             }
             ENDHLSL
         }

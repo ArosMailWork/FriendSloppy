@@ -40,11 +40,11 @@ Material:
     - _RimThreshold: 0.1
     - _Segmented: 1
     - _ShadowSmoothness: 0.5
-    - _ShadowSteps: 3
+    - _ShadowSteps: 4
     - _ShadowStrength: 0.25
     - _Smoothness: 0.01
     m_Colors:
-    - _AmbientColor: {r: 0.39999998, g: 0.39999998, b: 0.39999998, a: 1}
+    - _AmbientColor: {r: 0.4, g: 0.4, b: 0.4, a: 1}
     - _Color: {r: 1, g: 0.8, b: 0.2, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _RimColor: {r: 1, g: 1, b: 1, a: 1}

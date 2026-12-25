@@ -209,7 +209,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
         private static TMP_FontAsset LoadFont(string name) => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontDir + name + " SDF.asset");
 
-        private static Material MakeMaterial(string name, Color color) =>
+        internal static Material MakeMaterial(string name, Color color) =>
             SaveMaterial(GeneratedDir + "/Materials/" + name + ".mat", LitShader(), color);
 
         private static Material SaveMaterial(string path, Shader shader, Color color)
@@ -527,7 +527,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildDoorWall("Wall A (hand door)", 0f, 0f);
             BuildPressButton(doorB);
             BuildHandBall();
-            BuildBat();
+            BuildBat(new Vector3(1.5f, 0.12f, -6f), Quaternion.Euler(0f, 0f, 90f), _batMat); // lying along x
+            Report.Add("Weapon: Bat (MeleeWeapon) at (1.5, -6): E pick up, LMB swing");
             RadioBuilder.Create(new Vector3(-1f, 0f, -6f), // near the spawn, off until someone uses it
                 MakeMaterial("RadioBody", new Color(0.8f, 0.25f, 0.2f)), MakeMaterial("RadioTrim", new Color(0.15f, 0.15f, 0.17f)));
             BuildBathroom(playerPrefab.GetComponent<PlayerCosmetics>().Catalog);
@@ -995,12 +996,12 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
         /// <summary>
         /// Pick-up bat (MeleeWeapon): root = knob end (held at gripPoint), Model child (scale 1: the base Item tweens it to 1) holds a handle + head along +Y.
-        /// Lies on the floor near the spawn. LMB swings it; numbers are the MeleeWeapon defaults.
+        /// LMB swings it; numbers are the MeleeWeapon defaults. Also used by SportsBuilder.
         /// </summary>
-        private static void BuildBat()
+        internal static GameObject BuildBat(Vector3 position, Quaternion rotation, Material material)
         {
             var go = new GameObject("Bat");
-            go.transform.SetPositionAndRotation(new Vector3(1.5f, 0.12f, -6f), Quaternion.Euler(0f, 0f, 90f)); // lying along x
+            go.transform.SetPositionAndRotation(position, rotation);
             go.AddComponent<NetworkIdentity>();
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = 1.5f;
@@ -1011,8 +1012,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             col.center = new Vector3(0f, 0.5f, 0f);
 
             Transform model = NewChild(go.transform, "Model", Vector3.zero);
-            AddBatPart(model, "Handle", new Vector3(0f, 0.35f, 0f), new Vector3(0.07f, 0.35f, 0.07f)); // cylinder is 2 tall: 0.7 m
-            AddBatPart(model, "Head", new Vector3(0f, 0.82f, 0f), new Vector3(0.13f, 0.2f, 0.13f));    // thicker end, 0.4 m
+            AddBatPart(model, "Handle", new Vector3(0f, 0.35f, 0f), new Vector3(0.07f, 0.35f, 0.07f), material); // cylinder is 2 tall: 0.7 m
+            AddBatPart(model, "Head", new Vector3(0f, 0.82f, 0f), new Vector3(0.13f, 0.2f, 0.13f), material);    // thicker end, 0.4 m
 
             // Parallel weapon animation slot (empty clips today), triggered with every swing.
             model.gameObject.AddComponent<Animator>().runtimeAnimatorController = BuildBatAnimator();
@@ -1028,10 +1029,10 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             go.AddComponent<FriendSloppy.Features.ItemSounds.ItemSounds>(); // silent until a SoundLibrary exists (usePress = swing whoosh)
             go.AddComponent<FriendSloppy.Features.ItemSounds.PropImpactSound>();
             go.AddComponent<FriendSloppy.Features.ItemPush.HeldItemPush>();
-            Report.Add("Weapon: Bat (MeleeWeapon) at (1.5, -6): E pick up, LMB swing");
+            return go;
         }
 
-        private static void AddBatPart(Transform model, string name, Vector3 position, Vector3 scale)
+        private static void AddBatPart(Transform model, string name, Vector3 position, Vector3 scale, Material material)
         {
             GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             part.name = name;
@@ -1039,7 +1040,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             part.transform.SetParent(model, false);
             part.transform.localPosition = position;
             part.transform.localScale = scale;
-            part.GetComponent<MeshRenderer>().sharedMaterial = _batMat;
+            part.GetComponent<MeshRenderer>().sharedMaterial = material;
         }
 
         /// <summary>Voice chat for the test: manager (UniVoice over Mirror, FMOD playback) + your own mic icon in the corner + FMOD listener on the camera.</summary>
@@ -1184,7 +1185,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
         private static void SetObject(Object target, string field, Object value) => SetProp(target, field, p => p.objectReferenceValue = value);
         private static void SetFloat(Object target, string field, float value) => SetProp(target, field, p => p.floatValue = value);
-        private static void SetString(Object target, string field, string value) => SetProp(target, field, p => p.stringValue = value);
+        internal static void SetString(Object target, string field, string value) => SetProp(target, field, p => p.stringValue = value);
         private static void SetMask(Object target, string field, LayerMask value) => SetProp(target, field, p => p.FindPropertyRelative("m_Bits").uintValue = (uint)value.value);
     }
 }

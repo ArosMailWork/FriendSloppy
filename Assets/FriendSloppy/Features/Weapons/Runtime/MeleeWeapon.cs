@@ -41,6 +41,8 @@ namespace FriendSloppy.Features.Weapons
         public float maxPropSpeed = 11f;
         [Tooltip("How much of the push goes sideways with the sweep (the bat swings right to left).")]
         public float sweepSide = 0.35f;
+        [Tooltip("Balls (IBatHittable) only: they are checked every physics step this long (s) before and after the hit moment.")]
+        public float ballWindow = 0.12f;
 
         [Header("Swing visual (hand sweep around the grip point; the model's +Y axis should run along the weapon)")]
         public HorizontalSwing swing = new HorizontalSwing();
@@ -54,6 +56,7 @@ namespace FriendSloppy.Features.Weapons
         private const int MaxHits = 32;
         private readonly Collider[] _hits = new Collider[MaxHits];
         private readonly HashSet<object> _hitTargets = new HashSet<object>();
+        private readonly HashSet<IBatHittable> _batted = new HashSet<IBatHittable>();
         private float _nextLocalSwing;
         private float _nextServerSwing;
         private float _swingStart;
@@ -141,6 +144,7 @@ namespace FriendSloppy.Features.Weapons
             _nextServerSwing = Time.time + cooldown * 0.8f;
             RpcSwing();
             StartCoroutine(ServerHitRoutine(Holder));
+            StartCoroutine(ServerBallRoutine(Holder));
         }
 
         [ClientRpc]
@@ -175,6 +179,7 @@ namespace FriendSloppy.Features.Weapons
                 Collider col = _hits[i];
                 if (col.GetComponentInParent<PlayerInventory>() == swinger) continue; // own body
                 if (col.GetComponentInParent<MeleeWeapon>() == this) continue;        // the weapon itself
+                if (col.GetComponentInParent<IBatHittable>() is { IsBattable: true }) continue; // ServerBallRoutine
 
                 IStaggerable staggerable = col.GetComponentInParent<IStaggerable>();
                 if (staggerable != null)
@@ -201,6 +206,37 @@ namespace FriendSloppy.Features.Weapons
             }
 
             if (hitAnything) RpcHit(hitPoint, hitPlayer, hitObject);
+        }
+
+        // Server only. A thrown ball crosses the hit sphere in a few physics steps, so one instant is not enough.
+        private IEnumerator ServerBallRoutine(PlayerInventory swinger)
+        {
+            float hitTime = swing.HitTime(HorizontalSwing.DefaultRest, gripEuler);
+            yield return new WaitForSeconds(Mathf.Max(0f, hitTime - ballWindow));
+
+            _batted.Clear();
+            float end = Time.time + ballWindow * 2f;
+            var step = new WaitForFixedUpdate();
+            do
+            {
+                if (Holder != swinger || isInPocket) yield break;
+
+                Transform view = swinger.Context != null && swinger.Context.ViewPoint ? swinger.Context.ViewPoint : swinger.transform;
+                Vector3 center = view.position + view.forward * reach;
+                int count = Physics.OverlapSphereNonAlloc(center, radius, _hits, hitMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                {
+                    if (!(_hits[i].GetComponentInParent<IBatHittable>() is { IsBattable: true } ball)) continue;
+                    Rigidbody rb = _hits[i].attachedRigidbody;
+                    if (!rb || rb.isKinematic || PushMath.BehindWall(view.position, rb.worldCenterOfMass)) continue;
+                    if (!_batted.Add(ball)) continue; // once per swing
+
+                    ball.ServerBatHit(view.forward);
+                    RpcHit(rb.worldCenterOfMass, false, true);
+                }
+
+                yield return step;
+            } while (Time.time <= end);
         }
 
         [ClientRpc]

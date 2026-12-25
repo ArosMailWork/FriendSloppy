@@ -30,7 +30,12 @@ What the bake step does (`Editor/MansionBake.cs`, constants at the top):
 - Thin and tiny renderers (book spines, posts, table legs) use probes, to avoid noisy patches.
 - Lamps: Baked, soft shadows on all of them, intensity x `LampBoost`.
 - Light probe grid in every room, lightmap UVs (second UV set, unique per surface) for generated meshes.
-- Lighting settings: CPU lightmapper, 12 texels per metre, 2 bounces, no directional maps.
+- Lighting settings: CPU lightmapper, 12 texels per metre, 2 bounces, no directional maps,
+  64 direct / 512 indirect samples.
+- Measured 2026-12-25: bake about 5 min (CPU), 4 lightmaps, 938 probes, 14 MB in `Generated/Mansion/`. The committed
+  mansion scene is the baked one. Baked brightness is about the same as unbaked, so `LampBoost` 1.3 stays.
+- Building the scene also rewrites the ritual prefabs (commit them with the scene, it references their new ids) and the
+  cosmetics item prefabs (id churn only: restore them with git).
 
 ## Another scene
 1. Use `Roystan/ToonURP` materials. Mark non-moving scenery `Contribute GI`; its meshes need lightmap UVs
@@ -44,7 +49,7 @@ What the bake step does (`Editor/MansionBake.cs`, constants at the top):
 |---|---|
 | Too dark / too bright | `MansionLighting.Brightness` or `LampBoost`, then build and bake again |
 | A lamp lights nothing | It is inside a mesh (check decor around it): move the lamp or the mesh |
-| Blotches on walls | Raise sample counts, or lower `BAKED_BAND_STRENGTH` |
+| Blotches on walls | Raise sample counts, or lower `BAKED_BAND_STRENGTH` (now 0.4, edge 0.35: more samples alone did not help the ceiling) |
 | Band edges too hard | Raise `BAKED_BAND_EDGE` |
 | Black or random patches | Overlapping lightmap UVs: check the mesh in Scene view `Baked Lightmap` mode |
 | Players too dark | `ToonBakedProbes` or probes missing |

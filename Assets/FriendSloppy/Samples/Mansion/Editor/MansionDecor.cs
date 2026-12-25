@@ -2,6 +2,7 @@
 // Decorate another room: add it to Panelled (floor, panelling, frames, beams) and add WallItem / Rug / Chandelier rows.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace FriendSloppy.Samples.Mansion.Editor
 {
@@ -134,7 +135,9 @@ namespace FriendSloppy.Samples.Mansion.Editor
             foreach (string name in Panelled)
             {
                 Room room = MansionLayout.Find(name);
-                Planks(parts, room);
+                Planks(parts, room, room.X0, room.Z0, room.X1, room.Z1, room.BaseY);
+                foreach (Slab s in MansionLayout.Slabs.Where(s => s.Room == name)) // gallery floors
+                    Planks(parts, room, s.X0, s.Z0, s.X1, s.Z1, s.TopY);
                 Panelling(parts, room);
                 DoorFrames(parts, room);
                 Beams(parts, room);
@@ -158,21 +161,26 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
         // ---- floor, walls, ceiling ----
 
-        private static void Planks(List<DecorPart> parts, Room r)
+        /// <summary>Lays planks on one floor rectangle of the room, kept clear of the walls.</summary>
+        private static void Planks(List<DecorPart> parts, Room r, float x0, float z0, float x1, float z1, float y)
         {
             const float width = 0.35f, length = 2.4f, gap = 0.008f, t = MansionLayout.WallHalf;
-            int columns = (int)Math.Round((r.X1 - r.X0 - 2 * t) / width);
-            float step = (r.X1 - r.X0 - 2 * t) / columns;
+            x0 = Math.Max(x0, r.X0 + t);
+            x1 = Math.Min(x1, r.X1 - t);
+            z0 = Math.Max(z0, r.Z0 + t);
+            z1 = Math.Min(z1, r.Z1 - t);
+            int columns = (int)Math.Round((x1 - x0) / width);
+            float step = (x1 - x0) / columns;
             for (int c = 0; c < columns; c++)
             {
-                float x = r.X0 + t + step * c;
-                float z = r.Z0 + t - (c * 7 % 5) * 0.45f; // staggered joints
-                for (int k = 0; z < r.Z1 - t; k++, z += length)
+                float x = x0 + step * c;
+                float z = z0 - (c * 7 % 5) * 0.45f; // staggered joints
+                for (int k = 0; z < z1; k++, z += length)
                 {
-                    float z0 = Math.Max(z, r.Z0 + t), z1 = Math.Min(z + length - gap, r.Z1 - t);
-                    if (z1 - z0 < 0.05f) continue;
+                    float from = Math.Max(z, z0), to = Math.Min(z + length - gap, z1);
+                    if (to - from < 0.05f) continue;
                     Add(parts, r, PlankColors[(c * 5 + k * 3) % PlankColors.Length],
-                        new Box3(x, r.BaseY, z0, x + step - gap, r.BaseY + 0.006f, z1));
+                        new Box3(x, y, from, x + step - gap, y + 0.006f, to));
                 }
             }
         }

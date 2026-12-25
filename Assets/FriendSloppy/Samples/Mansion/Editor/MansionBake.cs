@@ -228,8 +228,8 @@ namespace FriendSloppy.Samples.Mansion.Editor
             settings.lightmapResolution = TexelsPerMetre;
             settings.lightmapMaxSize = 1024;
             settings.lightmapPadding = 4;
-            settings.directSampleCount = 32;
-            settings.indirectSampleCount = 128;
+            settings.directSampleCount = 64;
+            settings.indirectSampleCount = 512;
             settings.environmentSampleCount = 32;
             settings.maxBounces = 2;
             EditorUtility.SetDirty(settings);

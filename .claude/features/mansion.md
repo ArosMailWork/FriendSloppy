@@ -67,3 +67,6 @@ Fall respawn's kill height is -5; the basement floor is -3.5.
 ## Baked lighting
 Optional step after building: menu `Tools/FriendSloppy/Bake Mansion Lighting` (`Editor/MansionBake.cs`). Lamps become
 baked, candles and burn light stay realtime, rebuilding the scene returns it to unbaked. Details: [toon-baking.md](toon-baking.md).
+
+## Hall floor
+Planks cover the ground floor and every `Slab` of a `Panelled` room (the gallery floors).

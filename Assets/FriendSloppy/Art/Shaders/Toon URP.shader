@@ -125,8 +125,8 @@
 
             // Baked light is banded like the realtime light (one band per shadow step), but the band edges are soft and
             // part of the smooth gradient is kept: hard bands turn lightmap noise and bounce light into blotches.
-            #define BAKED_BAND_EDGE 0.2     // half width of the blend between two bands, in bands (0 = hard edge)
-            #define BAKED_BAND_STRENGTH 0.7 // 0 = smooth baked light, 1 = fully banded
+            #define BAKED_BAND_EDGE 0.35    // half width of the blend between two bands, in bands (0 = hard edge)
+            #define BAKED_BAND_STRENGTH 0.4 // 0 = smooth baked light, 1 = fully banded
 
             float3 ToonBaked(float3 light, float bandSize)
             {

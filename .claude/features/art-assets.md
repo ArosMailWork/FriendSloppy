@@ -35,3 +35,6 @@ Pressed Toggle, Selected Toggle, ToggleOn, ToggleOff. Copied for later (settings
 - Texts: `MakeLabelText` loads `Rolade-Bold SDF` (names) / `Rolade-Medium SDF` (prompt). `EmoteWheelUI` has a serialized
   `TMP_FontAsset font` (null = TMP default) for the labels it creates in code; the builder assigns Rolade-Bold.
 - After pulling: let Unity import, then re-run `Tools/FriendSloppy/Build FPS Test` and `FriendSloppy/Hands/Build Assets`.
+
+## Baked lighting
+The toon shader also reads lightmaps and light probes: see [toon-baking.md](toon-baking.md).

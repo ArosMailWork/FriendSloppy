@@ -32,13 +32,14 @@ namespace FriendSloppy.Audio
         public const string UiClick = "ui_click";
         public const string BottleBreak = "bottle_break";
         public const string BottlePickup = "bottle_pickup";
+        public const string RitualBurn = "ritual_burn";
 
         /// <summary>Every sound of the game: each has a SoundLibrary entry and a wav of the same name.</summary>
         public static readonly string[] Names =
         {
             BatSwing, BatHitPlayer, BatHitObject, Stagger, ItemImpact, WdTab, WdClose, WdOpen, WdWear, WdOff,
             ShopBuy, ShopDeny, ShopRefresh, ButtonPress, DoorOpen, UiHover, UiClick,
-            BottleBreak, BottlePickup
+            BottleBreak, BottlePickup, RitualBurn
         };
 
         private const float FallbackVolume = 0.7f; // used when the library has no entry for a sound
@@ -52,7 +53,7 @@ namespace FriendSloppy.Audio
         private static readonly Dictionary<string, float> Ranges = new Dictionary<string, float>
         {
             { ItemImpact, 20f }, { BatHitPlayer, 20f }, { BatHitObject, 20f }, { DoorOpen, 16f }, { Stagger, 16f },
-            { BatSwing, 12f }, { ButtonPress, 12f }
+            { BatSwing, 12f }, { ButtonPress, 12f }, { RitualBurn, 18f }
         };
         private const int BurstLimit = 4;       // same sound: at most this many starts...
         private const float BurstWindow = 0.2f; // ...per this many seconds (a collapsing pile must not roar)

@@ -9,7 +9,7 @@ waiting room. It does not know the maps' round rules.
    (someone still loading counts as not ready) -> 3 s countdown (cancelled by get out / join) -> `ServerChangeScene`.
 3. Map: the round calls `ExpeditionSession.ReportResult(bool)`. Success: quota level +1, 5 s, back to the waiting room.
    Failure: 5 s, `FailureCutscene()` (empty, the place for the cutscene), then `NetworkBootstrap.Leave()`: everybody lands in the
-   main menu (clients see the "host closed the game or the connection was lost" message).
+   main menu with "The ritual failed." (`NetworkBootstrap.AnnounceEndReason`, sent 0.5 s before the host stops).
 
 A scene missing from Build Settings: the board says so, the car shows "Map not available" and does not leave.
 
@@ -24,6 +24,7 @@ A scene missing from Build Settings: the board says so, the car shows "Map not a
 - Tunables: waits and growth at the top of `ExpeditionSession`, countdown on the car, `baseQuota` in the catalog.
 
 ## Wiring a scene
+Wired: car + board in room 1 of FPSTest (module switch `expedition`); the mansion reports through `MansionRitual` (see [mansion.md](mansion.md)).
 - Waiting room: call `AddCar` and `AddMapBoard` (add `FriendSloppy.Features.Expedition.Editor` to the calling asmdef). Both need the
   player's interact layer (default layer mask of `PlayerInteract`).
 - Map scene: `PlayerSpawnPoint`s, `Managers` (NetworkIdentity + PlayerSpawnManager + GameManager), the same per-scene HUD / camera /

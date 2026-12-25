@@ -185,6 +185,13 @@ namespace FriendSloppy.Game
         /// <summary>Opens the Steam overlay to invite friends to the current lobby.</summary>
         public void InviteFriends() => lobby.OpenInviteDialog();
 
+        /// <summary>[Server] Tells every copy why the session is about to end, shown in the menu instead of the
+        /// connection-lost text. Call a moment before Leave so the message gets out.</summary>
+        public void AnnounceEndReason(string reason)
+        {
+            if (NetworkServer.active) NetworkServer.SendToAll(new EndReasonMessage { reason = reason });
+        }
+
         /// <summary>Stops host / client / server and leaves the Steam lobby. Mirror returns to NetworkManager.offlineScene.</summary>
         public void Leave()
         {
@@ -199,6 +206,8 @@ namespace FriendSloppy.Game
         }
 
         // ---- internals ----
+
+        private string _endReason; // set by the server's EndReasonMessage
 
         private bool CanStart() => manager != null && lobby != null && !IsRunning && !IsBusy;
 
@@ -254,6 +263,8 @@ namespace FriendSloppy.Game
 
         private void OnClientConnected()
         {
+            _endReason = null;
+            NetworkClient.ReplaceHandler<EndReasonMessage>(message => _endReason = message.reason);
             _connecting = false;
             _connected = true;
             SetStatus("");
@@ -262,15 +273,21 @@ namespace FriendSloppy.Game
         private void OnClientStopped()
         {
             bool hosting = NetworkServer.active;
-            string reason = _leaving || (hosting && _connected) ? "You left the game."
+            string reason = _endReason ?? (_leaving || (hosting && _connected) ? "You left the game."
                 : _connected ? "The host closed the game or the connection was lost."
-                : "Could not connect to the host." + (_error != null ? $" ({_error})" : "");
-            bool isError = !_leaving && !hosting;
+                : "Could not connect to the host." + (_error != null ? $" ({_error})" : ""));
+            bool isError = _endReason != null || (!_leaving && !hosting);
+            _endReason = null;
 
             _connecting = _connected = _leaving = false;
             _error = null;
             if (lobby != null) lobby.LeaveLobby();
             SetStatus(reason, isError);
+        }
+
+        public struct EndReasonMessage : NetworkMessage
+        {
+            public string reason;
         }
 
         private void OnClientErrored(string message) => _error = message;

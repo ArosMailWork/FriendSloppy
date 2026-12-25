@@ -7,11 +7,12 @@ namespace FriendSloppy.Samples.Mansion.Editor
         public readonly string Color;
         public readonly float W, H, D, Mass;
         public readonly bool Heavy;
+        public readonly int Mana; // what burning it gives
         public readonly Part[] Parts;
 
-        public PropKind(bool heavy, float mass, float w, float h, float d, string color, params Part[] parts)
+        public PropKind(bool heavy, float mass, int mana, float w, float h, float d, string color, params Part[] parts)
         {
-            Heavy = heavy; Mass = mass; W = w; H = h; D = d; Color = color; Parts = parts;
+            Heavy = heavy; Mass = mass; Mana = mana; W = w; H = h; D = d; Color = color; Parts = parts;
         }
     }
 
@@ -56,53 +57,53 @@ namespace FriendSloppy.Samples.Mansion.Editor
         public const float SideCircleRadius = 1.2f;  // free floor around a SideCircle_*
         public const float MagicCircleRadius = 2.6f; // free floor around the MagicCircle
 
-        // ---- kinds: heavy, mass (kg), size w/h/d (m), colour, parts ----
-        private static readonly PropKind Book = new PropKind(false, 0.6f, 0.3f, 0.08f, 0.22f, "#7A2233",
+        // ---- kinds: heavy, mass (kg), mana (small 1-3, heavy 8-15; base quota in MapCatalog = about 40 % of the total), size w/h/d (m), colour, parts ----
+        private static readonly PropKind Book = new PropKind(false, 0.6f, 1, 0.3f, 0.08f, 0.22f, "#7A2233",
             new Part(0, 0, 0, 1, 1, 1), new Part(0.04f, 0, 0, 0.96f, 0.7f, 1.02f, false, "#EDE3C8"));
 
-        private static readonly PropKind Vase = new PropKind(false, 1.2f, 0.24f, 0.4f, 0.24f, "#2E7DA8",
+        private static readonly PropKind Vase = new PropKind(false, 1.2f, 2, 0.24f, 0.4f, 0.24f, "#2E7DA8",
             new Part(0, -0.17f, 0, 1, 0.66f, 1, true), new Part(0, 0.33f, 0, 0.5f, 0.34f, 0.5f, true));
 
-        private static readonly PropKind Candlestick = new PropKind(false, 0.8f, 0.16f, 0.36f, 0.16f, "#C9A227",
+        private static readonly PropKind Candlestick = new PropKind(false, 0.8f, 3, 0.16f, 0.36f, 0.16f, "#C9A227",
             new Part(0, -0.45f, 0, 1, 0.1f, 1, true), new Part(0, -0.1f, 0, 0.3f, 0.6f, 0.3f, true),
             new Part(0, 0.35f, 0, 0.4f, 0.3f, 0.4f, true, "#F1E9D2"));
 
-        private static readonly PropKind Plate = new PropKind(false, 0.4f, 0.32f, 0.05f, 0.32f, "#EEF0F2",
+        private static readonly PropKind Plate = new PropKind(false, 0.4f, 1, 0.32f, 0.05f, 0.32f, "#EEF0F2",
             new Part(0, 0, 0, 1, 1, 1, true));
 
-        private static readonly PropKind Bottle = new PropKind(false, 0.9f, 0.12f, 0.36f, 0.12f, "#1F6B3A",
+        private static readonly PropKind Bottle = new PropKind(false, 0.9f, 1, 0.12f, 0.36f, 0.12f, "#1F6B3A",
             new Part(0, -0.18f, 0, 1, 0.64f, 1, true), new Part(0, 0.32f, 0, 0.4f, 0.36f, 0.4f, true));
 
-        private static readonly PropKind Clock = new PropKind(false, 1.5f, 0.34f, 0.34f, 0.14f, "#5B3A26",
+        private static readonly PropKind Clock = new PropKind(false, 1.5f, 2, 0.34f, 0.34f, 0.14f, "#5B3A26",
             new Part(0, 0, 0, 1, 1, 1), new Part(0, 0, -0.5f, 0.7f, 0.7f, 0.1f, false, "#F4EFDD"));
 
-        private static readonly PropKind Trophy = new PropKind(false, 1.8f, 0.24f, 0.4f, 0.24f, "#E8B923",
+        private static readonly PropKind Trophy = new PropKind(false, 1.8f, 3, 0.24f, 0.4f, 0.24f, "#E8B923",
             new Part(0, -0.4f, 0, 0.8f, 0.2f, 0.8f, false, "#2A2A2A"), new Part(0, -0.1f, 0, 0.25f, 0.4f, 0.25f, true),
             new Part(0, 0.3f, 0, 1, 0.4f, 1, true));
 
-        private static readonly PropKind Painting = new PropKind(false, 2f, 0.6f, 0.08f, 0.45f, "#B5872B",
+        private static readonly PropKind Painting = new PropKind(false, 2f, 3, 0.6f, 0.08f, 0.45f, "#B5872B",
             new Part(0, 0, 0, 1, 1, 1), new Part(0, 0.1f, 0, 0.82f, 0.9f, 0.76f, false, "#3D6B8C"));
 
-        private static readonly PropKind Armchair = new PropKind(true, 35f, 0.9f, 1f, 0.9f, "#3F6B52",
+        private static readonly PropKind Armchair = new PropKind(true, 35f, 9, 0.9f, 1f, 0.9f, "#3F6B52",
             new Part(0, -0.25f, 0, 1, 0.5f, 1), new Part(0, 0.15f, 0.38f, 1, 0.7f, 0.24f),
             new Part(-0.42f, 0.05f, -0.1f, 0.16f, 0.3f, 0.76f), new Part(0.42f, 0.05f, -0.1f, 0.16f, 0.3f, 0.76f));
 
-        private static readonly PropKind Chest = new PropKind(true, 45f, 1.1f, 0.65f, 0.65f, "#6E4527",
+        private static readonly PropKind Chest = new PropKind(true, 45f, 11, 1.1f, 0.65f, 0.65f, "#6E4527",
             new Part(0, 0, 0, 1, 1, 1), new Part(0, 0.1f, 0, 1.02f, 0.15f, 1.02f, false, "#2A2A2A"));
 
-        private static readonly PropKind GrandfatherClock = new PropKind(true, 70f, 0.6f, 1.9f, 0.45f, "#43291A",
+        private static readonly PropKind GrandfatherClock = new PropKind(true, 70f, 13, 0.6f, 1.9f, 0.45f, "#43291A",
             new Part(0, 0, 0, 1, 1, 1), new Part(0, 0.3f, -0.5f, 0.7f, 0.22f, 0.06f, true, "#F4EFDD"),
             new Part(0, -0.1f, -0.5f, 0.35f, 0.35f, 0.05f, false, "#C9A227"));
 
-        private static readonly PropKind Statue = new PropKind(true, 90f, 0.7f, 1.7f, 0.7f, "#C9C5BC",
+        private static readonly PropKind Statue = new PropKind(true, 90f, 14, 0.7f, 1.7f, 0.7f, "#C9C5BC",
             new Part(0, -0.4f, 0, 1, 0.2f, 1), new Part(0, -0.02f, 0, 0.6f, 0.56f, 0.45f, true),
             new Part(0, 0.38f, 0, 0.45f, 0.2f, 0.45f, true));
 
-        private static readonly PropKind Barrel = new PropKind(true, 40f, 0.8f, 1f, 0.8f, "#8A5A2E",
+        private static readonly PropKind Barrel = new PropKind(true, 40f, 9, 0.8f, 1f, 0.8f, "#8A5A2E",
             new Part(0, 0, 0, 1, 1, 1, true), new Part(0, 0.3f, 0, 1.03f, 0.08f, 1.03f, true, "#2A2A2A"),
             new Part(0, -0.3f, 0, 1.03f, 0.08f, 1.03f, true, "#2A2A2A"));
 
-        private static readonly PropKind Safe = new PropKind(true, 110f, 0.8f, 0.9f, 0.7f, "#3C4148",
+        private static readonly PropKind Safe = new PropKind(true, 110f, 15, 0.8f, 0.9f, 0.7f, "#3C4148",
             new Part(0, 0, 0, 1, 1, 1), new Part(0.1f, 0, -0.5f, 0.2f, 0.18f, 0.08f, false, "#C9CCD1"));
 
         public static readonly Prop[] Props =

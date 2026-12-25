@@ -1,7 +1,7 @@
 # Ritual (mana circle, side circles, timer)
 
 `Assets/FriendSloppy/Features/Ritual/` (`Runtime`, `Editor`, `Tests/Editor`), asmdefs `FriendSloppy.Features.Ritual[.Editor|.Tests]`.
-Uses Interact, HandItems, Grab, PlayerFeatures. Rules of one round only: no map, waiting room or scene travel. Not wired into any scene yet.
+Uses Interact, HandItems, Grab, PlayerFeatures. Rules of one round only: no map, waiting room or scene travel. Wired into the mansion (see [mansion.md](mansion.md)).
 
 ## Rules
 - Server `RitualManager.ServerBegin(manaQuota, sideCircleCount)`: picks 1..3 (and at most the spots present) `SideCircle`s at random, 300 s clock.
@@ -18,7 +18,7 @@ Uses Interact, HandItems, Grab, PlayerFeatures. Rules of one round only: no map,
 | `RitualBuilder` (editor) | `AddManaCircle(pos, parent, network)`, `AddSideCircle(pos, parent, network)`, `AddChalk(pos, network)`, `AddCandle(pos, network)`, `AddManager(parent, network)`, `AddHud(canvas)` (optional args may be left out) |
 
 ## Files (`Runtime`)
-`RitualManager` (round), `RitualRules` (pure, tested), `RitualSettings` (all defaults), `ManaCircle` + `ManaValue` + `BurnEffect` (generated whoosh through Unity audio, not FMOD), `SideCircle`, `RitualItem` -> `Chalk`, `Candle`, `RitualHud` (English text, no localisation).
+`RitualManager` (round), `RitualRules` (pure, tested), `RitualSettings` (all defaults), `ManaCircle` + `ManaValue` + `BurnEffect` (sound = `GameSfx.RitualBurn`, `ritual_burn.wav` from `make_sfx.py`), `SideCircle`, `RitualItem` -> `Chalk`, `Candle`, `RitualHud` (English text, no localisation).
 
 ## Wiring
 1. Editor builder calls `RitualBuilder.Add*` (asmdef reference to `FriendSloppy.Features.Ritual.Editor`). Prefabs, materials and `RitualSettings.asset` go to `Features/Ritual/Generated/`; prefabs are added to the scene's `NetworkManager.spawnPrefabs` (call after the NetworkManager exists). Save the scene afterwards (Mirror scene ids).

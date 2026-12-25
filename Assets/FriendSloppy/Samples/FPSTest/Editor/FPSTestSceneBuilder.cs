@@ -13,6 +13,7 @@ using FriendSloppy.Features.PaintTub.Editor;
 using FriendSloppy.Features.PlanarMirror.Editor;
 using FriendSloppy.Features.Wardrobe.Editor;
 using FriendSloppy.Features.Shop.Editor;
+using FriendSloppy.Features.Expedition.Editor;
 using FriendSloppy.Features.Emotes;
 using FriendSloppy.Features.Emotes.Editor;
 using FriendSloppy.Features.Grab;
@@ -134,6 +135,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private static readonly Vector3 MirrorPosition = new Vector3(-19.75f, 1.07f, -13f); // centre of the glass
         private static readonly Vector2 MirrorSize = new Vector2(4f, 2f);
         private static readonly Vector3 WardrobePosition = new Vector3(-18.6f, 0f, -10.5f);
+        private static readonly Vector3 CarPosition = new Vector3(7.5f, 0f, -15f); // east of the spawn row
+        private static readonly Vector3 MapBoardPosition = new Vector3(4.8f, 0f, -17.2f); // west of the car, not covering its ready sign
         private static readonly Vector3 ShopPosition = new Vector3(-13f, 0f, -17f); // counter, south of the stairs
         private const float WardrobeYaw = 123f;   // degrees; its front faces east-south-east
 
@@ -159,9 +162,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
         /// <summary>
         /// The shared shell of a playable online scene, also used by other sample maps: player prefab, then buildMap
-        /// (gets the prefab, creates level, lights, camera and spawn points, returns the camera), then network, voice and UI.
+        /// (gets the prefab, creates level, lights, camera and spawn points, returns the camera), then network, voice and UI,
+        /// then afterShell (optional: objects that need the NetworkManager).
         /// </summary>
-        public static string BuildPlayableScene(string scenePath, string title, Func<GameObject, Camera> buildMap)
+        public static string BuildPlayableScene(string scenePath, string title, Func<GameObject, Camera> buildMap,
+            Action afterShell = null)
         {
             Report.Clear();
             try
@@ -188,7 +193,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 BuildPlayerSettings();
                 ItemThrowSettings throwSettings = BuildThrowSettings();
                 GameObject playerPrefab = BuildPlayerPrefab(throwSettings);
-                FinishScene(playerPrefab, buildMap(playerPrefab), scenePath);
+                FinishScene(playerPrefab, buildMap(playerPrefab), scenePath, afterShell);
 
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
@@ -575,7 +580,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             return cam;
         }
 
-        private static void FinishScene(GameObject playerPrefab, Camera cam, string scenePath)
+        private static void FinishScene(GameObject playerPrefab, Camera cam, string scenePath, Action afterShell)
         {
             Scene scene = SceneManager.GetActiveScene();
             BuildNetworkManager(playerPrefab);
@@ -583,6 +588,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildVoice(cam);
             BuildInteractHud();
             BuildMenus();
+            afterShell?.Invoke();
 
             var binder = new GameObject("FPSTestCameraBinder").AddComponent<FPSTestCameraBinder>();
             SetObject(binder, "viewCamera", cam);
@@ -604,6 +610,14 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             if (_modules.harp) InstrumentsBuilder.BuildHarp(HarpPosition, Quaternion.identity);
             if (_modules.basketball) SportsBuilder.BuildBasketball(BasketballPosition);
             if (_modules.baseball) SportsBuilder.BuildBaseball(BaseballPosition);
+            if (_modules.expedition)
+            {
+                TMP_FontAsset font = LoadFont("Rolade-Bold");
+                ExpeditionBuilder.AddCar(CarPosition, Quaternion.identity, font);
+                ExpeditionBuilder.AddMapBoard(MapBoardPosition, Quaternion.Euler(0f, -90f, 0f), font);
+                Report.Add("Expedition: car + map board in room 1");
+            }
+
             if (!_modules.roomReset) return;
 
             const float wall = WallThickness * 0.5f;

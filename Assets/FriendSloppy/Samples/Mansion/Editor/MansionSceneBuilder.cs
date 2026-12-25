@@ -2,6 +2,9 @@
 // from FPSTestSceneBuilder.BuildPlayableScene; this file adds the house: rooms, stairs, lights, spawns, markers.
 using System;
 using System.Collections.Generic;
+using FriendSloppy.Features.Expedition;
+using FriendSloppy.Features.Expedition.Editor;
+using FriendSloppy.Features.Ritual.Editor;
 using FriendSloppy.Networking;
 using FriendSloppy.Samples.FPSTest.Editor;
 using UnityEditor;
@@ -16,6 +19,8 @@ namespace FriendSloppy.Samples.Mansion.Editor
         private const string GeneratedDir = "Assets/FriendSloppy/Samples/Mansion/Generated";
         private const string ScenePath = GeneratedDir + "/Mansion.unity";
         private const float SpawnHeight = 0.5f;  // player pivot above the floor (capsule radius + a little)
+        private const float ChalkLift = 0.05f;   // half the chalk's height, so it rests on the furniture
+        private const float CandleLift = 0.14f;  // same for the candle
         private const float StepRise = 0.25f;    // visual step height; walking happens on the invisible ramp
 
         private static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
@@ -35,7 +40,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
         {
             List<string> problems = MansionChecks.Run();
             if (problems.Count > 0) return "ABORTED: fix the mansion data first:\n" + string.Join("\n", problems);
-            return FPSTestSceneBuilder.BuildPlayableScene(ScenePath, "Mansion", BuildMansion);
+            return FPSTestSceneBuilder.BuildPlayableScene(ScenePath, "Mansion", BuildMansion, BuildRitual);
         }
 
         private static Camera BuildMansion(GameObject playerPrefab)
@@ -57,6 +62,29 @@ namespace FriendSloppy.Samples.Mansion.Editor
             BuildSpawnPoints();
 
             return FPSTestSceneBuilder.BuildCamera(new Vector3(0f, 2f, MansionLayout.Spawns[0][1] - 1.5f), Color.black);
+        }
+
+        /// <summary>Ritual objects on the markers and the glue to the expedition. Needs the NetworkManager.</summary>
+        private static void BuildRitual()
+        {
+            foreach (Marker marker in MansionProps.Markers)
+            {
+                Vector3 at = GameObject.Find("Markers").transform.Find(marker.Name).position;
+                if (marker.Name == "MagicCircle") RitualBuilder.AddManaCircle(at);
+                else if (marker.Name.StartsWith("SideCircle")) RitualBuilder.AddSideCircle(at);
+                else if (marker.Name.StartsWith("Chalk")) RitualBuilder.AddChalk(at + Vector3.up * ChalkLift);
+                else if (marker.Name.StartsWith("Candle")) RitualBuilder.AddCandle(at + Vector3.up * CandleLift);
+            }
+
+            RitualBuilder.AddManager();
+            RitualBuilder.AddHud();
+            MapCatalog.Entry map = ExpeditionBuilder.Catalog().maps.Find(e => e.scene == ScenePath);
+            var glue = new GameObject("MansionRitual").AddComponent<MansionRitual>();
+            if (map == null) return;
+
+            var serialized = new SerializedObject(glue);
+            serialized.FindProperty("defaultQuota").intValue = map.baseQuota;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void BuildRooms()

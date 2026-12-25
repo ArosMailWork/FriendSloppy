@@ -20,6 +20,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         [Tooltip("A button in each room that puts its objects back.")] public bool roomReset = true;
         [Tooltip("Falling off the map for 10 s returns you to a spawn point.")] public bool fallRespawn = true;
 
+        [Tooltip("Car and map board in room 1: travel to another map.")] public bool expedition = true;
+
         [Header("Carrying")]
         [Tooltip("Carrying heavy props slows you down.")] public bool heavyPropSlowdown = true;
         [Tooltip("A prop too heavy for its holders stays put.")] public bool tooHeavyStaysPut = true;

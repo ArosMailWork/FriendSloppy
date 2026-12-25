@@ -88,5 +88,7 @@ write("bottle_break", mix(0.6, (0, noise(0.12, 0.025, 0.05, 0.0005, 1.6, 5)), (0
                           (0.02, noise(0.4, 0.1, 0.2, gain=0.6, seed=6)),
                           *((start, tone(0.12, hz, hz, 0.022, 0.0005, 0.35))
                             for start, hz in ((0.04, 3900), (0.09, 5200), (0.15, 3300), (0.21, 4600), (0.3, 5800), (0.38, 4100)))), drive=2.0)
+# An object burns in the mana circle: a dull whoosh with a tone falling under it.
+write("ritual_burn", mix(1.2, (0, noise(1.2, 0.5, 0.85, 0.06, 3.0, 7)), (0, tone(1.2, 320, 70, 0.45, 0.06, 0.4))))
 # Picking up a bottle: a small glassy clink.
 write("bottle_pickup", mix(0.18, (0, tone(0.18, 2400, 2350, 0.04, 0.001)), (0.015, tone(0.12, 3600, 3550, 0.025, 0.001, 0.5))))

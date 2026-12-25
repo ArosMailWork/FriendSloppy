@@ -1,0 +1,10 @@
+{
+    "name": "FriendSloppy.Samples.Mansion",
+    "rootNamespace": "FriendSloppy.Samples.Mansion",
+    "references": [
+        "FriendSloppy.Features.Ritual",
+        "FriendSloppy.Features.Expedition",
+        "Mirror"
+    ],
+    "autoReferenced": true
+}

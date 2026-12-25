@@ -3,6 +3,12 @@
     "rootNamespace": "FriendSloppy.Samples.Mansion.Editor",
     "references": [
         "FriendSloppy.Samples.FPSTest.Editor",
+        "FriendSloppy.Samples.Mansion",
+        "FriendSloppy.Features.Ritual",
+        "FriendSloppy.Features.Ritual.Editor",
+        "FriendSloppy.Features.Expedition",
+        "FriendSloppy.Features.Expedition.Editor",
+        "Mirror",
         "FriendSloppy.Networking"
     ],
     "includePlatforms": [

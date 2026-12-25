@@ -14,6 +14,8 @@ namespace FriendSloppy.Features.Expedition
         private const float QuotaGrowth = 1.25f;     // quota multiplier per successful round
         private const float SuccessWaitSeconds = 5f; // time to read the result before going back
         private const float FailureWaitSeconds = 5f; // time to read the result before the session ends
+        private const float SendWaitSeconds = 0.5f;  // lets the end reason reach the clients before the host stops
+        private const string FailureReason = "The ritual failed."; // shown in everyone's main menu
 
         private static ExpeditionState s_state = new ExpeditionState();
         private static MapCatalog s_catalog;
@@ -111,6 +113,13 @@ namespace FriendSloppy.Features.Expedition
 
             yield return FailureCutscene();
             if (!StillRunning(session)) yield break;
+
+            if (NetworkBootstrap.Instance != null)
+            {
+                NetworkBootstrap.Instance.AnnounceEndReason(FailureReason);
+                yield return new WaitForSecondsRealtime(SendWaitSeconds);
+                if (!StillRunning(session)) yield break;
+            }
 
             // Clean path: also leaves the Steam lobby; clients follow when the host stops.
             if (NetworkBootstrap.Instance != null) NetworkBootstrap.Instance.Leave();

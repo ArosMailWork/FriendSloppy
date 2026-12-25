@@ -5,7 +5,15 @@ low poly mansion. Menu `Tools/FriendSloppy/Build Mansion Scene`; batch `-execute
 FriendSloppy.Samples.Mansion.Editor.MansionSceneBuilder.BuildBatch`. Output `Samples/Mansion/Generated/Mansion.unity`
 (+ materials), added to Build Settings. Player prefab, network, voice, UI and menus come from
 `FPSTestSceneBuilder.BuildPlayableScene` (shared with the FPS test; the prefab lives in `FPSTest/Generated`).
-It does not reference Ritual or Expedition.
+It is the only place where Ritual and Expedition meet.
+
+## Ritual and expedition
+- `MansionSceneBuilder.BuildRitual` puts the manager, HUD, main and side circles, chalk and candles on the `Markers`.
+- `Runtime/MansionRitual` (asmdef `FriendSloppy.Samples.Mansion`, server only): when the map is loaded it starts the round with
+  `ExpeditionSession.CurrentQuota` (or its `defaultQuota`, taken from the MapCatalog, when the scene is opened directly) and
+  1-3 side circles; `ServerFinished` -> `ExpeditionSession.ReportResult`.
+- Mana per prop is in `MansionProps` (small 1-3, heavy 8-15, total 155); `baseQuota` 60 is in `MapCatalog`. The quota grows
+  x1.25 per win, so from the 6th trip (183) it exceeds what the house holds.
 
 ## Files (all in `Editor/`)
 `MansionLayout` rooms, doors, stairs, gallery, rails, spawns | `MansionFurniture` static pieces | `MansionProps` prop
@@ -42,5 +50,5 @@ top of the furniture under them. No `HudRoot`.
 - Then run the checks (Test Runner, EditMode). The builder also refuses to build while they report problems.
 
 ## Limits
-Not yet run in Unity: look, light levels, stair feel and carrying through the stairwells need a play test.
+Look checked by screenshots and reachability by a capsule flood fill; stair feel and carrying through the stairwells need a play test.
 Fall respawn's kill height is -5; the basement floor is -3.5.

@@ -1,5 +1,6 @@
 // Turns the furniture and prop tables into objects. A new furniture kind or prop look is a data row plus, for
 // furniture kinds only, one case in BuildFurniture.
+using FriendSloppy.Features.Ritual;
 using FriendSloppy.Samples.FPSTest.Editor;
 using UnityEngine;
 
@@ -92,6 +93,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
                         Vector3.Scale(new Vector3(part.X, part.Y, part.Z), size),
                         Vector3.Scale(new Vector3(part.W, part.H, part.D), size), part.Color ?? kind.Color);
 
+                go.AddComponent<ManaValue>().mana = kind.Mana;
                 if (kind.Heavy) FPSTestSceneBuilder.AddCarryProp(go, kind.Mass);
                 else FPSTestSceneBuilder.AddHandItem(go, kind.Mass, p.Name, Vector3.Scale(new Vector3(-0.35f, -0.3f, -0.5f), size));
             }

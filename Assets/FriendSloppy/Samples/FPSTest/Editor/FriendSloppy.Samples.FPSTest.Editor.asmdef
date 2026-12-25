@@ -35,6 +35,7 @@
         "FriendSloppy.Features.PlanarMirror.Editor",
         "FriendSloppy.Features.Wardrobe.Editor",
         "FriendSloppy.Features.Shop.Editor",
+        "FriendSloppy.Features.Expedition.Editor",
         "FriendSloppy.Features.Drunk",
         "FriendSloppy.Features.Radio",
         "FriendSloppy.Features.Radio.Editor",

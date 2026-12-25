@@ -31,7 +31,7 @@ Every prop, the HandBall and the Bat carry `PropImpactSound` ([item-sounds.md](i
 
 | Room | Object | Centre (x, z) | Covers x / z |
 |---|---|---|---|
-| 1 | Expedition car and map board ([expedition.md](expedition.md)) | 7.5, -15 / 4.8, -17.2 | car 6.5..8.5 / -17.25..-12.75 |
+| 1 | Expedition truck and map board ([expedition.md](expedition.md)) | 7.5, -15 / 4.8, -17.2 | truck 5.95..9.05 / -18.35..-11.1 |
 | 2 | Bar (guests on -z, shelf against wall B) | 7, 8.4 | 4.95..9.05 / 7.55..9.75 |
 | 2 | Giant piano | -12.5, 5 | -16.3..-8.7 / 3.95..6.05 |
 | 2 | Big harp | 6, 2.5 | 4.65..7.35 / 2.3..2.7 |

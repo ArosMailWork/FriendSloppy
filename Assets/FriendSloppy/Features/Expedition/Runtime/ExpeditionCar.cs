@@ -1,8 +1,5 @@
-// The car: E = get in / get out (ready flag per connection, the player keeps walking). When every connected player is in,
-// a countdown runs and the server travels to the selected map. Extend: departure effects go where TryTravel is called.
-using System.Collections.Generic;
-using System.Linq;
-using FriendSloppy.Features.Interact;
+// The truck: nothing to press. The server watches who stands in the cargo bed; when every player in play is in, a countdown
+// runs and the server travels to the selected map. Stepping out cancels it. Extend: departure effects go where TryTravel is called.
 using FriendSloppy.PlayerFeatures;
 using Mirror;
 using TMPro;
@@ -10,12 +7,14 @@ using UnityEngine;
 
 namespace FriendSloppy.Features.Expedition
 {
-    public class ExpeditionCar : InteractableBase
+    public class ExpeditionCar : NetworkBehaviour
     {
-        private const float UseDistance = 5f; // metres the server accepts, from the car centre
-
         [Tooltip("Seconds between everybody being in and the departure.")]
         [SerializeField] private float countdownSeconds = 3f;
+        [Tooltip("Centre of the boarding space, local to the truck.")]
+        [SerializeField] private Vector3 zoneCenter;
+        [Tooltip("Size of the boarding space: a player counts while their pivot is inside.")]
+        [SerializeField] private Vector3 zoneSize;
         [SerializeField] private TMP_Text sign;
 
         [SyncVar] private int _readyCount;
@@ -23,33 +22,7 @@ namespace FriendSloppy.Features.Expedition
         [SyncVar] private int _secondsLeft;  // 0 = not counting
         [SyncVar] private bool _mapMissing;
 
-        private readonly HashSet<int> _ready = new HashSet<int>(); // server: connection ids
         private readonly Countdown _countdown = new Countdown();
-
-        public override bool ClicksOnPress => true;
-
-        public override void OnStartClient()
-        {
-            // The hover outline takes every child renderer that is active when it is created: keep the text out of it.
-            if (sign != null) sign.gameObject.SetActive(false);
-            base.OnStartClient();
-            if (sign != null) sign.gameObject.SetActive(true);
-        }
-
-        [Server]
-        public override void ServerOnInteract(PlayerInteract playerInteract)
-        {
-            if (!IsPlayerInRange(playerInteract, transform.position, UseDistance)) return;
-
-            NetworkConnectionToClient conn = playerInteract.connectionToClient;
-            bool getIn = !_ready.Remove(conn.connectionId);
-            if (getIn) _ready.Add(conn.connectionId);
-            TargetPrompt(conn, getIn);
-        }
-
-        [TargetRpc]
-        private void TargetPrompt(NetworkConnectionToClient target, bool inside) =>
-            TooltipMessage = inside ? "[E] Get out" : "[E] Get in";
 
         private void Update()
         {
@@ -59,19 +32,21 @@ namespace FriendSloppy.Features.Expedition
 
         private void ServerTick()
         {
-            // Polling: players who left drop out, players still loading count as not ready.
-            // Players out of play (IOutOfPlay) are neither counted nor ready.
-            _ready.RemoveWhere(id => !NetworkServer.connections.ContainsKey(id));
-            (_readyCount, _playerCount) = ExpeditionRules.Count(NetworkServer.connections.Keys,
-                id => OutOfPlay.Is(NetworkServer.connections[id].identity), _ready.Contains);
+            // Players out of play (IOutOfPlay) are not counted; players still loading count as not inside.
+            (_readyCount, _playerCount) = ExpeditionRules.Count(NetworkServer.connections.Values,
+                connection => OutOfPlay.Is(connection.identity), IsAboard);
 
             bool allReady = ExpeditionRules.AllReady(_readyCount, _playerCount);
             _mapMissing = allReady && !ExpeditionSession.IsAvailable(ExpeditionSession.SelectedMap);
 
             bool depart = _countdown.Tick(allReady && !_mapMissing && !ExpeditionSession.OnExpedition, Time.deltaTime, countdownSeconds);
             _secondsLeft = _countdown.Running ? Mathf.CeilToInt(_countdown.Remaining) : 0;
-            if (depart && ExpeditionSession.TryTravel()) _ready.Clear();
+            if (depart) ExpeditionSession.TryTravel();
         }
+
+        private bool IsAboard(NetworkConnectionToClient connection) =>
+            connection.identity && new Bounds(zoneCenter, zoneSize)
+                .Contains(transform.InverseTransformPoint(connection.identity.transform.position));
 
         private void ShowSign()
         {
@@ -79,7 +54,7 @@ namespace FriendSloppy.Features.Expedition
 
             string text = _mapMissing ? "Map not available.\nPick another one on the board."
                 : _secondsLeft > 0 ? $"Leaving in {_secondsLeft}"
-                : $"{_readyCount}/{_playerCount} ready";
+                : $"Get in the truck\n{_readyCount}/{_playerCount}";
             if (sign.text != text) sign.text = text;
 
             Camera view = Camera.main; // turn the sign to the viewer

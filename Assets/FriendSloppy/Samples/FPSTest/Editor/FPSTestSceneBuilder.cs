@@ -620,9 +620,9 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             if (_modules.expedition)
             {
                 TMP_FontAsset font = LoadFont("Rolade-Bold");
-                ExpeditionBuilder.AddCar(CarPosition, Quaternion.identity, font);
+                ExpeditionBuilder.AddCar(CarPosition, Quaternion.Euler(0f, 180f, 0f), font); // rear and ramp face the room
                 ExpeditionBuilder.AddMapBoard(MapBoardPosition, Quaternion.Euler(0f, -90f, 0f), font);
-                Report.Add("Expedition: car + map board in room 1");
+                Report.Add("Expedition: truck + map board in room 1");
             }
             if (_modules.ghostAndRevival) GhostBuilder.AddRevivalAltar(AltarPosition, Quaternion.identity, LoadFont("Rolade-Bold"));
 

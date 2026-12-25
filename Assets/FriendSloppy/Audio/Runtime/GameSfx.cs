@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using FMOD;
 using FMODUnity;
+using ProximityVoice;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
 
@@ -39,8 +40,17 @@ namespace FriendSloppy.Audio
 
         private const float FallbackVolume = 0.7f; // used when the library has no entry for a sound
 
-        private const float MinDistance = 2f;   // full volume up to here (m)
-        private const float MaxDistance = 30f;  // silent from here (m)
+        private const float WorldVolume = 0.5f;       // all sounds in the world (not menu sounds): keeps them under a voice
+        private const float ReferenceDistance = 1.5f; // full volume up to here (m), then -6 dB per doubling of distance
+        private const float DefaultRange = 15f;       // silent from here (m), for sounds not listed in Ranges
+        private const float NoFmodRolloff = 10000f;   // FMOD only pans; the distance volume is VoiceSpatial.Rolloff
+
+        // Metres from which a world sound is silent: louder things carry farther.
+        private static readonly Dictionary<string, float> Ranges = new Dictionary<string, float>
+        {
+            { ItemImpact, 20f }, { BatHitPlayer, 20f }, { BatHitObject, 20f }, { DoorOpen, 16f }, { Stagger, 16f },
+            { BatSwing, 12f }, { ButtonPress, 12f }
+        };
         private const int BurstLimit = 4;       // same sound: at most this many starts...
         private const float BurstWindow = 0.2f; // ...per this many seconds (a collapsing pile must not roar)
 
@@ -62,6 +72,10 @@ namespace FriendSloppy.Audio
             PlayCount = 0;
             Played = null;
         }
+
+        /// <summary>Share (0..1) of its volume a world sound keeps at this distance from the listener.</summary>
+        public static float DistanceGain(string name, float distance) =>
+            VoiceSpatial.Rolloff(distance, ReferenceDistance, Ranges.TryGetValue(name, out float range) ? range : DefaultRange);
 
         /// <summary>Volume (0..1) and pitch of an impact at <paramref name="speed"/> m/s; volume 0 = too soft to hear.</summary>
         public static void Impact(float speed, float minSpeed, float maxSpeed, out float volume, out float pitch)
@@ -88,6 +102,7 @@ namespace FriendSloppy.Audio
             if (library != null && library.TryGetEntry(name, out entry)) level = entry.volume;
             else Warn(name, $"GameSfx: no '{name}' entry in the SoundLibrary (Audio/Resources/SoundLibrary); playing the wav.");
             level *= Mathf.Clamp01(volume);
+            if (!ui) level *= WorldVolume;
 
             if ((!entry.eventRef.IsNull && TryPlayEvent(name, entry.eventRef, position, level, pitch, ui))
                 || TryPlayWav(name, position, ref level, pitch, ui))
@@ -138,15 +153,19 @@ namespace FriendSloppy.Audio
             DynamicAudioManager audio = DynamicAudioManager.Instance; // asking for a missing bus logs an error
             if (audio != null && audio.BusNames.Contains("SFX")) volume *= Mathf.Max(0f, audio.GetBusVolume("SFX"));
 
+            float distanceGain = 1f;
             if (ui) channel.set3DLevel(0f); // no distance, no direction
             else
             {
                 VECTOR pos = position.ToFMODVector();
                 VECTOR still = default;
                 channel.set3DAttributes(ref pos, ref still);
+                // Set once at the start: these sounds are too short for the listener to move far.
+                core.get3DListenerAttributes(0, out VECTOR ear, out _, out _, out _);
+                distanceGain = DistanceGain(name, Vector3.Distance(position, new Vector3(ear.x, ear.y, ear.z)));
             }
 
-            channel.setVolume(volume);
+            channel.setVolume(volume * distanceGain);
             channel.setPitch(pitch);
             channel.setPaused(false);
             return true;
@@ -173,8 +192,8 @@ namespace FriendSloppy.Audio
             if (Loaded.TryGetValue(name, out sound)) return sound.hasHandle();
 
             string path = Application.streamingAssetsPath + "/Sfx/" + name + ".wav";
-            RESULT result = RuntimeManager.CoreSystem.createSound(path, MODE._3D | MODE._3D_LINEARSQUAREROLLOFF | MODE.CREATESAMPLE, out sound);
-            if (result == RESULT.OK) sound.set3DMinMaxDistance(MinDistance, MaxDistance);
+            RESULT result = RuntimeManager.CoreSystem.createSound(path, MODE._3D | MODE.CREATESAMPLE, out sound);
+            if (result == RESULT.OK) sound.set3DMinMaxDistance(NoFmodRolloff, NoFmodRolloff + 1f);
             else
             {
                 Debug.LogWarning($"GameSfx: cannot load '{path}' ({result}).");

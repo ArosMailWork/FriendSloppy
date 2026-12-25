@@ -64,9 +64,9 @@ Hiện tên phím trên icon: `ProximityVoice.Icons.VoiceHudIcon.KeyLabel = () =
 
 Trên component `VoicePlayer` của prefab người chơi:
 
-- **Full Volume Distance** (mặc định 8 m): trong khoảng này nghe to hết cỡ.
-- **Silent Distance** (mặc định 50 m): từ đây trở đi im lặng.
-- **Falloff**: đường cong âm lượng ở giữa.
+- **Full Volume Distance** (mặc định 2 m): trong khoảng này nghe to hết cỡ.
+- **Silent Distance** (mặc định 18 m): từ đây trở đi im lặng.
+- **Falloff**: để trống = nhỏ dần như ngoài đời (xa gấp đôi thì giảm 6 dB); vẽ đường cong nếu muốn thay.
 
 ## Hiệu ứng giọng
 

@@ -7,6 +7,15 @@ namespace FriendSloppy.Audio.Tests
     public class GameSfxTests
     {
         [Test]
+        public void DistanceGain_LouderThingsCarryFarther()
+        {
+            Assert.AreEqual(1f, GameSfx.DistanceGain(GameSfx.ButtonPress, 1.5f));
+            Assert.AreEqual(0.5f, GameSfx.DistanceGain(GameSfx.ItemImpact, 3f), 1e-5f);
+            Assert.AreEqual(0f, GameSfx.DistanceGain(GameSfx.ButtonPress, 12f));
+            Assert.Greater(GameSfx.DistanceGain(GameSfx.ItemImpact, 12f), 0f);
+        }
+
+        [Test]
         public void Impact_SlowerThanMinimum_IsSilent()
         {
             GameSfx.Impact(1f, 1.5f, 9f, out float volume, out _);

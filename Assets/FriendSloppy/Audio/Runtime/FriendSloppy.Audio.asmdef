@@ -3,7 +3,8 @@
     "rootNamespace": "FriendSloppy.Audio",
     "references": [
         "Mirror",
-        "FMODUnity"
+        "FMODUnity",
+        "ProximityVoice"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

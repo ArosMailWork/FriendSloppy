@@ -34,8 +34,15 @@ namespace FriendSloppy.Features.Radio
             return behind > Tolerance ? 1.01f : behind < -Tolerance ? 0.99f : 1f;
         }
 
-        /// <summary>Volume at this distance: the voice curve x the radio's own trim x the player's volume setting.</summary>
-        public static float Gain(float distance, float trim, float setting) => VoiceSpatial.DistanceGain(distance) * trim * setting;
+        /// <summary>Ear levels and distance volume of the radio. <paramref name="carried"/> = the listener's own radio: it is
+        /// less than 1 m from the ears (both nearly equal, full level), so it gets a fixed place at the right side instead.</summary>
+        public static float Hear(bool carried, float side, float distance, float distanceGain, float carriedSide, float carriedVolume,
+            out float left, out float right)
+        {
+            // FullDistance is beyond the near field, so the fixed side applies in full.
+            VoiceSpatial.Ears(carried ? carriedSide : side, carried ? VoiceSpatial.FullDistance : distance, out left, out right);
+            return carried ? carriedVolume : distanceGain;
+        }
 
         /// <summary>The "Music" volume setting, else "SFX", else 1 (those buses exist only once FMOD banks have them).
         /// Master is not included: the radio plays on the master group, so it already applies there.</summary>

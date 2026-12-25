@@ -84,4 +84,4 @@ See [emotes.md](emotes.md), [interact.md](interact.md), [hand-items.md](hand-ite
 `FriendSloppy.PlayerFeatures.LookSettings` (static: `Sensitivity` multiplier, `InvertY`, `Fov` (0 = leave camera), event `Changed`). `PlayerController` multiplies `lookSensitivity`, flips pitch and sets the view camera FOV from it; written by the Settings module ([settings.md](settings.md)).
 
 ## Crouch on other machines
-Crouch lowers only the `ViewPoint` (the capsule does not change). `PlayerController` syncs it (`_syncedCrouch`), so hands, held item and the server's hit / throw origin follow on every copy. Remote bodies show no crouch pose yet.
+`PlayerController` syncs crouch (`_syncedCrouch`) and eases one value on every copy: `ViewPoint` height (so hands, held item and the server's hit / throw origin follow) and `PlayerCrouchBody.SetDrop` (capsule collider + body mesh, feet stay; see [cosmetics.md](cosmetics.md#crouching) for the outfit). The owner stays crouched under a low ceiling (`HasRoomToStand`: ignores itself, its held / carried things and triggers) and the shape is frozen while ragdoll / staggered / Locked.

@@ -31,6 +31,15 @@ Placeholder counts: Hat 16, Clothes 12, Face 11, Glasses 10, Shoes 8, Necklace 7
 `CosmeticsAssetBuilder.cs`, the rest in its `.Hats/.Clothes/.Face/.Accessories.cs` parts. `Describe()` lists them without
 writing assets (used by tests).
 
+## Crouching
+The body gets shorter in the middle only (`PlayerCrouchBody`: capsule collider + its own copy of the body mesh, feet stay).
+`PlayerCrouchBody.CrouchDrop` (`IBodyCrouch`) = `headHeight - headHeightCrouch`, eased; maths in `PlayerFeatures/BodyCrouch.cs`
+(`CrouchShape`, tests `PlayerFeatures/Tests/Editor/CrouchShapeTests.cs`). `PlayerCosmetics` follows it in `LateUpdate`:
+`Head` anchor and Necklace move down rigidly, Shoes stay, Clothes are squeezed between `TorsoBottom` and `NeckHeight`
+(direct child parts of the prefab: non-ball upright parts get shorter, the rest only move). A clothes item made of one
+mesh with no children just moves down, so build clothes from parts. Owner: crouch is polled in `PlayerController`, stays on
+under a low ceiling, and is frozen while ragdoll/staggered/locked state.
+
 ## Owner view / cameras
 No layer. `PlayerFeatures/OwnerViewHider` makes the listed roots (`BodyVisual`, `BodyOutfit`, `HeadOutfit`) shadows-only while the
 local player's `ViewCamera` renders; every other camera (a mirror) sees the full player. Hand items stay visible to the owner.

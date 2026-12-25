@@ -76,3 +76,5 @@ Builder note: `SetMask` writes `m_Bits` with `uintValue` (intValue clamped the m
 
 ## Player body (builder constants)
 Capsule height 1.15 m, radius 0.4; `ViewPoint` 0.45 above the pivot (0.15 crouched). Hands 0.25 m (see [hands.md](hands.md)). Body colour, outfit and the default sunglasses come from `PlayerCosmetics` (see [cosmetics.md](cosmetics.md)); `BodyOutfit` / `HeadOutfit` are its anchors.
+
+Shared shell: `FPSTestSceneBuilder.BuildPlayableScene` (player, network, voice, UI) and `AddCarryProp` / `AddHandItem` are also used by the [mansion map](mansion.md).

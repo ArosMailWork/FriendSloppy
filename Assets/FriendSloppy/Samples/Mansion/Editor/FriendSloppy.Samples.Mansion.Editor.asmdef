@@ -1,0 +1,19 @@
+{
+    "name": "FriendSloppy.Samples.Mansion.Editor",
+    "rootNamespace": "FriendSloppy.Samples.Mansion.Editor",
+    "references": [
+        "FriendSloppy.Samples.FPSTest.Editor",
+        "FriendSloppy.Networking"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

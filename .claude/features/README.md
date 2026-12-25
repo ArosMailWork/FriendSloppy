@@ -45,3 +45,4 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Expedition | [expedition.md](expedition.md) | `Features/Expedition`: map board + car in the waiting room, travel to the map, quota, round result (`ExpeditionSession.ReportResult`); builder `ExpeditionBuilder`. |
 | Inventory HUD | [inventory-hud.md](inventory-hud.md) | `Features/InventoryHud`: 3 pocket boxes bottom right with item pictures and names + in-hand name tag; display only. |
 | Ritual | [ritual.md](ritual.md) | `Features/Ritual`: ritual round (mana circle that burns items, 1-3 side circles with chalk and candles, 5 min timer, HUD), builder `RitualBuilder`. |
+| Mansion map | [mansion.md](mansion.md) | Editor builder `Tools/FriendSloppy/Build Mansion Scene` (`Samples/Mansion`): interior house from data tables (rooms, furniture, props, lights, markers) on the shared playable-scene shell. |

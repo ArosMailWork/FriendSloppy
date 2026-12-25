@@ -49,6 +49,23 @@ namespace FriendSloppy.Features.Expedition.Tests
         }
 
         [Test]
+        public void CountdownNumberFollowsServerTime()
+        {
+            Assert.AreEqual(0, ExpeditionRules.SecondsLeft(0d, 100d));
+            Assert.AreEqual(5, ExpeditionRules.SecondsLeft(105d, 100d));
+            Assert.AreEqual(1, ExpeditionRules.SecondsLeft(105d, 104.5d));
+            Assert.AreEqual(1, ExpeditionRules.SecondsLeft(105d, 105.2d)); // never 0 while still counting
+        }
+
+        [Test]
+        public void SignShowsCounterThenRedCountdown()
+        {
+            Assert.AreEqual("Players 1/2", ExpeditionRules.SignText(1, 2, 0, false));
+            StringAssert.Contains("<color=#FF2020>", ExpeditionRules.SignText(2, 2, 5, false));
+            StringAssert.Contains(">5<", ExpeditionRules.SignText(2, 2, 5, false));
+        }
+
+        [Test]
         public void ResultCountsOnceAndOnlyOnExpedition()
         {
             var state = new ExpeditionState();

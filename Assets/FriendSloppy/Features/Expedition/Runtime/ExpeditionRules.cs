@@ -12,6 +12,16 @@ namespace FriendSloppy.Features.Expedition
 
         public static bool AllReady(int ready, int players) => players > 0 && ready >= players;
 
+        /// <summary>Countdown number to show at server time <paramref name="now"/>; 0 = not counting (departAt 0).</summary>
+        public static int SecondsLeft(double departAt, double now) =>
+            departAt > 0d ? Math.Max(1, (int)Math.Ceiling(departAt - now)) : 0;
+
+        /// <summary>What the truck signs say (TMP rich text).</summary>
+        public static string SignText(int ready, int players, int secondsLeft, bool mapMissing) =>
+            mapMissing ? "Map not available.\nPick another one on the board."
+            : secondsLeft > 0 ? $"<color=#FF2020><size=350%><b>{secondsLeft}</b></size></color>"
+            : $"Players {ready}/{players}";
+
         /// <summary>Ready and total players, leaving out the excluded ones.</summary>
         public static (int ready, int players) Count<T>(IEnumerable<T> all, Func<T, bool> excluded, Func<T, bool> isReady)
         {

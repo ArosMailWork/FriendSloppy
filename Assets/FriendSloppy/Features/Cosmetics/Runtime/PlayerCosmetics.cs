@@ -31,7 +31,21 @@ namespace FriendSloppy.Features.Cosmetics
         private MaterialPropertyBlock _block;
         private CosmeticLook? _wanted; // owner only: what is saved (the server may not have confirmed it yet)
 
+        // Crouching (root space, metres): clothes are squeezed between these two heights.
+        private const float TorsoBottom = -0.25f; // hems below this stay where they are
+        private const float NeckHeight = 0.23f;   // collar line: moves down as far as the head
+        private IBodyCrouch _crouch;
+        private Vector3 _headStand;
+        private float _appliedDrop;
+        private bool _outfitChanged;
+
         public CosmeticCatalog Catalog => catalog;
+
+        private void Awake()
+        {
+            _crouch = GetComponent<IBodyCrouch>();
+            if (headAnchor != null) _headStand = headAnchor.localPosition;
+        }
 
         /// <summary>The synced look (previews not included).</summary>
         public CosmeticLook Look => _look;
@@ -163,6 +177,47 @@ namespace FriendSloppy.Features.Cosmetics
         private void LateUpdate()
         {
             if (headAnchor != null && viewPoint != null) headAnchor.rotation = viewPoint.rotation;
+
+            float drop = _crouch?.CrouchDrop ?? 0f;
+            if (drop == _appliedDrop && !_outfitChanged) return;
+
+            _appliedDrop = drop;
+            _outfitChanged = false;
+            if (headAnchor != null) headAnchor.localPosition = _headStand + Vector3.down * drop;
+            FitToBody(CosmeticSlot.Necklace, drop);
+            FitToBody(CosmeticSlot.Clothes, drop);
+        }
+
+        // Shoes stay on the ground and are left alone. The necklace follows the neck rigidly. Clothes parts (direct children
+        // of the item prefab) are squeezed with the torso; balls only move, so buttons stay round.
+        private void FitToBody(CosmeticSlot slot, float drop)
+        {
+            List<GameObject> shown = _shown[(int)slot];
+            CosmeticItem item = shown == null || shown.Count == 0 ? null : catalog.Find(_shownIds[(int)slot]);
+            if (item == null || item.anchor != CosmeticAnchor.Body) return;
+
+            Transform root = shown[0].transform, stand = item.prefab.transform;
+            if (slot == CosmeticSlot.Necklace || root.childCount == 0)
+            {
+                root.localPosition = stand.localPosition + Vector3.down * drop;
+                return;
+            }
+
+            for (int i = 0; i < stand.childCount && i < root.childCount; i++)
+            {
+                Transform part = root.GetChild(i), from = stand.GetChild(i);
+                Mesh mesh = from.TryGetComponent(out MeshFilter filter) ? filter.sharedMesh : null;
+                Vector3 position = from.localPosition, scale = from.localScale;
+                bool stretches = mesh != null && mesh.name != "Sphere" && Mathf.Abs((from.localRotation * Vector3.up).y) > 0.8f;
+                float half = stretches ? mesh.bounds.extents.y * Mathf.Abs(scale.y) : 0f;
+
+                CrouchShape.ShiftSpan(position.y, half, TorsoBottom, NeckHeight, drop, out float y, out float squeeze);
+                if (half <= 0f) y = CrouchShape.Shift(position.y, TorsoBottom, NeckHeight, drop);
+                position.y = y;
+                scale.y *= squeeze;
+                part.localPosition = position;
+                part.localScale = scale;
+            }
         }
 
         private void Apply()
@@ -202,6 +257,7 @@ namespace FriendSloppy.Features.Cosmetics
                 Destroy(go);
             }
             shown.Clear();
+            _outfitChanged = true;
             if (item == null || item.prefab == null) return;
 
             if (item.anchor == CosmeticAnchor.Hands)

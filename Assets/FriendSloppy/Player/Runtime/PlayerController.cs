@@ -53,7 +53,7 @@ namespace FriendSloppy.Player
         [SyncVar] public Vector3 serverVelocity;
         // Look pitch of the owner (degrees), written by the server so remote copies see where the player looks.
         [SyncVar] private float _syncedPitch;
-        // Crouch of the owner, so remote copies lower the view point (hands, held item, server-side hit and throw origin).
+        // Crouch of the owner, so remote copies lower the view point (hands, held item, server-side hit and throw origin) and the body.
         [SyncVar(hook = nameof(OnSyncedCrouchChanged))] private bool _syncedCrouch;
 
         // Owner-only data (never read by other machines).
@@ -73,6 +73,12 @@ namespace FriendSloppy.Player
         private PlayerSettings _ps;
         private Rigidbody _rb;
         private PlayerStagger _stagger;
+        private PlayerCrouchBody _crouchBody;
+
+        private bool _crouched;    // owner only: the current crouch, which outlives the key under a low ceiling
+        private float _crouchDrop; // every copy: eased metres between standing and crouching
+        private Tween _crouchTween;
+        private readonly Collider[] _headroomHits = new Collider[16];
 
         private readonly RaycastHit[] _groundCheckHits = new RaycastHit[16];
         private readonly RaycastHit[] _jumpCheckHits = new RaycastHit[16];
@@ -143,7 +149,6 @@ namespace FriendSloppy.Player
                 _isLocked = value;
                 if (_isLocked)
                 {
-                    Crouch(false);
                     _moveInput = Vector2.zero;
                     _horizontalMoveDirection = Vector3.zero;
                 }
@@ -167,6 +172,7 @@ namespace FriendSloppy.Player
             _rb = GetComponent<Rigidbody>();
             _host = GetComponent<PlayerFeatureHost>();
             _stagger = GetComponent<PlayerStagger>();
+            _crouchBody = GetComponent<PlayerCrouchBody>();
 
             _rb.freezeRotation = true;
         }
@@ -178,13 +184,14 @@ namespace FriendSloppy.Player
 
         private void OnDisable() => UnsubscribeInput();
 
+        private void OnDestroy() => _crouchTween?.Kill();
+
         private void SubscribeInput()
         {
             UnsubscribeInput();
             InputEvents.OnMoveEvent += OnMove;
             InputEvents.OnAimEvent += OnAim;
             InputEvents.OnJumpEvent += OnJump;
-            InputEvents.OnCrouchEvent += OnCrouch;
         }
 
         private void UnsubscribeInput()
@@ -192,13 +199,13 @@ namespace FriendSloppy.Player
             InputEvents.OnMoveEvent -= OnMove;
             InputEvents.OnAimEvent -= OnAim;
             InputEvents.OnJumpEvent -= OnJump;
-            InputEvents.OnCrouchEvent -= OnCrouch;
         }
 
         private void FixedUpdate()
         {
             if (!isLocalPlayer) return;
 
+            UpdateCrouch();
             CheckGround();
             MovePlayer();
             ApplyYaw();
@@ -245,7 +252,7 @@ namespace FriendSloppy.Player
         public override void OnStartClient()
         {
             base.OnStartClient();
-            MoveHead(!isLocalPlayer && _syncedCrouch);
+            if (!isLocalPlayer) ApplyCrouch(_syncedCrouch, 0f); // late joiners: already crouched, no transition
         }
 
         public override void OnStartLocalPlayer()
@@ -373,11 +380,6 @@ namespace FriendSloppy.Player
             _lastJumpTime = Time.time;
             CheckJump();
             Jump();
-        }
-
-        private void OnCrouch(bool isPressed)
-        {
-            Crouch(isPressed);
         }
 
         // Never ground: our own body, and a staggered friend we are carrying. Grab already ignores that collision, but these
@@ -513,7 +515,7 @@ namespace FriendSloppy.Player
             Vector3 slopeDir = Vector3.ProjectOnPlane(_horizontalMoveDirection, _groundVector).normalized;
             float targetSpeed = _ps.maxSpeed;
 
-            if (InputEvents.IsCrouchPressed)
+            if (_crouched)
             {
                 targetSpeed = _ps.crouchMaxSpeed;
             }
@@ -593,43 +595,78 @@ namespace FriendSloppy.Player
             OnJumpFeedback(isGrounded);
         }
 
-        private void Crouch(bool isPressed)
+        // Owner, polled: the key alone is not enough, a low ceiling keeps the player down. Skipped while ragdoll, staggered,
+        // lying or in the Locked state: the shape stays as it is until the player is upright again.
+        private void UpdateCrouch()
         {
-            if (IsLocked || IsStaggered)
-            {
-                return;
-            }
+            if (IsStaggered || _gettingUp || State != PlayerState.Free) return;
 
-            if (State == PlayerState.Locked)
-            {
-                return;
-            }
+            bool wanted = hasBody && !IsLocked && InputEvents.IsCrouchPressed;
+            bool crouched = CrouchShape.StaysCrouched(wanted, _crouched, !_crouched || wanted || HasRoomToStand());
+            if (crouched == _crouched) return;
 
-            if (!hasBody)
-            {
-                return;
-            }
+            _crouched = crouched;
+            ApplyCrouch(crouched, _ps.headMoveDuration);
+            if (isServer) _syncedCrouch = crouched;
+            else CmdSetCrouch(crouched);
 
-            MoveHead(isPressed);
-            if (isLocalPlayer)
-            {
-                if (isServer) _syncedCrouch = isPressed;
-                else CmdSetCrouch(isPressed);
-            }
-
-            OnClientCrouched?.Invoke(isPressed);
+            OnClientCrouched?.Invoke(crouched);
         }
 
-        private void MoveHead(bool crouched) =>
-            ViewPoint.DOLocalMoveY(crouched ? _ps.headHeightCrouch : _ps.headHeight, _ps.headMoveDuration, false)
-                .SetEase(Ease.InOutSine);
+        private bool HasRoomToStand()
+        {
+            if (_crouchBody == null) return true;
+
+            _crouchBody.GetHeadroom(out Vector3 from, out Vector3 to, out float radius);
+            // Slightly thinner than the capsule, so a wall we lean against is not a ceiling.
+            int count = Physics.OverlapCapsuleNonAlloc(from, to, radius - 0.02f, _headroomHits, Physics.AllLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = _headroomHits[i];
+                if (hit.transform.IsChildOf(transform) || Physics.GetIgnoreLayerCollision(gameObject.layer, hit.gameObject.layer)) continue;
+
+                Rigidbody body = hit.attachedRigidbody;
+                if (body != null && (body == _rb || (body.TryGetComponent(out IHandledProp held) && held.IsHandledBy(netId, 0f)))) continue;
+
+                return false;
+            }
+
+            return true;
+        }
+
+        // View point, collider and body mesh all follow one eased value.
+        private void ApplyCrouch(bool crouched, float duration)
+        {
+            float target = crouched ? _ps.headHeight - _ps.headHeightCrouch : 0f;
+            _crouchTween?.Kill();
+            if (duration <= 0f)
+            {
+                SetCrouchDrop(target);
+                return;
+            }
+
+            _crouchTween = DOTween.To(() => _crouchDrop, SetCrouchDrop, target, duration).SetEase(Ease.InOutSine);
+        }
+
+        private void SetCrouchDrop(float drop)
+        {
+            _crouchDrop = drop;
+            Vector3 eye = ViewPoint.localPosition;
+            eye.y = _ps.headHeight - drop;
+            ViewPoint.localPosition = eye;
+            if (_crouchBody != null) _crouchBody.SetDrop(drop);
+        }
 
         [Command]
-        private void CmdSetCrouch(bool crouched) => _syncedCrouch = crouched;
+        private void CmdSetCrouch(bool crouched)
+        {
+            _syncedCrouch = crouched;
+            if (!isClient) ApplyCrouch(crouched, _ps.headMoveDuration); // a dedicated server gets no SyncVar hook
+        }
 
         private void OnSyncedCrouchChanged(bool oldValue, bool newValue)
         {
-            if (!isLocalPlayer) MoveHead(newValue);
+            if (!isLocalPlayer) ApplyCrouch(newValue, _ps.headMoveDuration);
         }
 
         private void StepClimb()

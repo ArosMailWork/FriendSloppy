@@ -384,6 +384,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             var host = root.AddComponent<PlayerFeatureHost>();
             SetObject(host, "viewPoint", viewPoint);
             SetObject(host, "body", rb);
+            SetObject(root.AddComponent<PlayerCrouchBody>(), "bodyMesh", bodyVisual.GetComponent<MeshFilter>());
             root.AddComponent<PlayerController>();
             root.AddComponent<FPSTestPlayerBody>();
             // The owner's camera sits inside the capsule: hide body and outfit from that camera only.

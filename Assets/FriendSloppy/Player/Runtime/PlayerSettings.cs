@@ -12,6 +12,7 @@ namespace FriendSloppy.Player
         public float playerRadius;
         public float playerHeadRadius;
         public float headHeight;
+        [Tooltip("Eye height while crouched; the body, collider and outfit get shorter by headHeight minus this.")]
         public float headHeightCrouch;
         public float headMoveDuration;
 

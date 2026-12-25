@@ -1,0 +1,19 @@
+{
+    "name": "FriendSloppy.Features.Instruments",
+    "rootNamespace": "FriendSloppy.Features.Instruments",
+    "references": [
+        "FriendSloppy.Audio",
+        "FriendSloppy.Features.Interact",
+        "FMODUnity",
+        "Mirror"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

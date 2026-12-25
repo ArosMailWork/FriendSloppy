@@ -11,7 +11,7 @@ Gets up when ALL are true:
 - unbroken ground contact for `StaggerRecovery.GroundContactSeconds` (0.3 s): a contact surface facing up (up to 60 degrees: floor, slopes, stairs, top of props). Players and dummies (anything `IStaggerable`) never count;
 - not held: `recoverDelayAfterRelease` passed since the last release. Held: no delay, so **a held body resting on the ground with the time over gets up and breaks the grip** (confirmed by the owner).
 
-Lifted or flying = staggered without limit; after a throw it gets up after landing. A body below `PlayerStagger.fallLimitY` (-30) is put back on a spawn point (`NetworkManager.GetStartPosition`) so it can land.
+Lifted or flying = staggered without limit; after a throw it gets up after landing. A body below `PlayerStagger.fallLimitY` (-30) is put back on a spawn point (`NetworkManager.GetStartPosition`) so it can land; while the player has an active `IFallRespawn` ([fall-respawn.md](fall-respawn.md)) that rule waits for it (10 s).
 
 ## Triggers
 - Entering stagger plays `GameSfx.Stagger` on every copy (`PlayerStagger.Apply`, see [audio.md](audio.md)); heard on host and client in the 2026-12-24 LAN test.

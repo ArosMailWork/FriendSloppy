@@ -38,6 +38,7 @@ What the bake step does (`Editor/MansionBake.cs`, constants at the top):
 - Thin and tiny renderers use probes. Lightmap UVs (second UV set) are generated for generated meshes.
 - Light probe grid in every room; CPU lightmapper, shadowmask, 16 texels per metre (24 before the house doubled), no bounces.
 - Baked lamps get `shadowStrength` 0 so no realtime shadow map is rendered for them.
+- Result of 2026-12-26 (bigger house, 16 texels): about 10 min, 9 lightmaps, 2441 probes, 12 of 40 lamps with baked shadows.
 - Result of 2026-12-25 (small house, 24 texels): 8 lightmaps, 938 probes, 9 of 23 lamps with baked shadows, 1 (main cellar lamp) with a
   realtime shadow.
 

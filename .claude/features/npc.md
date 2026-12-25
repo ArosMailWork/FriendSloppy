@@ -11,6 +11,7 @@ Runtime uses PlayerFeatures + Audio only; the builder adds `StaggerImpactDetecto
   door. Staggered bodies and fast props still hit it. It is on the `Player` layer (player probes skip it).
 - `WandererNpc`: far random points, short pauses, sometimes sprints; flees `panicSeconds` from a hard impact, stagger or chase
   within `panicRadius`.
+- Hunter look (`NpcBuilder`): the coat capsule ends at the neck (top 1.15) so the great helm and its state visor are not buried in it.
 - `HunterNpc`: Patrol (`NpcPatrolPoint`s, else random points) -> Suspicious (noise or running player) -> Chase (view cone + line
   of sight; crouching = `crouchViewRange`) -> Search (8 s) -> Patrol. Catch = `ServerStagger` + `ICuffable.ServerCuff`, then Rest
   6 s. Ignores cuffed players. Visor colour = state; `spotSound` when he starts a chase.

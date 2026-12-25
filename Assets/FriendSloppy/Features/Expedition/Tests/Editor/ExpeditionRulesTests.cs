@@ -1,0 +1,58 @@
+// EditMode tests of the pure expedition rules.
+using NUnit.Framework;
+
+namespace FriendSloppy.Features.Expedition.Tests
+{
+    public class ExpeditionRulesTests
+    {
+        [Test]
+        public void QuotaGrowsPerLevel()
+        {
+            Assert.AreEqual(100, ExpeditionRules.Quota(100, 0, 1.25f));
+            Assert.AreEqual(125, ExpeditionRules.Quota(100, 1, 1.25f));
+            Assert.AreEqual(156, ExpeditionRules.Quota(100, 2, 1.25f));
+        }
+
+        [Test]
+        public void NextMapWraps()
+        {
+            Assert.AreEqual(1, ExpeditionRules.NextMap(0, 2));
+            Assert.AreEqual(0, ExpeditionRules.NextMap(1, 2));
+            Assert.AreEqual(0, ExpeditionRules.NextMap(0, 0));
+        }
+
+        [Test]
+        public void AllReadyNeedsEveryPlayer()
+        {
+            Assert.IsFalse(ExpeditionRules.AllReady(0, 0));
+            Assert.IsFalse(ExpeditionRules.AllReady(1, 2));
+            Assert.IsTrue(ExpeditionRules.AllReady(2, 2));
+        }
+
+        [Test]
+        public void CountdownFiresOnceAndRestartsAfterCancel()
+        {
+            var countdown = new Countdown();
+            Assert.IsFalse(countdown.Tick(true, 2f, 3f));
+            Assert.IsFalse(countdown.Tick(false, 2f, 3f)); // somebody got out
+            Assert.IsFalse(countdown.Running);
+            Assert.IsFalse(countdown.Tick(true, 2f, 3f));  // full time again
+            Assert.IsTrue(countdown.Tick(true, 1f, 3f));
+            Assert.IsFalse(countdown.Running);
+        }
+
+        [Test]
+        public void ResultCountsOnceAndOnlyOnExpedition()
+        {
+            var state = new ExpeditionState();
+            Assert.IsFalse(state.TryReport(true)); // waiting room
+            state.Depart();
+            Assert.IsTrue(state.TryReport(true));
+            Assert.IsFalse(state.TryReport(true)); // twice
+            Assert.AreEqual(1, state.QuotaLevel);
+            state.Depart();
+            Assert.IsTrue(state.TryReport(false));
+            Assert.AreEqual(1, state.QuotaLevel);
+        }
+    }
+}

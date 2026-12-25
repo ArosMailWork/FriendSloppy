@@ -39,6 +39,9 @@ namespace FriendSloppy.Networking
         /// <summary>Raised on the client for transport errors.</summary>
         public event Action<string> ClientErrored;
 
+        /// <summary>Goes up with every server start; session-long statics compare it to know when to reset.</summary>
+        public static int ServerSession { get; private set; }
+
         private bool _holdSceneActivation;
 
         // Domain reload is disabled in Play mode.
@@ -133,6 +136,12 @@ namespace FriendSloppy.Networking
         }
 
         // ---- connection hooks (server) ----
+
+        public override void OnStartServer()
+        {
+            base.OnStartServer();
+            ServerSession++;
+        }
 
         public override void OnServerConnect(NetworkConnectionToClient conn)
         {

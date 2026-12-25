@@ -48,3 +48,5 @@ local player's `ViewCamera` renders; every other camera (a mirror) sees the full
 Delete the folder, the `CosmeticsAssetBuilder` lines + asmdef ref in the FPS test builder, rebuild. Hands turn white.
 
 Tests: `Tests/Editor/CosmeticTests.cs`, `CosmeticItemsTests.cs` (totals, ids, default).
+
+- Without a saved look, the first default look is remembered for the run, so a re-spawn (scene change) keeps the colour.

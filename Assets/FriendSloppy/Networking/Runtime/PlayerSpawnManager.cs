@@ -67,6 +67,8 @@ namespace FriendSloppy.Networking
                 if (conn == null) continue;
 
                 _registered.Add(conn.connectionId);
+                // A client that loaded faster than the server is ready already and will not say so again.
+                if (conn.isReady) _ready.Add(conn.connectionId);
                 if (conn.identity != null) NetworkServer.RemovePlayerForConnection(conn, RemovePlayerOptions.Destroy);
             }
 
@@ -75,11 +77,7 @@ namespace FriendSloppy.Networking
             if (_timeoutCoroutine != null) StopCoroutine(_timeoutCoroutine);
             _timeoutCoroutine = StartCoroutine(SpawnTimeoutRoutine());
 
-            foreach (KeyValuePair<int, NetworkConnectionToClient> pair in NetworkServer.connections)
-            {
-                NetworkConnectionToClient conn = pair.Value;
-                if (conn != null && conn.isReady) TrySpawnForConnection(conn);
-            }
+            CheckSpawningReady();
         }
 
         [Server]

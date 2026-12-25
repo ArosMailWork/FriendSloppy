@@ -33,3 +33,5 @@ With pedestals (batch mode, LAN): grab, drop and tap throw into the basket, buy;
 
 ## Remove
 Delete the folder and the `ShopBuilder.Build` call + asmdef ref in the FPS test builder, rebuild.
+
+- Scene changes: wallet and unlocks of the running session are kept in statics (also with test money or `saveProgress` off) until the next host start.

@@ -1,0 +1,25 @@
+{
+    "name": "FriendSloppy.Features.Drunk.Tests",
+    "rootNamespace": "FriendSloppy.Features.Drunk.Tests",
+    "references": [
+        "FriendSloppy.Features.Drunk",
+        "ProximityVoice",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

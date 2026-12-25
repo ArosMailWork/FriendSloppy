@@ -1,0 +1,12 @@
+{
+    "name": "FriendSloppy.Features.RoomReset",
+    "rootNamespace": "FriendSloppy.Features.RoomReset",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.Interact",
+        "Mirror",
+        "Mirror.Components"
+    ],
+    "autoReferenced": true
+}

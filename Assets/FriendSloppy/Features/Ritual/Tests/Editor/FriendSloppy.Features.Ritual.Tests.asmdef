@@ -3,6 +3,9 @@
     "rootNamespace": "FriendSloppy.Features.Ritual.Tests",
     "references": [
         "FriendSloppy.Features.Ritual",
+        "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.Interact",
+        "Mirror",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

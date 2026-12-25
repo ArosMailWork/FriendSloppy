@@ -1,5 +1,5 @@
 // The team shop (server authoritative): one shared wallet; goods thrown into the basket are bought with the buy button and
-// unlock for the whole team; the refresh button puts other items on the shelf. Minigames pay with AddMoney.
+// unlock for the whole team; the refresh button puts other items on the shelf. Rewards pay with ServerPay (works without a shop).
 // Add an item = add it to the cosmetic catalogue. Prices: ShopSettings. Remove: delete Features/Shop and the builder line.
 using System.Collections.Generic;
 using System.Linq;
@@ -43,10 +43,19 @@ namespace FriendSloppy.Features.Shop
         // The wallet of the running session: the shop is a scene object and is reloaded after every trip.
         private static Save s_sessionSave;
         private static int s_session;
+        private static int? s_keptMoney;   // _keptMoney of the last shop, for saving without one
+        private static bool s_saveProgress;
+        private static int s_pendingPay;   // paid before any shop of this session started
+        private static int s_pendingSession;
 
         // Domain reload is disabled in Play mode.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => s_sessionSave = null;
+        private static void ResetStatics()
+        {
+            s_sessionSave = null;
+            s_pendingPay = 0;
+        }
+
         public int Money => _money;
         public CosmeticCatalog Catalog => catalog;
         public int PriceOf(string id) => settings.PriceOf(id);
@@ -82,6 +91,10 @@ namespace FriendSloppy.Features.Shop
             _money = session?.money ?? ShopLedger.StartMoney(test, save?.money, settings.startMoney);
             _keptMoney = test > 0 ? save?.money ?? settings.startMoney : (int?)null;
 
+            Remember(); // a map without a shop can pay into this session
+            if (s_pendingPay > 0 && s_pendingSession == FriendSloppyNetworkManager.ServerSession) AddMoney(s_pendingPay);
+            s_pendingPay = 0;
+
             Restock();
         }
 
@@ -100,6 +113,31 @@ namespace FriendSloppy.Features.Shop
         {
             _money = Mathf.Max(0, _money + amount);
             Store();
+        }
+
+        /// <summary>Server: add reward money to the running session, also in a scene without a shop.</summary>
+        public static void ServerPay(int amount)
+        {
+            if (!NetworkServer.active || amount <= 0) return;
+
+            if (Instance != null)
+            {
+                Instance.AddMoney(amount);
+                return;
+            }
+
+            int session = FriendSloppyNetworkManager.ServerSession;
+            if (s_sessionSave != null && s_session == session)
+            {
+                s_sessionSave.money += amount;
+                WriteSave();
+                return;
+            }
+
+            // No shop yet in this session: the first one adds it (and saves).
+            if (s_pendingSession != session) s_pendingPay = 0;
+            s_pendingSession = session;
+            s_pendingPay += amount;
         }
 
         [Server]
@@ -163,11 +201,24 @@ namespace FriendSloppy.Features.Shop
 
         private void Store()
         {
+            Remember();
+            WriteSave();
+        }
+
+        private void Remember()
+        {
             s_session = FriendSloppyNetworkManager.ServerSession;
             s_sessionSave = new Save { money = _money, unlocked = _unlocked.ToList() };
-            if (!settings.saveProgress) return;
+            s_keptMoney = _keptMoney;
+            s_saveProgress = settings.saveProgress;
+        }
 
-            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(new Save { money = _keptMoney ?? _money, unlocked = _unlocked.ToList() }));
+        private static void WriteSave()
+        {
+            if (!s_saveProgress) return;
+
+            var save = new Save { money = s_keptMoney ?? s_sessionSave.money, unlocked = s_sessionSave.unlocked };
+            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(save));
             PlayerPrefs.Save();
         }
 

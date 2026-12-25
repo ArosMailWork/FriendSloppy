@@ -8,12 +8,14 @@ FriendSloppy.Samples.Mansion.Editor.MansionSceneBuilder.BuildBatch`. Output `Sam
 It is the only place where Ritual and Expedition meet.
 
 ## Ritual and expedition
+- `MansionMagic.Build` (called at the end of `BuildRitual`) adds the magic stones and the scanner gates ([magic-stones.md](magic-stones.md)).
 - `MansionSceneBuilder.BuildRitual` puts the manager, HUD, main and side circles, chalk and candles on the `Markers`.
 - `Runtime/MansionRitual` (asmdef `FriendSloppy.Samples.Mansion`, server only): when the map is loaded it starts the round with
   `ExpeditionSession.CurrentQuota` (or its `defaultQuota`, taken from the MapCatalog, when the scene is opened directly) and
-  1-3 side circles; `ServerFinished` -> `ExpeditionSession.ReportResult`.
+  1-3 side circles; `ServerFinished` -> `TeamShop.ServerPay(SurplusMoney)` on success, then `ExpeditionSession.ReportResult`.
+- Every prop is a dragged `Grabbable` with a `ManaValue` (none is a hand item).
 - Mana per prop is in `MansionProps` (small 1-3, heavy 8-15, total 155); `baseQuota` 60 is in `MapCatalog`. The quota grows
-  x1.25 per win, so from the 6th trip (183) it exceeds what the house holds.
+  x1.25 per win; `MansionRitual.CapQuota` limits it to 75 % of the map's mana (116), so it stays reachable.
 
 ## Files (all in `Editor/`)
 `MansionLayout` rooms, doors, stairs, gallery, rails, spawns | `MansionFurniture` static pieces | `MansionDecor` decor | `MansionProps` prop
@@ -57,7 +59,7 @@ top of the furniture under them. No `HudRoot`.
 - Add a room: a `Room` row in `MansionLayout` next to an existing one (shared edge) + a `Door` row. Add a `Lamp`.
   Walls, floor, ceiling and door holes are generated; each room owns a 0.1 m wall, so colours stay per room.
 - Add furniture: a `Piece` row. Add a prop: a `Prop` row (existing `PropKind`, or a new one made of `Part`s).
-  Heavy kinds are dragged (`Grabbable`), the rest are hand items. Height is taken from the furniture underneath.
+  All kinds are dragged; kinds of 30 kg or more count as heavy (data checks). Height is taken from the furniture underneath.
 - Then run the checks (Test Runner, EditMode). The builder also refuses to build while they report problems.
 
 ## Limits
@@ -65,8 +67,8 @@ Look checked by screenshots and reachability by a capsule flood fill; stair feel
 Fall respawn's kill height is -5; the basement floor is -3.5.
 
 ## Baked lighting
-Optional step after building: menu `Tools/FriendSloppy/Bake Mansion Lighting` (`Editor/MansionBake.cs`). Lamps become
-baked, candles and burn light stay realtime, rebuilding the scene returns it to unbaked. Details: [toon-baking.md](toon-baking.md).
+Optional step after building: menu `Tools/FriendSloppy/Bake Mansion Lighting` (`Editor/MansionBake.cs`). Only lamp shadows
+are baked (lamps become Mixed + Shadowmask), the light stays realtime; rebuilding the scene returns it to unbaked. Details: [toon-baking.md](toon-baking.md).
 
 ## Hall floor
 Planks cover the ground floor and every `Slab` of a `Panelled` room (the gallery floors).

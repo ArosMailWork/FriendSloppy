@@ -67,7 +67,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private const float EyeHeight = 0.45f;       // ViewPoint height above the pivot (PlayerSettings.headHeight)
         private const float CrouchEyeHeight = 0.15f; // ViewPoint height while crouching
         private const float HeadCentre = PlayerHeight - 2f * PlayerRadius; // upper capsule sphere centre above the pivot
-        private const int InventorySlots = 3;        // pocket slots (keys 1..3)
+        private const int InventorySlots = 2;        // pocket slots (keys 1..2)
 
         // ---- PlayerSettings asset values (movement feel) ----
         private const float MoveSpeed = 5f;          // walk speed (m/s)

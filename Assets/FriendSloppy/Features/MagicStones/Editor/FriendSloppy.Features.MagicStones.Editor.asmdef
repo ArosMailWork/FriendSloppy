@@ -1,0 +1,17 @@
+{
+    "name": "FriendSloppy.Features.MagicStones.Editor",
+    "rootNamespace": "FriendSloppy.Features.MagicStones.Editor",
+    "references": [
+        "FriendSloppy.Features.MagicStones",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.InventoryHud",
+        "Mirror",
+        "Mirror.Components"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

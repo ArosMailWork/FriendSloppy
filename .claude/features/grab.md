@@ -13,6 +13,8 @@ HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the cro
 ## Carry with E (staggered players/dummies)
 `PlayerGrabber.carryWithInteract`: Interact on a body within `carryRange` (3 m) sends `CmdRequestCarry`; it is held at `carryOffset` (0.45, -0.35, 1.1 from the eyes, yaw only) with no button held. E again = put down, hold/release Q = throw. RMB is ignored meanwhile. Exclusive (`CarryRules.CanJoin`): refused while anybody holds the body, and nobody can join. Same server simulation, get-up and release rules as a grab.
 
+The mana value label of a dragged prop belongs to Ritual (`ManaPropHud`, reads `PlayerGrabber.Local.HeldProp`, see [ritual.md](ritual.md)); Grab does not depend on it.
+
 ## Room reset
 `Grabbable` implements `IRoomResettable`: `ServerOnRoomReset()` releases every holder.
 

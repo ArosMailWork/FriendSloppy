@@ -38,11 +38,34 @@ namespace FriendSloppy.Features.Ritual
             return picked;
         }
 
-        /// <summary>Time out wins over a goal met on the same tick.</summary>
-        public static RitualOutcome Evaluate(int mana, int quota, int sidesDone, int sidesTotal, double timeLeft)
+        /// <summary>Ready to finish: quota reached and all chosen circles complete.</summary>
+        public static bool IsReady(int mana, int quota, int sidesDone, int sidesTotal) => mana >= quota && sidesDone >= sidesTotal;
+
+        /// <summary>Success needs a ready round AND somebody finishing it; time out always fails, ready or not.</summary>
+        public static RitualOutcome Evaluate(bool ready, bool finishRequested, double timeLeft)
         {
             if (timeLeft <= 0d) return RitualOutcome.Failure;
-            return mana >= quota && sidesDone >= sidesTotal ? RitualOutcome.Success : RitualOutcome.Running;
+            return ready && finishRequested ? RitualOutcome.Success : RitualOutcome.Running;
+        }
+
+        /// <summary>Mana can only be spent when there is enough of it.</summary>
+        public static bool CanSpend(int mana, int amount) => amount >= 0 && mana >= amount;
+
+        /// <summary>Team money for the mana above the quota.</summary>
+        public static int Reward(int mana, int quota, int moneyPerSurplusMana) =>
+            Math.Max(0, mana - quota) * Math.Max(0, moneyPerSurplusMana);
+
+        /// <summary>
+        /// Value left after a hit at `speed` (m/s): above `minSpeed` each extra m/s takes `lossPerSpeed` of the start value
+        /// (at least 1). Never below `floorPercent` of the start value, nor below 1 when the start value is 1 or more.
+        /// </summary>
+        public static int ManaAfterImpact(int current, int start, float speed, float minSpeed, float lossPerSpeed, int floorPercent)
+        {
+            if (speed <= minSpeed) return current;
+
+            int floor = Math.Max(Math.Min(1, start), (start * floorPercent + 99) / 100); // rounded up
+            int loss = Math.Max(1, (int)Math.Round(start * lossPerSpeed * (speed - minSpeed)));
+            return Math.Max(Math.Min(floor, current), current - loss);
         }
 
         /// <summary>Draw progress 0..1 after `deltaTime` more seconds of holding.</summary>

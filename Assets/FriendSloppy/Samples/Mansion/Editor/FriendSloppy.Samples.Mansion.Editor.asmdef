@@ -6,6 +6,7 @@
         "FriendSloppy.Samples.Mansion",
         "FriendSloppy.Features.Ritual",
         "FriendSloppy.Features.Ritual.Editor",
+        "FriendSloppy.Features.MagicStones.Editor",
         "FriendSloppy.Features.Expedition",
         "FriendSloppy.Features.Expedition.Editor",
         "Mirror",

@@ -1,57 +1,62 @@
 # Toon lighting bake
 
-"Baking" means Unity computes the lamp light once and saves it, instead of every frame. Result: lamps cast soft
-shadows and bounce off walls for free.
+"Baking" means Unity computes something once and saves it. Here **only shadows are baked**. The lamp light itself is
+computed every frame by the toon shader, in hard bands, so the look is the same with or without the bake.
 
 ## How it works
+- Lamps are `Mixed` in **Shadowmask** mode: the bake stores, per surface point, how much each lamp is shadowed.
 - `Art/Shaders/Toon URP.shader`
-  - Static objects read a **lightmap** (a texture holding the light on their surface).
-  - Moving objects (players, props) read **light probes** (light samples floating in the rooms).
-  - Both are banded like the realtime toon light, but softly. Knobs: `BAKED_BAND_EDGE`, `BAKED_BAND_STRENGTH`.
-  - The `Meta` pass gives the lightmapper each surface's colour and emission.
-- `ToonBakedProbes` (component in `Samples/Mansion/Runtime`) switches probe reading on while the baked scene is
-  loaded. Scenes without it, and without lightmaps, look as before.
-- Baked lamps are no longer realtime lights, so nothing is counted twice. Candles and burn light are added on top.
+  - Light = bands (`_ShadowSteps`, 4) x light colour x distance fade x baked shadow.
+  - Static objects read the shadow from the **shadowmask** (a texture); moving objects (players, props) read the
+    occlusion stored in **light probes** (samples floating in the rooms).
+  - `BAKED_SHADOW_EDGE` (0.1) sets how soft a baked shadow edge is: small = crisp.
+  - Main (directional) light: `MAIN_SHADOW_EDGE` (0.1) does the same for its realtime shadow; `MAIN_LIGHT_FLOOR` (0.3)
+    is the least main light any surface gets (cast shadow and dark side). Both do nothing without a directional light.
+  - The main light glint is only added to lit faces (with `_Glossiness` 0 it is a flat +1 on the whole face).
+  - `PC_RPAsset` shadow distance is 90 m so shadows do not end inside the 40 x 60 m test room. A value the player saved
+    with the Graphics "Shadow distance" slider overrides it.
+  - There is no `Meta` pass and no bounce light.
+- A surface point has 4 shadow channels, so overlapping lamps compete. A lamp without a channel casts no baked
+  shadow: it keeps a realtime shadow if its `Lamp` row asks for one, else it casts none (its light can pass through walls).
 
 ## Mansion, step by step
-1. `Tools/FriendSloppy/Build Mansion Scene`.
+1. `Tools/FriendSloppy/Build Mansion Scene` (removes the previous bake).
 2. `Tools/FriendSloppy/Bake Mansion Lighting`.
 3. Play and compare. Commit the scene, `Generated/Mansion/` (lighting data) and `Generated/MansionLighting.lighting`.
 
-Batch mode (close the editor first; no `-nographics` for the bake):
+Batch mode (close the editor first; no `-nographics` and no `-quit` for the bake):
 ```
 Unity.exe -batchmode -quit -projectPath <project> -executeMethod FriendSloppy.Samples.Mansion.Editor.MansionSceneBuilder.BuildBatch -logFile build.log
 Unity.exe -batchmode -projectPath <project> -executeMethod FriendSloppy.Samples.Mansion.Editor.MansionBake.BakeBatch -logFile bake.log
 ```
-Exit code 1 means failure; search the log for `FAILED`.
+Success = `OK: mansion baked` in the log, followed by the shadow channel of every lamp. Exit code 1 = failure
+(search for `FAILED`). `retrying without the shadow of lamp N` is normal: the tool gives up one lamp and bakes again.
 
 What the bake step does (`Editor/MansionBake.cs`, constants at the top):
-- `ContributeGI` (takes part in the bake) on `House`, `Stairs`, `Railings`, `Furniture`, `Decor` only.
-- Thin and tiny renderers (book spines, posts, table legs) use probes, to avoid noisy patches.
-- Lamps: Baked, soft shadows on all of them, intensity x `LampBoost`.
-- Light probe grid in every room, lightmap UVs (second UV set, unique per surface) for generated meshes.
-- Lighting settings: CPU lightmapper, 12 texels per metre, 2 bounces, no directional maps,
-  64 direct / 512 indirect samples.
-- Measured 2026-12-25: bake about 5 min (CPU), 4 lightmaps, 938 probes, 14 MB in `Generated/Mansion/`. The committed
-  mansion scene is the baked one. Baked brightness is about the same as unbaked, so `LampBoost` 1.3 stays.
-- Building the scene also rewrites the ritual prefabs (commit them with the scene, it references their new ids) and the
-  cosmetics item prefabs (id churn only: restore them with git).
+- `ContributeGI` (takes part in the bake) on `House`, `Stairs`, `Railings`, `Furniture`, `Decor` only, never on
+  networked or physics objects.
+- Thin and tiny renderers use probes. Lightmap UVs (second UV set) are generated for generated meshes.
+- Light probe grid in every room; CPU lightmapper, shadowmask, 24 texels per metre, no bounces.
+- Baked lamps get `shadowStrength` 0 so no realtime shadow map is rendered for them.
+- Result of 2026-12-25: 8 lightmaps, 938 probes, 9 of 23 lamps with baked shadows, 1 (main cellar lamp) with a
+  realtime shadow.
 
-## Another scene
+## Another scene by hand
 1. Use `Roystan/ToonURP` materials. Mark non-moving scenery `Contribute GI`; its meshes need lightmap UVs
    (`Generate Lightmap UVs` on imported models).
-2. Set lamps to `Baked` (not `Mixed`: that counts them twice with this shader).
-3. Add a `Light Probe Group` and, on any object, `ToonBakedProbes`.
-4. `Window > Rendering > Lighting > Generate Lighting`.
+2. Set lamps to `Mixed` with soft shadows.
+3. Add a `Light Probe Group` for moving objects.
+4. `Window > Rendering > Lighting`: Mixed Lighting mode `Shadowmask`, directional mode `Non-Directional`, then
+   `Generate Lighting`.
+5. Check for lamps that got no channel (more than 4 shadowed lamps overlapping).
 
 ## Troubleshooting
 | Symptom | Fix |
 |---|---|
-| Too dark / too bright | `MansionLighting.Brightness` or `LampBoost`, then build and bake again |
+| Too dark / too bright | `MansionLighting.Brightness`, then build and bake again |
+| More or fewer light bands | `_ShadowSteps` on the materials and the shader default (no new bake needed) |
 | A lamp lights nothing | It is inside a mesh (check decor around it): move the lamp or the mesh |
-| Blotches on walls | Raise sample counts, or lower `BAKED_BAND_STRENGTH` (now 0.4, edge 0.35: more samples alone did not help the ceiling) |
-| Band edges too hard | Raise `BAKED_BAND_EDGE` |
+| Jagged shadow edges | Raise `TexelsPerMetre` |
 | Black or random patches | Overlapping lightmap UVs: check the mesh in Scene view `Baked Lightmap` mode |
-| Players too dark | `ToonBakedProbes` or probes missing |
-| Light leaks between rooms on players | Probes are blended across walls; adjust `ProbeSpacing` / `ProbeWallGap` |
-| Lightmaps missing in a build only | `Project Settings > Graphics > Lightmap Modes` must be Automatic with the scene in Build Settings |
+| Players not shadowed | Light probes missing near them |
+| Baked shadows missing in a build only | `Project Settings > Graphics`: `Keep Shadowmask` on, scene in Build Settings |

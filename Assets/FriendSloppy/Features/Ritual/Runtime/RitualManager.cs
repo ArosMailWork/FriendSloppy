@@ -15,6 +15,7 @@ namespace FriendSloppy.Features.Ritual
         [SyncVar] private int _manaQuota;
         [SyncVar] private double _endTime;
         [SyncVar] private bool _running;
+        [SyncVar] private bool _ready;
         [SyncVar] private bool _succeeded;
         [SyncVar] private int _sidesDone;
         [SyncVar] private int _sidesTotal;
@@ -37,6 +38,11 @@ namespace FriendSloppy.Features.Ritual
         public bool Succeeded => _succeeded;
         public int SideCirclesDone => _sidesDone;
         public int SideCirclesTotal => _sidesTotal;
+        /// <summary>The round can be finished now (quota reached, all circles complete).</summary>
+        public bool Ready => _running && _ready;
+        public int Surplus => Math.Max(0, _mana - _manaQuota);
+        /// <summary>Team money the surplus is worth; paid by whoever listens to ServerFinished.</summary>
+        public int SurplusMoney => RitualRules.Reward(_mana, _manaQuota, Settings.moneyPerSurplusMana);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics() // domain reload is off in Play mode
@@ -83,6 +89,7 @@ namespace FriendSloppy.Features.Ritual
             _sidesTotal = count;
             _endTime = NetworkTime.time + Settings.durationSeconds;
             _succeeded = false;
+            _ready = false;
             _running = true;
         }
 
@@ -93,22 +100,54 @@ namespace FriendSloppy.Features.Ritual
             if (_running && amount > 0) _mana += amount;
         }
 
+        /// <summary>Server: take mana away (e.g. to power something). False = no round runs or not enough mana.</summary>
+        [Server]
+        public bool ServerTrySpendMana(int amount)
+        {
+            if (!_running || !RitualRules.CanSpend(_mana, amount)) return false;
+
+            _mana -= amount;
+            RefreshReady();
+            return true;
+        }
+
+        /// <summary>Server: end a ready round with success. False = not ready or too late.</summary>
+        [Server]
+        public bool ServerTryFinish()
+        {
+            if (!_running) return false;
+
+            RefreshReady();
+            if (RitualRules.Evaluate(_ready, true, _endTime - NetworkTime.time) != RitualOutcome.Success) return false;
+
+            End(true);
+            return true;
+        }
+
         [ServerCallback]
         private void Update()
         {
             if (!_running) return;
 
+            RefreshReady();
+            if (RitualRules.Evaluate(_ready, false, _endTime - NetworkTime.time) == RitualOutcome.Failure) End(false);
+        }
+
+        // Server only.
+        private void RefreshReady()
+        {
             int done = 0;
             foreach (SideCircle side in _sides)
                 if (side && side.IsComplete) done++;
             _sidesDone = done;
+            _ready = RitualRules.IsReady(_mana, _manaQuota, done, _sidesTotal);
+        }
 
-            RitualOutcome outcome = RitualRules.Evaluate(_mana, _manaQuota, done, _sidesTotal, _endTime - NetworkTime.time);
-            if (outcome == RitualOutcome.Running) return;
-
+        private void End(bool success)
+        {
             _running = false;
-            _succeeded = outcome == RitualOutcome.Success;
-            ServerFinished?.Invoke(_succeeded);
+            _succeeded = success;
+            ServerFinished?.Invoke(success);
         }
     }
 }

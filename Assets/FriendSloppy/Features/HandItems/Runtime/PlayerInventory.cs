@@ -1,5 +1,5 @@
 // HandItems feature, player side (IPlayerFeature + NetworkBehaviour). One item in the hand (holdingItem) plus pocket slots.
-// Local input: slot keys 1/2/3 or scroll = swap with a pocket, Throw key = (charged) throw. Left mouse use lives in Item.
+// Local input: slot keys 1/2 (one per pocket) or scroll = swap with a pocket, Throw key = (charged) throw. Left mouse use lives in Item.
 // While an item is held it owns the hands lock (context.TryClaimHands) and slows the player (context.SetSpeedMultiplier).
 // The server validates slot index and throw numbers. Extend: derive Item for new item behaviour; tune throws in ItemThrowSettings.
 using System;
@@ -220,8 +220,9 @@ namespace FriendSloppy.Features.HandItems
         {
             if (!holdingItem) return null;
 
-            holdingItem.ServerDrop();
-            return holdingItem;
+            Item dropped = holdingItem; // ServerDrop clears holdingItem
+            dropped.ServerDrop();
+            return dropped;
         }
 
         [Server]

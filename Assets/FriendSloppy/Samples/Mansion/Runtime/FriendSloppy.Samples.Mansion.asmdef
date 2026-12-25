@@ -4,6 +4,7 @@
     "references": [
         "FriendSloppy.Features.Ritual",
         "FriendSloppy.Features.Expedition",
+        "FriendSloppy.Features.Shop",
         "Mirror"
     ],
     "autoReferenced": true

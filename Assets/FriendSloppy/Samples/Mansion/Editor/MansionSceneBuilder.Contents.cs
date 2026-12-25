@@ -56,19 +56,19 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 for (int i = rail.childCount - 1; i >= 0; i--)
                     Object.DestroyImmediate(rail.GetChild(i).gameObject);
 
-            var meshes = new Dictionary<string, (List<Vector3> vertices, List<int> triangles)>();
+            var meshes = new Dictionary<(string color, bool noShadow), (List<Vector3> vertices, List<int> triangles)>();
             foreach (DecorPart part in MansionDecor.Parts())
             {
-                if (!meshes.TryGetValue(part.Color, out var data))
-                    meshes[part.Color] = data = (new List<Vector3>(), new List<int>());
+                if (!meshes.TryGetValue((part.Color, part.NoShadow), out var data))
+                    meshes[(part.Color, part.NoShadow)] = data = (new List<Vector3>(), new List<int>());
                 if (part.Profile == null) AddBox(data.vertices, data.triangles, part);
                 else AddTurned(data.vertices, data.triangles, part);
             }
 
             Transform parent = Group("Decor");
-            foreach (var (color, data) in meshes)
+            foreach (var ((color, noShadow), data) in meshes)
             {
-                var mesh = new Mesh { name = "Decor " + color };
+                var mesh = new Mesh { name = "Decor " + color + (noShadow ? " no shadow" : "") };
                 if (data.vertices.Count > 30000) mesh.indexFormat = IndexFormat.UInt32; // UV2 may split vertices
                 mesh.SetVertices(data.vertices);
                 mesh.SetTriangles(data.triangles, 0);
@@ -78,7 +78,9 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
                 Transform t = Child(parent, mesh.name);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
-                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = Mat(color);
+                var renderer = t.gameObject.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = Mat(color);
+                if (noShadow) renderer.shadowCastingMode = ShadowCastingMode.Off;
                 t.gameObject.isStatic = true;
             }
         }
@@ -176,16 +178,13 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 go.transform.position = new Vector3(p.X, MansionGeometry.SurfaceY(p.Room, p.X, p.Z) + kind.H * 0.5f + 0.01f, p.Z);
                 go.AddComponent<BoxCollider>().size = size;
 
-                // Item tweens a child called "Model" to scale 1, so hand items keep their parts under it.
-                Transform model = kind.Heavy ? go.transform : Child(go.transform, "Model");
                 foreach (Part part in kind.Parts)
-                    Visual(model, part.Round ? PrimitiveType.Cylinder : PrimitiveType.Cube,
+                    Visual(go.transform, part.Round ? PrimitiveType.Cylinder : PrimitiveType.Cube,
                         Vector3.Scale(new Vector3(part.X, part.Y, part.Z), size),
                         Vector3.Scale(new Vector3(part.W, part.H, part.D), size), part.Color ?? kind.Color);
 
-                go.AddComponent<ManaValue>().mana = kind.Mana;
-                if (kind.Heavy) FPSTestSceneBuilder.AddCarryProp(go, kind.Mass);
-                else FPSTestSceneBuilder.AddHandItem(go, kind.Mass, p.Name, Vector3.Scale(new Vector3(-0.35f, -0.3f, -0.5f), size));
+                FPSTestSceneBuilder.AddCarryProp(go, kind.Mass);
+                go.AddComponent<ManaValue>().mana = kind.Mana; // a NetworkBehaviour: after the NetworkIdentity
             }
         }
     }

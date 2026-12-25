@@ -78,6 +78,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
             RitualBuilder.AddManager();
             RitualBuilder.AddHud();
+            MansionMagic.Build(); // stones and scanner gates, needs the NetworkManager
             MapCatalog.Entry map = ExpeditionBuilder.Catalog().maps.Find(e => e.scene == ScenePath);
             var glue = new GameObject("MansionRitual").AddComponent<MansionRitual>();
             if (map == null) return;
@@ -144,6 +145,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
         private static void BuildRails()
         {
             Transform parent = Group("Railings");
+            BuildStairRails(parent);
             const float height = MansionLayout.RailHeight, y = MansionLayout.LevelHeight;
             foreach (float[] r in MansionLayout.Rails)
             {
@@ -165,6 +167,22 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 for (int i = 0; i <= posts; i++)
                     Visual(rail, PrimitiveType.Cube, Vector3.Lerp(from, to, (float)i / posts) + Vector3.up * ((height - 0.1f) * 0.5f),
                         new Vector3(0.08f, height - 0.1f, 0.08f), MansionLayout.Wood);
+            }
+        }
+
+        /// <summary>Colliders only; the visible balusters come from MansionDecor.</summary>
+        private static void BuildStairRails(Transform parent)
+        {
+            foreach (Stair s in MansionLayout.Stairs)
+            {
+                if (!s.Railed) continue;
+                Transform rail = Child(parent, "Stair rail");
+                foreach (Box3 b in MansionGeometry.StairRails(s))
+                {
+                    var box = rail.gameObject.AddComponent<BoxCollider>();
+                    box.center = new Vector3(b.X0 + b.X1, b.Y0 + b.Y1, b.Z0 + b.Z1) * 0.5f;
+                    box.size = new Vector3(b.X1 - b.X0, b.Y1 - b.Y0, b.Z1 - b.Z0);
+                }
             }
         }
 

@@ -17,11 +17,12 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Grab | [grab.md](grab.md) | Plug-and-play physics grab & carry (`Features/Grab`): `Grabbable` prop + `PlayerGrabber` feature, spring carry, throw, client authority while held, server-validated. |
 | Throw charge HUD | [throw-charge-hud.md](throw-charge-hud.md) | Arc under the crosshair while a throw charges (`Features/ThrowChargeHud`, `IThrowCharge`): held items and grabbed props. |
 | Interact | [interact.md](interact.md) | Plug-and-play press-E interaction (`Features/Interact`): `PlayerInteract` feature, `InteractableBase`, sample `Door` + `PressButton`. |
-| Hand items | [hand-items.md](hand-items.md) | Pick up items, slots 1/2/3 + scroll, use (left mouse), throw (`Features/HandItems`): `PlayerInventory` feature + `Item`; hands lock + speed multiplier; CarryPlayer add-on. |
+| Hand items | [hand-items.md](hand-items.md) | Pick up items, slots 1/2 + scroll, use (left mouse), throw (`Features/HandItems`): `PlayerInventory` feature + `Item`; hands lock + speed multiplier; CarryPlayer add-on. |
 | Instruments | [instruments.md](instruments.md) | Giant walkable piano + big harp (`Features/Instruments`): one `Instrument` component, notes heard by everyone, builder `InstrumentsBuilder`. |
 | Interact label | [interact.md](interact.md) | Crosshair name/prompt label (`Features/InteractLabel`): `InteractTargetLabel` listens to `PlayerInteract.OnTargetInteractableChanged`. |
 | Item push | [item-push.md](item-push.md) | `HeldItemPush` on an `Item` (`Features/ItemPush`): the held item nudges loose props, server decides, force by speed and mass. |
 | Item sounds | [item-sounds.md](item-sounds.md) | One `ItemSounds` component on an `Item` (`Features/ItemSounds`): impact / pickup / drop / throw / use / held + state loops, sounds picked by name (`SoundId` dropdown) from the `SoundLibrary`. |
+| Magic stones | [magic-stones.md](magic-stones.md) | Hand items for magic (`Features/MagicStones`): swap stone, hypnosis stone, scanner gate that throws stone carriers out; use costs team mana. |
 | Weapons | [weapons.md](weapons.md) | `MeleeWeapon : Item` (`Features/Weapons`): bat/club swung with left mouse, server hit check, `IStaggerable` stagger for players, knocks props away; data-driven swing pose. |
 | Sports | [sports.md](sports.md) | `Features/Sports` + `SportsBuilder`: basketball court with physical rims, bat rack, baseballs that a swing hits at 20 m/s. |
 | Voice icons | [voice-chat.md](voice-chat.md) | Mic icon above a speaking player + your own mic state icon on the HUD (`ProximityVoice/Icons`, sprites drawn in code). |

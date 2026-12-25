@@ -10,7 +10,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 {
     public static class InventoryHudBuilder
     {
-        private const int SlotCount = 3;         // PlayerInventory.inventorySlotCount of the test player
+        private const int SlotCount = 2;         // PlayerInventory.inventorySlotCount of the test player
         private const string FontDir = "Assets/FriendSloppy/Art/Fonts/";
         private const float Box = 120f, Gap = 10f, Margin = 32f, TagHeight = 56f;
         private static readonly Color Back = new Color(0.07f, 0.08f, 0.11f, 0.65f);

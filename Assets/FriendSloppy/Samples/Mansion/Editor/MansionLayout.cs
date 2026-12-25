@@ -35,8 +35,11 @@ namespace FriendSloppy.Samples.Mansion.Editor
         public readonly string Room;
         public readonly float X, Width, ZFrom, YFrom, ZTo, YTo;
 
-        public Stair(string room, float x, float width, float zFrom, float yFrom, float zTo, float yTo)
+        public readonly bool Railed; // open sides: invisible walls stop players from leaving them
+
+        public Stair(string room, float x, float width, float zFrom, float yFrom, float zTo, float yTo, bool railed = false)
         {
+            Railed = railed;
             Room = room; X = x; Width = width; ZFrom = zFrom; YFrom = yFrom; ZTo = zTo; YTo = yTo;
         }
     }
@@ -61,6 +64,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
         public const float WallHalf = 0.1f;       // each room's own wall thickness
         public const float DoorHeight = 2.5f;
         public const float RailHeight = 1.1f;
+        public const float StairRailHeight = 2.5f; // above the slope; a jump reaches 2.15 m
 
         public const string Ceiling = "#3A332E";
         public const string Wood = "#5B3A26";     // stairs, gallery, railings
@@ -110,8 +114,8 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
         public static readonly Stair[] Stairs =
         {
-            new Stair("Hall", -4f, 2f, 4f, 0f, 10f, LevelHeight),             // grand staircase, west flight
-            new Stair("Hall", 4f, 2f, 4f, 0f, 10f, LevelHeight),              // grand staircase, east flight
+            new Stair("Hall", -4f, 2f, 4f, 0f, 10f, LevelHeight, true),             // grand staircase, west flight
+            new Stair("Hall", 4f, 2f, 4f, 0f, 10f, LevelHeight, true),              // grand staircase, east flight
             new Stair("StairsEast", -0.5f, 2.8f, 17.2f, 0f, 23f, -LevelHeight),
             new Stair("StairsWest", -4.5f, 2.8f, 17.2f, 0f, 23f, -LevelHeight),
         };

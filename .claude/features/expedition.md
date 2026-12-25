@@ -33,9 +33,11 @@ Wired: car + board in room 1 of FPSTest (module switch `expedition`); the mansio
 ## What travels
 - Hand items, pocketed items, grabbed props: **no** (they are scene objects, destroyed with the scene).
 - Players are destroyed and spawned again. Late joiners spawn in the current map.
-- Team wallet and unlocks: kept by `TeamShop` for the session. `TeamShop.Instance` is null in a map without a shop, so a round
-  cannot pay money there yet, and `PlayerCosmetics.UnlockRule` is off there.
+- Team wallet and unlocks: kept by `TeamShop` for the session. `TeamShop.Instance` is null in a map without a shop: rewards go
+  through `TeamShop.ServerPay` (see [shop.md](shop.md)); `PlayerCosmetics.UnlockRule` is off there.
 - Cosmetics: the saved look, or the first default look of this run.
 
 ## Remove
 Delete the folder and the two builder calls.
+
+All player-facing text is English (the map is called "Mansion"); no locale assets exist, so no language setting is shown.

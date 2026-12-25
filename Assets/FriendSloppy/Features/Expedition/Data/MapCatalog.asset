@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: FriendSloppy.Features.Expedition::FriendSloppy.Features.Expedition.MapCatalog
   maps:
   - id: Mansion
-    displayName: "Bi\u1EC7t th\u1EF1"
+    displayName: Mansion
     description: An old mansion full of mana. Bring it home.
     scene: Assets/FriendSloppy/Samples/Mansion/Generated/Mansion.unity
     baseQuota: 60

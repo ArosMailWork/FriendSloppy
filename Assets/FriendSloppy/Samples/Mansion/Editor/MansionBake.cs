@@ -1,4 +1,5 @@
-// Bakes the lighting of the generated mansion scene (menu or -executeMethod), a separate step after building it.
+// Bakes the lamp shadows of the generated mansion scene (menu or -executeMethod), a separate step after building it.
+// Lamp light stays realtime (same toon bands); only shadows are stored (Shadowmask mode).
 // A new piece of static scenery only has to sit under one of StaticRoots. See .claude/features/toon-baking.md.
 using System;
 using System.Collections.Generic;
@@ -19,9 +20,8 @@ namespace FriendSloppy.Samples.Mansion.Editor
         private const string BakeRoot = "BakedLighting";
         private static readonly string[] StaticRoots = { "House", "Stairs", "Railings", "Furniture", "Decor" };
 
-        private const float LampBoost = 1.3f;       // baked lamps vs realtime: the banded realtime light reads brighter
-        private const float LampSoftness = 0.2f;    // metres, radius of a lamp for soft baked shadows
-        private const float TexelsPerMetre = 12f;   // lightmap resolution
+        private const float LampSoftness = 0.05f;   // metres, radius of a lamp: small = sharp shadow edges
+        private const float TexelsPerMetre = 24f;   // shadow resolution
         private const float SmallSize = 0.2f;       // renderers thinner than this on two axes are lit by probes
         private const float ProbeSpacing = 2.5f;    // metres between probes on the floor plan
         private const float ProbeWallGap = 0.4f;    // keeps probes out of the walls
@@ -71,29 +71,84 @@ namespace FriendSloppy.Samples.Mansion.Editor
             string problem = MarkStatic(scene);
             if (problem != null) return "FAILED: " + problem;
 
-            SetLamps(lamps, true);
             var bakeRoot = new GameObject(BakeRoot);
             bakeRoot.AddComponent<LightProbeGroup>().probePositions = ProbePositions().ToArray();
             Lightmapping.lightingSettings = Settings();
             EditorSceneManager.SaveScene(scene); // the lighting data is written to a folder next to the saved scene
 
-            bool baked = false;
+            // Unity hands out the 4 shadow channels in its own order, so a planned lamp can still end up fully baked
+            // (smooth light). Then give up the shadow of the least important lamp in its way and bake again.
+            var givenUp = new HashSet<int>();
+            int[] channels = null;
+            string failure = "Lightmapping.Bake did not finish, see the log above.";
             try
             {
-                baked = Lightmapping.Bake() && LightmapSettings.lightmaps.Length > 0
-                    && LightmapSettings.lightProbes != null && LightmapSettings.lightProbes.count > 0;
-                if (baked) bakeRoot.AddComponent<ToonBakedProbes>();
+                while (true)
+                {
+                    channels = MansionGeometry.ShadowChannels(MansionLighting.Lamps, givenUp);
+                    SetLamps(lamps, channels);
+                    EditorSceneManager.SaveScene(scene);
+                    if (!Lightmapping.Bake() || LightmapSettings.lightmaps.Length == 0 || LightmapSettings.lightmaps[0].shadowMask == null
+                        || LightmapSettings.lightProbes == null || LightmapSettings.lightProbes.count == 0) break;
+
+                    int drop = LampToGiveUp(lamps, channels);
+                    if (drop < 0)
+                    {
+                        failure = null;
+                        break;
+                    }
+
+                    Debug.Log("Mansion bake: no channel left, retrying without the shadow of lamp " + drop + " " + lamps[drop].name);
+                    givenUp.Add(drop);
+                }
             }
             finally
             {
-                if (!baked) SetLamps(lamps, false); // an unbaked Baked lamp gives no light at all
+                if (failure != null) SetLamps(lamps, null);
+                // The toon shader reads the baked shadows only, so URP must not spend time on shadow maps for these lamps.
+                else
+                    for (int i = 0; i < lamps.Length; i++)
+                        if (channels[i] >= 0) lamps[i].shadowStrength = 0f;
+
                 EditorSceneManager.SaveScene(scene);
                 AssetDatabase.SaveAssets();
             }
 
-            return baked
-                ? "OK: mansion baked, " + LightmapSettings.lightmaps.Length + " lightmap(s), " + LightmapSettings.lightProbes.count + " probes."
-                : "FAILED: Lightmapping.Bake produced no lightmaps or probes, see the log above. Lamps are realtime again.";
+            return failure == null
+                ? "OK: mansion baked, " + LightmapSettings.lightmaps.Length + " lightmap(s), " + LightmapSettings.lightProbes.count
+                    + " probes. " + Summary(lamps)
+                : "FAILED: " + failure + " Lamps are unbaked again.";
+        }
+
+        /// <summary>-1 when every planned lamp got its shadow channel; else the lamp to leave out of the next bake.</summary>
+        private static int LampToGiveUp(Light[] lamps, int[] channels)
+        {
+            bool Ok(int i)
+            {
+                LightBakingOutput o = lamps[i].bakingOutput;
+                return o.isBaked && o.lightmapBakeType == LightmapBakeType.Mixed
+                    && o.mixedLightingMode == MixedLightingMode.Shadowmask && o.occlusionMaskChannel >= 0;
+            }
+
+            List<int> order = MansionGeometry.ShadowPriority(MansionLighting.Lamps);
+            int failed = order.FindIndex(i => channels[i] >= 0 && !Ok(i));
+            if (failed < 0) return -1;
+
+            int lamp = order[failed];
+            List<int> near = order.Where(i => i != lamp && channels[i] >= 0 && Ok(i)
+                && MansionGeometry.LampsOverlap(MansionLighting.Lamps[i], MansionLighting.Lamps[lamp])).ToList();
+            // Leaving out a lamp that holds its channel alone frees that channel.
+            int alone = near.FindLastIndex(i => near.Count(j =>
+                lamps[j].bakingOutput.occlusionMaskChannel == lamps[i].bakingOutput.occlusionMaskChannel) == 1);
+            return alone >= 0 && order.IndexOf(near[alone]) > failed ? near[alone] : lamp;
+        }
+
+        private static string Summary(Light[] lamps)
+        {
+            var lines = lamps.Select((l, i) => "\n  " + i + " " + l.name + " at " + l.transform.position + ": "
+                + (l.lightmapBakeType == LightmapBakeType.Mixed ? "shadow channel " + l.bakingOutput.occlusionMaskChannel : "no shadow"));
+            return lamps.Length + " realtime lamps, " + lamps.Count(l => l.lightmapBakeType == LightmapBakeType.Mixed)
+                + " with baked shadows." + string.Concat(lines);
         }
 
         /// <summary>Probe grid for every level of every room, leaving out points buried in solid geometry.</summary>
@@ -161,7 +216,6 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 if (!scenery || !go.TryGetComponent(out MeshRenderer renderer) || !go.TryGetComponent(out MeshFilter filter)
                     || filter.sharedMesh == null) continue;
 
-                BakeEmission(renderer);
                 Vector3 size = renderer.bounds.size;
                 float middle = size.x + size.y + size.z - Mathf.Max(size.x, size.y, size.z) - Mathf.Min(size.x, size.y, size.z);
                 renderer.receiveGI = middle < SmallSize ? ReceiveGI.LightProbes : ReceiveGI.Lightmaps;
@@ -185,28 +239,16 @@ namespace FriendSloppy.Samples.Mansion.Editor
             return null;
         }
 
-        /// <summary>A new material counts as "emission is black" for the lightmapper until told otherwise.</summary>
-        private static void BakeEmission(Renderer renderer)
-        {
-            foreach (Material material in renderer.sharedMaterials)
-            {
-                if (material == null || !material.HasProperty("_EmissionStrength") || material.GetFloat("_EmissionStrength") <= 0f) continue;
-                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
-                EditorUtility.SetDirty(material);
-            }
-        }
-
-        /// <summary>The builder creates the lamps in table order. Intensity comes from the table, so re-baking never stacks.</summary>
-        private static void SetLamps(Light[] lamps, bool baked)
+        /// <summary>Lamps with a shadow channel become Mixed; the others stay as built. channels == null undoes it.</summary>
+        private static void SetLamps(Light[] lamps, int[] channels)
         {
             for (int i = 0; i < lamps.Length; i++)
             {
-                Lamp data = MansionLighting.Lamps[i];
+                bool mixed = channels != null && channels[i] >= 0;
                 Light light = lamps[i];
-                light.lightmapBakeType = baked ? LightmapBakeType.Baked : LightmapBakeType.Realtime;
-                light.intensity = data.Intensity * MansionLighting.Brightness * (baked ? LampBoost : 1f);
-                // Baked shadows cost nothing at runtime, so every lamp gets them and light stops at walls.
-                light.shadows = baked || data.Shadows ? LightShadows.Soft : LightShadows.None;
+                light.lightmapBakeType = mixed ? LightmapBakeType.Mixed : LightmapBakeType.Realtime;
+                light.shadows = mixed || MansionLighting.Lamps[i].Shadows ? LightShadows.Soft : LightShadows.None;
+                light.shadowStrength = 1f; // the lightmapper needs it
                 light.shadowRadius = LampSoftness;
                 EditorUtility.SetDirty(light);
             }
@@ -223,15 +265,16 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
             settings.bakedGI = true;
             settings.realtimeGI = false;
+            settings.mixedBakeMode = MixedLightingMode.Shadowmask;
             settings.lightmapper = LightingSettings.Lightmapper.ProgressiveCPU;
             settings.directionalityMode = LightmapsMode.NonDirectional; // the toon shader reads colour only
             settings.lightmapResolution = TexelsPerMetre;
             settings.lightmapMaxSize = 1024;
             settings.lightmapPadding = 4;
             settings.directSampleCount = 64;
-            settings.indirectSampleCount = 512;
-            settings.environmentSampleCount = 32;
-            settings.maxBounces = 2;
+            settings.indirectSampleCount = 8; // bounce light is not shown: the toon look has none
+            settings.environmentSampleCount = 8;
+            settings.maxBounces = 0;
             EditorUtility.SetDirty(settings);
             return settings;
         }

@@ -1,8 +1,7 @@
-// Ritual feature: the main circle. While a round runs the server burns free items (HandItems) and loose props (Grab) inside
-// its volume into mana. Extend: add a rule in CanBurn to protect more things.
+// Ritual feature: the main circle. While a round runs the server burns loose dragged props (Grab) inside its volume into
+// mana; hand items are never burnt. Extend: add a rule in CanBurn to protect more things.
 using System.Collections.Generic;
 using FriendSloppy.Features.Grab;
-using FriendSloppy.Features.HandItems;
 using FriendSloppy.PlayerFeatures;
 using Mirror;
 using UnityEngine;
@@ -52,24 +51,11 @@ namespace FriendSloppy.Features.Ritual
         {
             mana = 0;
             GameObject go = identity.gameObject;
-            // Never players (nor staggered bodies / dummies), never the ritual's own tools.
+            // Never players (nor staggered bodies / dummies): they are grabbable too.
             if (go.TryGetComponent(out PlayerFeatureHost _) || go.TryGetComponent(out IStaggerable _)) return false;
-            if (go.TryGetComponent(out RitualItem _)) return false;
+            if (!go.TryGetComponent(out Grabbable prop) || prop.IsHeld) return false;
 
-            float mass;
-            if (go.TryGetComponent(out Item item))
-            {
-                if (item.GetIsBeingHeld()) return false; // in a hand or a pocket
-                mass = item.Mass; // the live body mass is tweened just after a drop
-            }
-            else if (go.TryGetComponent(out Grabbable prop))
-            {
-                if (prop.IsHeld) return false;
-                mass = prop.Body.mass;
-            }
-            else return false;
-
-            mana = go.TryGetComponent(out ManaValue value) ? value.mana : RitualRules.ManaForMass(mass);
+            mana = go.TryGetComponent(out ManaValue value) ? value.Current : RitualRules.ManaForMass(prop.Body.mass);
             return true;
         }
 

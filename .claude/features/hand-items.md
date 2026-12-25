@@ -47,7 +47,7 @@ E on item -> Item.OnInteract (needs inventory.CanPickUp) -> CmdOnInteract -> Ite
    client hook OnHoldingItemChanged -> TryClaimHands + speed multiplier + HUD events
 late join (client OnStartClient of PlayerInventory) -> Item.ClientRestoreHeld for the held and pocketed items (Rpcs are not replayed; the server does nothing)
 holder's client leaves or dies -> PlayerInventory (FriendSloppyNetworkManager.ServerClientDisconnecting) drops held + pocketed items before the player is destroyed
-1/2/3 or scroll -> CmdSelectSlot(slot) -> server swaps hand/pocket, ServerHandEnter/Exit
+1/2 or scroll -> CmdSelectSlot(slot) -> server swaps hand/pocket, ServerHandEnter/Exit
 left mouse -> Item.TryUseItem -> OnUseItem locally + CmdUseItem -> RpcUseItem (other clients)
 Throw release -> CmdThrowItem(vel, dir, force, torque) -> clamps -> Item.ServerThrow ; CmdOnItemThrown -> RpcOnItemThrown (SFX)
 ```
@@ -72,9 +72,12 @@ Delete `Features/HandItems/` (and `Features/CarryPlayer/`, which depends on it),
 
 ## Known risks
 - Item `NetworkTransform`/`NetworkRigidbody*` MUST have `syncDirection = ServerToClient` (the server simulates thrown items). Mirror's `Reset()` (AddComponent in the editor) defaults it to `ClientToServer`; then the host is not the owner and `NetworkRigidbodyUnreliable.FixedUpdate` forces `isKinematic = true` every physics step, so a thrown item froze mid-air with zero velocity. `FPSTestSceneBuilder.BuildHandBall` sets it; do the same on real item prefabs.
-- Taking an item out of a pocket (1/2/3, scroll) re-parents it to `handTransform` in `Item.SetHandEnter` (it used to stay under the pocket, away from the hand).
+- Taking an item out of a pocket (1/2, scroll) re-parents it to `handTransform` in `Item.SetHandEnter` (it used to stay under the pocket, away from the hand).
 - Items have no server knowledge of the client-side hands lock: a modified client could still pick up while grabbing (harmless, Grab drops itself on `HandsChanged`).
 - `Item.onThrowVfx` is optional (HandBall in FPSTest has none): `RpcOnThrow` returns early without it. An exception inside any `[ClientRpc]` makes Mirror disconnect that client (the host's own connection too), so Rpc bodies must never touch optional references unguarded.
 - If the server gives an item while another feature owns the hands the claim fails silently (the item is in hand, the lock is not ours).
 - `Item.OnEnable` tweens `modelTransform` scale from 0 to the Model's AUTHORED scale (captured in `OnAwake` as `_modelScale`; it used to tween to `Vector3.one`). Confirmed in Play: that made HandBall's 0.4 sphere a 1 m ball that filled the view (looked 'invisible/blocking'); now it is 0.4 and sits at the lower right of the view. `ShowModelOnPickUp => false` still disables the tween (`MeleeWeapon`).
 - Held visibility: the Model is hidden locally on E (`OnLocalPickUp`) and shown again by `SetHandEnter` (Rpc). The held item sits under `handTransform`, which is under the ViewPoint so the camera binder keeps it visible. HandBall's 'invisible' look was the oversized scale above (fixed, checked in Play). The Bat swing moves the hand, not its Model (see [weapons.md](weapons.md)).
+
+`ServerDropHoldingItem` returns the item it dropped (`holdingItem` is already null by then). The sample player has 2 pockets;
+the key 3 binding stays in the input asset and the server ignores a slot that does not exist.

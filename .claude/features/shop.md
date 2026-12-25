@@ -27,7 +27,9 @@ With pedestals (batch mode, LAN): grab, drop and tap throw into the basket, buy;
 
 ## Seams
 - `PlayerCosmetics.UnlockRule` / `UnlocksChanged`: the only link to cosmetics and wardrobe. No shop in the scene = all free.
-- Minigames pay with `TeamShop.Instance.AddMoney(amount)` (server).
+- Rewards pay with `TeamShop.ServerPay(amount)` (server, static): works with or without a shop in the scene. Without one it
+  adds to the session wallet and to the save (when saving is on; with test money the saved wallet stays). Paid before any shop
+  of the session has started = added by the first shop. `Instance.AddMoney` still works where a shop exists.
 - Sounds: `shop_buy`, `shop_deny`, `shop_refresh` ([audio](audio.md), also how to replace them).
 - Depends on `FriendSloppy.Game` (`GameManager.StartMoney`; no GameManager = no test money).
 

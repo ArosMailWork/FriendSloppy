@@ -40,7 +40,7 @@ namespace FriendSloppy.Features.InventoryHud
             RenderTexture previous = RenderTexture.active;
             try
             {
-                Transform model = CopyMeshes(item.modelTransform, stage.transform, item.handRig);
+                Transform model = CopyMeshes(item.modelTransform, stage.transform, child => child.gameObject == item.handRig);
                 model.localPosition = Vector3.zero;
                 model.localRotation = Quaternion.identity;
                 model.localScale = item.AuthoredModelScale; // the live scale may be mid pop-in tween
@@ -89,8 +89,58 @@ namespace FriendSloppy.Features.InventoryHud
             }
         }
 
+        /// <summary>A face photo: the meshes of a character (cosmetics included, held items not) seen from in front of its eyes.
+        /// The caller owns the texture. Null when nothing could be rendered.</summary>
+        public static Texture2D Portrait(Transform character, Transform eye, float halfHeight)
+        {
+            const float distance = 2f, reach = 0.6f; // camera in front of the eyes; nothing farther forward than reach is drawn
+
+            var stage = new GameObject("PortraitStage");
+            stage.transform.position = StagePosition;
+            RenderTexture target = null;
+            RenderTexture previous = RenderTexture.active;
+            try
+            {
+                Transform copy = CopyMeshes(character, stage.transform, child => child.GetComponent<Item>() != null);
+                copy.SetPositionAndRotation(StagePosition, character.rotation);
+                copy.localScale = character.lossyScale;
+
+                var camera = new GameObject("Camera").AddComponent<Camera>();
+                camera.enabled = false;
+                camera.transform.SetParent(stage.transform, false);
+                camera.transform.position = StagePosition + (eye.position - character.position) + eye.forward * distance;
+                camera.transform.rotation = Quaternion.LookRotation(-eye.forward);
+                camera.orthographic = true;
+                camera.orthographicSize = halfHeight;
+                camera.nearClipPlane = distance - reach;
+                camera.farClipPlane = distance + 1f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = new Color(0.55f, 0.7f, 0.85f);
+                camera.allowHDR = false;
+                camera.GetUniversalAdditionalCameraData().renderPostProcessing = false;
+
+                target = RenderTexture.GetTemporary(Size, Size, 24, RenderTextureFormat.ARGB32);
+                var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
+                if (!RenderPipeline.SupportsRenderRequest(camera, request)) return null;
+                RenderPipeline.SubmitRenderRequest(camera, request);
+
+                var picture = new Texture2D(Size, Size, TextureFormat.RGB24, false) { wrapMode = TextureWrapMode.Clamp };
+                RenderTexture.active = target;
+                picture.ReadPixels(new Rect(0f, 0f, Size, Size), 0, 0);
+                picture.Apply();
+                return picture;
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                if (target) RenderTexture.ReleaseTemporary(target);
+                stage.SetActive(false);
+                Object.Destroy(stage);
+            }
+        }
+
         // Only transforms and meshes are copied: no scripts, colliders or network components wake up.
-        private static Transform CopyMeshes(Transform source, Transform parent, GameObject skip)
+        private static Transform CopyMeshes(Transform source, Transform parent, System.Predicate<Transform> skip)
         {
             var copy = new GameObject(source.name).transform;
             copy.SetParent(parent, false);
@@ -109,7 +159,7 @@ namespace FriendSloppy.Features.InventoryHud
             }
 
             foreach (Transform child in source)
-                if (child.gameObject.activeSelf && child.gameObject != skip)
+                if (child.gameObject.activeSelf && !skip(child))
                     CopyMeshes(child, copy, skip);
             return copy;
         }

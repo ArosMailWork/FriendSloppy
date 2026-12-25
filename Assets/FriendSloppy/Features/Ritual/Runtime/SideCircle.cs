@@ -90,7 +90,15 @@ namespace FriendSloppy.Features.Ritual
             }
 
             _progress = RitualRules.StepDraw(_progress, Time.deltaTime, Settings.drawSeconds);
+            if (!IsDrawn) return;
+
+            ConsumeHeldItem(_drawer); // one chalk draws one circle
+            _drawer = null;
         }
+
+        [Server]
+        private static void ConsumeHeldItem(PlayerInventory inventory) =>
+            NetworkServer.Destroy(inventory.ServerDropHoldingItem().gameObject);
 
         private bool CanUse(PlayerInventory inventory, PlayerInteract player)
         {
@@ -128,8 +136,7 @@ namespace FriendSloppy.Features.Ritual
             if (!CanUse(inventory, playerInteract) || !IsDrawn || _candles >= _slots) return;
             if (!(inventory.holdingItem is Candle)) return;
 
-            Item candle = inventory.ServerDropHoldingItem();
-            NetworkServer.Destroy(candle.gameObject);
+            ConsumeHeldItem(inventory);
             _candles++;
         }
 

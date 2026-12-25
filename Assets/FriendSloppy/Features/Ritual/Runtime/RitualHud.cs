@@ -1,4 +1,4 @@
-// Ritual feature: small overlay with the timer, mana, side circles and the result of the round. Read-only; put it on a HUD canvas
+// Ritual feature: small overlay with the timer, mana, side circles, the "ready" hint and the result. Read-only; put it on a HUD canvas
 // and assign the texts (RitualBuilder.AddHud does). Extend: add a text and fill it in LateUpdate.
 using TMPro;
 using UnityEngine;
@@ -11,6 +11,7 @@ namespace FriendSloppy.Features.Ritual
         [SerializeField] private TMP_Text timerText;
         [SerializeField] private TMP_Text manaText;
         [SerializeField] private TMP_Text sidesText;
+        [SerializeField] private TMP_Text readyText;
         [SerializeField] private TMP_Text resultText;
 
         private bool _wasRunning;
@@ -21,6 +22,7 @@ namespace FriendSloppy.Features.Ritual
             _wasRunning = false;
             _resultUntil = 0f;
             panel.SetActive(false);
+            readyText.gameObject.SetActive(false);
             resultText.gameObject.SetActive(false);
         }
 
@@ -29,6 +31,15 @@ namespace FriendSloppy.Features.Ritual
             RitualManager manager = RitualManager.Instance;
             bool running = manager && manager.Running;
             panel.SetActive(running);
+            bool ready = running && manager.Ready;
+            readyText.gameObject.SetActive(ready);
+            if (ready)
+            {
+                float held = ManaCircleFinish.LocalProgress;
+                string action = held > 0f ? $"Finishing... {Mathf.RoundToInt(held * 100f)}%" : "Ready! Hold [E] at the mana circle to finish";
+                readyText.text = $"{action}\nSurplus +{manager.Surplus}";
+                readyText.color = manager.Settings.successColor;
+            }
 
             if (running)
             {
@@ -43,7 +54,9 @@ namespace FriendSloppy.Features.Ritual
             {
                 // Seen running and now over: a late joiner of a finished round gets no result.
                 RitualSettings settings = manager.Settings;
-                resultText.text = manager.Succeeded ? "RITUAL COMPLETE" : "RITUAL FAILED";
+                resultText.text = manager.Succeeded
+                    ? $"RITUAL COMPLETE\n<size=45%>Mana {manager.Mana} / {manager.ManaQuota}   Surplus {manager.Surplus}\nTeam money +${manager.SurplusMoney}</size>"
+                    : "RITUAL FAILED\n<size=45%>No money earned</size>";
                 resultText.color = manager.Succeeded ? settings.successColor : settings.failureColor;
                 _resultUntil = Time.unscaledTime + settings.resultSeconds;
             }

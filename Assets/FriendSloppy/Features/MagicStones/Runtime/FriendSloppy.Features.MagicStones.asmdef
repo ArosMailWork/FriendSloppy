@@ -1,0 +1,20 @@
+{
+    "name": "FriendSloppy.Features.MagicStones",
+    "rootNamespace": "FriendSloppy.Features.MagicStones",
+    "references": [
+        "FriendSloppy.Audio",
+        "FriendSloppy.Core",
+        "FriendSloppy.Player",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.InventoryHud",
+        "FriendSloppy.Features.Grab",
+        "FriendSloppy.Features.Ritual",
+        "Mirror",
+        "Mirror.Components",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "autoReferenced": true
+}

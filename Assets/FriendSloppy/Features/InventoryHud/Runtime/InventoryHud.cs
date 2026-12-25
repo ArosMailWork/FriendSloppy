@@ -16,6 +16,8 @@ namespace FriendSloppy.Features.InventoryHud
         private PlayerInventory _inventory;
         private InventorySlots<Item> _items; // index 0..n-1 = pockets, n = hand
         private string[] _names;
+        private InventoryHudExtra[] _extras; // same index; created when an item first needs one
+        private float _tagHeight;            // authored position of the hand tag
 
         private void OnEnable()
         {
@@ -23,6 +25,9 @@ namespace FriendSloppy.Features.InventoryHud
             _items ??= new InventorySlots<Item>(slots.Length + 1);
             _names ??= new string[slots.Length + 1];
             _items.Reset();
+            if (_extras != null) return;
+            _extras = new InventoryHudExtra[slots.Length + 1];
+            if (handTag) _tagHeight = ((RectTransform)handTag.transform).anchoredPosition.y;
         }
 
         private void OnDisable()
@@ -67,6 +72,38 @@ namespace FriendSloppy.Features.InventoryHud
             }
 
             _items.Commit();
+            ShowExtras();
+        }
+
+        // Pocket photos sit directly above their box (the hand tag moves up to make room), the hand photo left of the tag.
+        private void ShowExtras()
+        {
+            bool pocketPhoto = false;
+            for (int i = 0; i <= slots.Length; i++)
+            {
+                bool isHand = i == slots.Length;
+                Item item = isHand ? _inventory.holdingItem : InventorySlots<Item>.Read(_inventory.Pockets, i);
+                var extra = item ? item as IItemHudExtra : null;
+                Texture picture = extra?.HudPicture;
+                string text = extra?.HudText;
+                if (!isHand && picture) pocketPhoto = true;
+
+                if (_extras[i] == null)
+                {
+                    if (!picture && text == null) continue;
+                    InventoryHudSlot view = isHand ? handTag : slots[i];
+                    Vector2 anchor = isHand ? new Vector2(0f, 0f) : new Vector2(0.5f, 1f);
+                    Vector2 pivot = isHand ? new Vector2(1f, 0f) : new Vector2(0.5f, 0f);
+                    Vector2 offset = isHand ? new Vector2(-InventoryHudExtra.Gap, 0f) : new Vector2(0f, InventoryHudExtra.Gap);
+                    _extras[i] = new InventoryHudExtra((RectTransform)view.transform, view.Font, anchor, pivot, offset);
+                }
+
+                _extras[i].Show(picture, text);
+            }
+
+            var tag = (RectTransform)handTag.transform;
+            float height = _tagHeight + (pocketPhoto ? InventoryHudExtra.PhotoSize + InventoryHudExtra.Gap : 0f);
+            if (!Mathf.Approximately(tag.anchoredPosition.y, height)) tag.anchoredPosition = new Vector2(tag.anchoredPosition.x, height);
         }
     }
 }

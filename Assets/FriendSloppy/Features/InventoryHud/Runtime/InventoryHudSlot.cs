@@ -19,6 +19,8 @@ namespace FriendSloppy.Features.InventoryHud
 
         private float _pop;
 
+        public TMP_FontAsset Font => nameText.font;
+
         /// <summary>itemName null = empty box; texture null = coloured tile with initials.</summary>
         public void Show(string itemName, Texture texture)
         {

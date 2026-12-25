@@ -14,6 +14,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
         public float Rise;      // box only: how much higher its far (+z) end is, for stair handrails
         public float[] Profile; // pairs of (radius 0..1, height 0..1), bottom to top
         public int Sides;
+        public bool NoShadow;   // thin parts and light fixtures: lit, but they cast no lamp shadow
 
         public Box3 Bounds => new Box3(Box.X0, Box.Y0, Box.Z0, Box.X1, Box.Y1 + Rise, Box.Z1);
     }
@@ -141,8 +142,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 Panelling(parts, room);
                 DoorFrames(parts, room);
                 Beams(parts, room);
-                StairRails(parts, room);
-                GalleryRails(parts, room);
+                CastNoShadow(parts, () => { StairRails(parts, room); GalleryRails(parts, room); });
             }
 
             foreach (WallItem item in WallItems)
@@ -150,13 +150,22 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 Room room = MansionLayout.Find(item.Room);
                 if (item.Kind == WallKind.Window) BuildWindow(parts, room, item);
                 else if (item.Kind == WallKind.Painting) BuildPainting(parts, room, item);
-                else if (item.Kind == WallKind.Sconce) BuildSconce(parts, room, item);
+                else if (item.Kind == WallKind.Sconce) CastNoShadow(parts, () => BuildSconce(parts, room, item));
                 else Frame(parts, room, item.Side, item.At, item.W, room.BaseY + item.Lift, item.H);
             }
 
             foreach (FloorItem rug in Rugs) BuildRug(parts, MansionLayout.Find(rug.Room), rug);
-            foreach (FloorItem c in Chandeliers) BuildChandelier(parts, MansionLayout.Find(c.Room), c);
+            foreach (FloorItem c in Chandeliers)
+                CastNoShadow(parts, () => BuildChandelier(parts, MansionLayout.Find(c.Room), c));
             return parts;
+        }
+
+        /// <summary>Balusters are thinner than a shadow texel (blotches on the steps) and a lamp's own fixture blocks it.</summary>
+        private static void CastNoShadow(List<DecorPart> parts, Action build)
+        {
+            int from = parts.Count;
+            build();
+            for (int i = from; i < parts.Count; i++) parts[i].NoShadow = true;
         }
 
         // ---- floor, walls, ceiling ----

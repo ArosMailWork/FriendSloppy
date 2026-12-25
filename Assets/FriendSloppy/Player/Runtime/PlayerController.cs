@@ -634,6 +634,20 @@ namespace FriendSloppy.Player
             return true;
         }
 
+        /// <summary>Crouched right now (owner and server).</summary>
+        public bool IsCrouched => isLocalPlayer ? _crouched : _syncedCrouch;
+
+        /// <summary>Owner: crouch at once (teleported into a low spot). Stands up again by itself when there is room.</summary>
+        public void LocalForceCrouch()
+        {
+            if (_crouched) return;
+            _crouched = true;
+            ApplyCrouch(true, 0f);
+            if (isServer) _syncedCrouch = true;
+            else CmdSetCrouch(true);
+            OnClientCrouched?.Invoke(true);
+        }
+
         // View point, collider and body mesh all follow one eased value.
         private void ApplyCrouch(bool crouched, float duration)
         {

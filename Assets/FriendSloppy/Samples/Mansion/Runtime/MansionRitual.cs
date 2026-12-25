@@ -1,7 +1,8 @@
-// Glue of the mansion map: starts the ritual round once the map is loaded and hands its result to the expedition,
-// so neither module knows the other. Server only; one per scene, placed by MansionSceneBuilder.
+// Glue of the mansion map: starts the ritual round once the map is loaded, pays the surplus mana into the team wallet and hands
+// the result to the expedition, so these modules do not know each other. Server only; one per scene, placed by MansionSceneBuilder.
 using FriendSloppy.Features.Expedition;
 using FriendSloppy.Features.Ritual;
+using FriendSloppy.Features.Shop;
 using Mirror;
 using UnityEngine;
 
@@ -18,9 +19,16 @@ namespace FriendSloppy.Samples.Mansion
 
         private bool _begun;
 
-        private void OnEnable() => RitualManager.ServerFinished += ExpeditionSession.ReportResult;
+        private void OnEnable() => RitualManager.ServerFinished += OnFinished;
 
-        private void OnDisable() => RitualManager.ServerFinished -= ExpeditionSession.ReportResult;
+        private void OnDisable() => RitualManager.ServerFinished -= OnFinished;
+
+        private static void OnFinished(bool success)
+        {
+            RitualManager ritual = RitualManager.Instance;
+            if (success && ritual) TeamShop.ServerPay(ritual.SurplusMoney);
+            ExpeditionSession.ReportResult(success);
+        }
 
         /// <summary>The quota limited to a share of the mana in the map; a map without valued props is not limited.</summary>
         public static int CapQuota(int quota, int availableMana) =>

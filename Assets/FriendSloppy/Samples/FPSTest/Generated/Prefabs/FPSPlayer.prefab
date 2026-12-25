@@ -558,7 +558,7 @@ MonoBehaviour:
   playerHands: {fileID: 0}
   throwSettings: {fileID: 11400000, guid: ca93559d67ac4c84d82768400a220098, type: 2}
   holdingItem: {fileID: 0}
-  inventorySlotCount: 3
+  inventorySlotCount: 2
   localOnInventoryUpdate: {fileID: 0}
   throwSfxLoopComponent: {fileID: 0}
 --- !u!114 &499224963124314802

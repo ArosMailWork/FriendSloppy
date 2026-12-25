@@ -34,6 +34,17 @@ namespace FriendSloppy.Features.Ritual.Editor
                 Ring(root.transform, ManaRadius, 0.012f, 0.08f, glow);
                 Ring(root.transform, ManaRadius * 0.7f, 0.012f, 0.04f, glow);
                 Star(root.transform, ManaRadius * 0.7f, 0.012f, 0.04f, glow);
+
+                var box = root.AddComponent<BoxCollider>();
+                box.isTrigger = true; // aimable, never in the way of props
+                box.center = Vector3.up * 0.1f;
+                box.size = new Vector3(ManaRadius * 2f, 0.2f, ManaRadius * 2f);
+                var finish = root.AddComponent<ManaCircleFinish>();
+                Assign(finish, "settings", Settings());
+                var serialized = new SerializedObject(finish);
+                serialized.FindProperty("interactableName").stringValue = "Mana circle";
+                serialized.FindProperty("tooltipMessage").stringValue = "[E] Hold to finish";
+                serialized.ApplyModifiedPropertiesWithoutUndo();
                 return root;
             });
 
@@ -136,7 +147,14 @@ namespace FriendSloppy.Features.Ritual.Editor
             Assign(hud, "timerText", Text(rect, "Timer", 56f, new Vector2(0f, 34f), new Vector2(340f, 64f)));
             Assign(hud, "manaText", Text(rect, "Mana", 28f, new Vector2(0f, -18f), new Vector2(340f, 34f)));
             Assign(hud, "sidesText", Text(rect, "Sides", 28f, new Vector2(0f, -52f), new Vector2(340f, 34f)));
-            Assign(hud, "resultText", Text(canvas.transform, "RitualResult", 96f, Vector2.zero, new Vector2(1400f, 160f)));
+            TMP_Text ready = Text(canvas.transform, "RitualReady", 30f, new Vector2(0f, -224f), new Vector2(1200f, 80f));
+            ready.rectTransform.anchorMin = ready.rectTransform.anchorMax = new Vector2(0.5f, 1f); // below the panel
+            Assign(hud, "readyText", ready);
+            Assign(hud, "resultText", Text(canvas.transform, "RitualResult", 96f, Vector2.zero, new Vector2(1400f, 320f)));
+
+            var propHud = canvas.AddComponent<ManaPropHud>();
+            Assign(propHud, "settings", Settings());
+            Assign(propHud, "text", Text(canvas.transform, "ManaProp", 26f, new Vector2(0f, -170f), new Vector2(500f, 36f)));
             return hud;
         }
 

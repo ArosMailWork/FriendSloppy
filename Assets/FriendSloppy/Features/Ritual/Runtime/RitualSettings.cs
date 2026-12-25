@@ -21,6 +21,24 @@ namespace FriendSloppy.Features.Ritual
         public float interactDistance = 3.5f;
         [Tooltip("Chalk and candles return to their start when this far (m) below it.")]
         public float lostDepth = 10f;
+        [Tooltip("Seconds of holding E at the main circle to finish a ready round.")]
+        public float finishHoldSeconds = 2f;
+        [Tooltip("Server check: the player must be this close (m) to the centre of the main circle to finish.")]
+        public float finishDistance = 5f;
+        [Tooltip("Team money per mana above the quota, paid on success.")]
+        public int moneyPerSurplusMana = 5;
+        [Tooltip("Hits slower than this (m/s) cost a prop nothing (gentle put-downs, sliding).")]
+        public float impactMinSpeed = 3.5f;
+        [Tooltip("Share of the start value lost per m/s above the minimum speed.")]
+        public float impactLossPerSpeed = 0.06f;
+        [Tooltip("Seconds after a counted hit in which further hits are ignored (one bounce = one loss).")]
+        public float impactCooldown = 0.5f;
+        [Tooltip("Seconds after spawn in which hits are ignored (props settling after the scene loads).")]
+        public float impactQuietSeconds = 3f;
+        [Tooltip("A prop never drops below this percent of its start value.")]
+        public int manaFloorPercent = 20;
+        [Tooltip("Seconds the red loss number stays on screen.")]
+        public float lossFlashSeconds = 1.5f;
         [Tooltip("Seconds the burn effect lasts.")]
         public float burnSeconds = 1.2f;
         [Tooltip("Colour of the burn effect.")]

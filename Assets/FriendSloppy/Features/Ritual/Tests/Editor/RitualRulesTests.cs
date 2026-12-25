@@ -7,14 +7,45 @@ namespace FriendSloppy.Features.Ritual.Tests
 {
     public class RitualRulesTests
     {
-        [TestCase(9, 10, 2, 2, 100d, RitualOutcome.Running)]
-        [TestCase(10, 10, 1, 2, 100d, RitualOutcome.Running)]
-        [TestCase(10, 10, 2, 2, 100d, RitualOutcome.Success)]
-        [TestCase(12, 10, 0, 0, 1d, RitualOutcome.Success)]
-        [TestCase(10, 10, 2, 2, 0d, RitualOutcome.Failure)]
-        [TestCase(0, 10, 0, 1, -1d, RitualOutcome.Failure)]
-        public void Evaluate(int mana, int quota, int done, int total, double left, RitualOutcome expected) =>
-            Assert.AreEqual(expected, RitualRules.Evaluate(mana, quota, done, total, left));
+        [TestCase(9, 10, 2, 2, false)]
+        [TestCase(10, 10, 1, 2, false)]
+        [TestCase(10, 10, 2, 2, true)]
+        [TestCase(12, 10, 0, 0, true)]
+        public void IsReady(int mana, int quota, int done, int total, bool expected) =>
+            Assert.AreEqual(expected, RitualRules.IsReady(mana, quota, done, total));
+
+        [TestCase(true, false, 100d, RitualOutcome.Running)] // ready is not finished
+        [TestCase(false, true, 100d, RitualOutcome.Running)]
+        [TestCase(true, true, 1d, RitualOutcome.Success)]
+        [TestCase(true, false, 0d, RitualOutcome.Failure)]
+        [TestCase(true, true, 0d, RitualOutcome.Failure)]
+        [TestCase(false, false, -1d, RitualOutcome.Failure)]
+        public void Evaluate(bool ready, bool finish, double left, RitualOutcome expected) =>
+            Assert.AreEqual(expected, RitualRules.Evaluate(ready, finish, left));
+
+        [TestCase(10, 10, true)]
+        [TestCase(10, 0, true)]
+        [TestCase(9, 10, false)]
+        [TestCase(10, -1, false)]
+        public void CanSpend(int mana, int amount, bool expected) => Assert.AreEqual(expected, RitualRules.CanSpend(mana, amount));
+
+        [TestCase(72, 60, 5, 60)]
+        [TestCase(60, 60, 5, 0)]
+        [TestCase(40, 60, 5, 0)]
+        public void Reward(int mana, int quota, int perMana, int expected) =>
+            Assert.AreEqual(expected, RitualRules.Reward(mana, quota, perMana));
+
+        [TestCase(10, 10, 2f, 10)]   // gentle
+        [TestCase(10, 10, 3.5f, 10)] // exactly the minimum speed
+        [TestCase(10, 10, 3.6f, 9)]  // any counted hit costs at least 1
+        [TestCase(10, 10, 8.5f, 7)]  // harder costs more
+        [TestCase(10, 10, 99f, 2)]   // floor: 20 %
+        [TestCase(15, 15, 99f, 3)]
+        [TestCase(2, 10, 99f, 2)]    // already at the floor
+        [TestCase(1, 1, 99f, 1)]     // never below 1
+        [TestCase(0, 0, 99f, 0)]
+        public void ManaAfterImpact(int current, int start, float speed, int expected) =>
+            Assert.AreEqual(expected, RitualRules.ManaAfterImpact(current, start, speed, 3.5f, 0.06f, 20));
 
         [TestCase(0.2f, 1)]
         [TestCase(1f, 2)]

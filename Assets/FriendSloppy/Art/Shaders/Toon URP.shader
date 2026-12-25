@@ -218,6 +218,9 @@
 
                 if (shadow == 0) rim = 0;
 
+                // Without a directional light URP still reports a default direction: faces edge-on to it would flicker pixel by pixel.
+                if (!any(mainLight.color)) { specular = 0; rim = 0; }
+
                 ToonAlphaClip(_sample.a);
 
                 float4 Lights = AdditionalLight + Mainlight;

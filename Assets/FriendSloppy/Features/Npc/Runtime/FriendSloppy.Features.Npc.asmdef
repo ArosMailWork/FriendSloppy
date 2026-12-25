@@ -1,0 +1,7 @@
+{
+    "name": "FriendSloppy.Features.Npc",
+    "rootNamespace": "FriendSloppy.Features.Npc",
+    "references": ["FriendSloppy.PlayerFeatures", "FriendSloppy.Audio", "Mirror", "Mirror.Components"],
+    "includePlatforms": [],
+    "autoReferenced": true
+}

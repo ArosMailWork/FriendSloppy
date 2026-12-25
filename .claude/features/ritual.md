@@ -16,7 +16,7 @@ Uses Interact, HandItems, Grab, PlayerFeatures. Rules of one round only: no map,
 ## Public API
 | Type | Members |
 |---|---|
-| `RitualManager` | `[Server] ServerBegin(int, int)`, `[Server] ServerAddMana(int)`, `[Server] bool ServerTrySpendMana(int)` (false: no round or not enough), `[Server] bool ServerTryFinish()`, `static event Action<bool> ServerFinished`, `static Instance`, `Mana`, `ManaQuota`, `Ready`, `Surplus`, `SurplusMoney`, `EndTime` (NetworkTime.time), `TimeLeft`, `Running`, `Succeeded`, `SideCirclesDone`, `SideCirclesTotal`, `Settings` |
+| `RitualManager` | `[Server] ServerBegin(int, int)`, `[Server] ServerAddMana(int)`, `[Server] bool ServerTrySpendMana(int)` (false: no round or not enough), `[Server] bool ServerTryFinish()`, `[Server] ServerFail()` (lose the running round at once; see [handcuffs.md](handcuffs.md)), `static event Action<bool> ServerFinished`, `static Instance`, `Mana`, `ManaQuota`, `Ready`, `Surplus`, `SurplusMoney`, `EndTime` (NetworkTime.time), `TimeLeft`, `Running`, `Succeeded`, `SideCirclesDone`, `SideCirclesTotal`, `Settings` |
 | `ManaValue : NetworkBehaviour` | `mana` (start value), `Current`, `LastLoss`, `LastLossTime` |
 | `SideCircle : InteractableBase` | `IsActive`, `DrawProgress`, `IsDrawn`, `CandleCount`, `IsComplete`, `[Server] ServerSetActive(bool)` |
 | `RitualBuilder` (editor) | `AddManaCircle(pos, parent, network)`, `AddSideCircle(pos, parent, network)`, `AddChalk(pos, network)`, `AddCandle(pos, network)`, `AddManager(parent, network)`, `AddHud(canvas)` (optional args may be left out) |

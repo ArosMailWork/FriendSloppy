@@ -1,0 +1,7 @@
+{
+    "name": "FriendSloppy.Features.Handcuffs",
+    "rootNamespace": "FriendSloppy.Features.Handcuffs",
+    "references": ["FriendSloppy.PlayerFeatures", "FriendSloppy.Features.Interact", "Mirror", "Unity.TextMeshPro"],
+    "includePlatforms": [],
+    "autoReferenced": true
+}

@@ -1,0 +1,10 @@
+{
+    "name": "FriendSloppy.Features.Handcuffs.Tests",
+    "rootNamespace": "FriendSloppy.Features.Handcuffs.Tests",
+    "references": ["FriendSloppy.Features.Handcuffs", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+    "includePlatforms": ["Editor"],
+    "overrideReferences": true,
+    "precompiledReferences": ["nunit.framework.dll"],
+    "autoReferenced": false,
+    "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

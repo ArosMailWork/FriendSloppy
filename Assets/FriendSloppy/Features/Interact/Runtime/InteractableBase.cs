@@ -154,7 +154,7 @@ namespace FriendSloppy.Features.Interact
         [Command(requiresAuthority = false)]
         private void CmdOnHold(PlayerInteract playerInteract, NetworkConnectionToClient sender = null)
         {
-            if (!IsSenderValid(playerInteract, sender)) return;
+            if (!IsSenderValid(playerInteract, sender) || playerInteract.IsBlockedOnServer) return;
             ServerOnHold(playerInteract);
         }
 
@@ -197,7 +197,7 @@ namespace FriendSloppy.Features.Interact
         [Command(requiresAuthority = false)]
         private void CmdOnInteract(PlayerInteract playerInteract, NetworkConnectionToClient sender = null)
         {
-            if (!IsSenderValid(playerInteract, sender)) return;
+            if (!IsSenderValid(playerInteract, sender) || playerInteract.IsBlockedOnServer) return;
             ServerOnInteract(playerInteract);
         }
 

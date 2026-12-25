@@ -124,6 +124,13 @@ namespace FriendSloppy.Features.Ritual
             return true;
         }
 
+        /// <summary>Server: lose the running round at once (e.g. everybody caught).</summary>
+        [Server]
+        public void ServerFail()
+        {
+            if (_running) End(false);
+        }
+
         [ServerCallback]
         private void Update()
         {

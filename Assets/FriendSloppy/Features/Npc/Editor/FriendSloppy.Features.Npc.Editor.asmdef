@@ -1,0 +1,7 @@
+{
+    "name": "FriendSloppy.Features.Npc.Editor",
+    "rootNamespace": "FriendSloppy.Features.Npc.Editor",
+    "references": ["FriendSloppy.Features.Npc", "FriendSloppy.PlayerFeatures", "FriendSloppy.Player", "FriendSloppy.Features.Grab", "Mirror", "Mirror.Components"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

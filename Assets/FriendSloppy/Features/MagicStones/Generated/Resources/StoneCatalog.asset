@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09e98ba0e508456fbfae789d9e58a884, type: 3}
+  m_Name: StoneCatalog
+  m_EditorClassIdentifier: FriendSloppy.Features.MagicStones::FriendSloppy.Features.MagicStones.StoneCatalog
+  stones:
+  - {fileID: 7371396369479897760, guid: a2017647aa39c224c9662f5338c0ce34, type: 3}
+  - {fileID: 2537089013927783291, guid: ef5096021da521245bfb746fdf34ff86, type: 3}

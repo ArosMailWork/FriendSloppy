@@ -50,7 +50,8 @@ namespace FriendSloppy.Features.Npc.Editor
                 Material trim = Mat("HunterTrim", new Color(0.75f, 0.6f, 0.25f));
                 Material glow = Mat("HunterVisor", Color.white, true);
 
-                Capsule(visual, radius, height, coat);
+                // Shorter than the collider capsule: the coat ends at the neck, so the helm and visor stay visible.
+                Shape(visual, "Body", PrimitiveType.Capsule, new Vector3(0f, 0.35f, 0f), new Vector3(2f * radius, 0.8f, 2f * radius), coat);
                 Shape(visual, "Skirt", PrimitiveType.Cylinder, new Vector3(0f, -0.1f, 0f), new Vector3(1f, 0.3f, 1f), coat);
                 Shape(visual, "Chest", PrimitiveType.Cube, new Vector3(0f, 0.6f, 0.36f), new Vector3(0.55f, 0.5f, 0.18f), plate);
                 Shape(visual, "Back", PrimitiveType.Cube, new Vector3(0f, 0.6f, -0.36f), new Vector3(0.55f, 0.5f, 0.18f), plate);

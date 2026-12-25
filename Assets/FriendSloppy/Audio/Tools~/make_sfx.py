@@ -83,3 +83,10 @@ write("door_open", mix(0.6, (0, noise(0.03, 0.007, 0.4, gain=1.2)), (0.07, tone(
 # Menu: a tiny high tick on hover, a rounder pop on click.
 write("ui_hover", mix(0.04, (0, tone(0.04, 1500, 1500, 0.008, 0.001))))
 write("ui_click", mix(0.08, (0, tone(0.08, 500, 900, 0.02, 0.001)), (0, noise(0.01, 0.002, 0.3, 0.0005, 0.5))))
+# A bottle breaks: a sharp crack, bright hiss and a scatter of tinkling shards.
+write("bottle_break", mix(0.6, (0, noise(0.12, 0.025, 0.05, 0.0005, 1.6, 5)), (0, tone(0.15, 2100, 1700, 0.03, 0.001, 0.5)),
+                          (0.02, noise(0.4, 0.1, 0.2, gain=0.6, seed=6)),
+                          *((start, tone(0.12, hz, hz, 0.022, 0.0005, 0.35))
+                            for start, hz in ((0.04, 3900), (0.09, 5200), (0.15, 3300), (0.21, 4600), (0.3, 5800), (0.38, 4100)))), drive=2.0)
+# Picking up a bottle: a small glassy clink.
+write("bottle_pickup", mix(0.18, (0, tone(0.18, 2400, 2350, 0.04, 0.001)), (0.015, tone(0.12, 3600, 3550, 0.025, 0.001, 0.5))))

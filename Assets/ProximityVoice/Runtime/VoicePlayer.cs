@@ -31,6 +31,8 @@ namespace ProximityVoice
         /// <summary>UniVoice peer id of the owner (Mirror connectionId). Set by the server only; -1 = no owner.</summary>
         [SyncVar(hook = nameof(OnPeerIdChanged))] int voicePeerId = -1;
         [SyncVar] int fxPresetIndex;
+        [SyncVar] float fxFadeSeconds; // how long clients glide into the current preset
+        float fxRevertAt; // server: Time.time of the pending revert, 0 = none
         [SyncVar] bool globalVoice;
         [SyncVar] float voiceGainDb;
 
@@ -43,6 +45,9 @@ namespace ProximityVoice
 
         public int PeerId => voicePeerId;
         public int FxPresetIndex => fxPresetIndex;
+        public float FxFadeSeconds => fxFadeSeconds;
+        /// <summary>Server: seconds until the current effect reverts to Default, 0 = it stays.</summary>
+        public float FxTimeLeft => revertRoutine == null ? 0f : Mathf.Max(0f, fxRevertAt - Time.time);
         public bool IsGlobalVoice => globalVoice;
         public Transform Anchor => voiceAnchor != null ? voiceAnchor : transform;
         public float MinDistance => fullVolumeDistance;
@@ -106,13 +111,16 @@ namespace ProximityVoice
 
         // ---- voice effects ---------------------------------------------------------------------------------------
 
-        /// <summary>Server: set this player's voice effect for everyone. duration &gt; 0 reverts to Default afterwards.</summary>
+        /// <summary>Server: set this player's voice effect for everyone. duration &gt; 0 reverts to Default afterwards,
+        /// fade &gt; 0 glides there instead of switching.</summary>
         [Server]
-        public void SetFx(int presetIndex, float duration = 0f)
+        public void SetFx(int presetIndex, float duration = 0f, float fade = 0f)
         {
             if (!VoiceChatManager.Instance.IsValidPresetIndex(presetIndex)) return;
             if (revertRoutine != null) { StopCoroutine(revertRoutine); revertRoutine = null; }
+            fxFadeSeconds = Mathf.Max(0f, fade);
             fxPresetIndex = presetIndex;
+            fxRevertAt = Time.time + duration;
             if (duration > 0f && presetIndex != 0) revertRoutine = StartCoroutine(RevertAfter(duration));
         }
 

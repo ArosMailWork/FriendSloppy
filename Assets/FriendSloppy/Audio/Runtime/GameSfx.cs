@@ -30,12 +30,15 @@ namespace FriendSloppy.Audio
         public const string DoorOpen = "door_open";
         public const string UiHover = "ui_hover";
         public const string UiClick = "ui_click";
+        public const string BottleBreak = "bottle_break";
+        public const string BottlePickup = "bottle_pickup";
 
         /// <summary>Every sound of the game: each has a SoundLibrary entry and a wav of the same name.</summary>
         public static readonly string[] Names =
         {
             BatSwing, BatHitPlayer, BatHitObject, Stagger, ItemImpact, WdTab, WdClose, WdOpen, WdWear, WdOff,
-            ShopBuy, ShopDeny, ShopRefresh, ButtonPress, DoorOpen, UiHover, UiClick
+            ShopBuy, ShopDeny, ShopRefresh, ButtonPress, DoorOpen, UiHover, UiClick,
+            BottleBreak, BottlePickup
         };
 
         private const float FallbackVolume = 0.7f; // used when the library has no entry for a sound

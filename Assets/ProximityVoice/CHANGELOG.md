@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Natural distance fade: full volume up to 2 m (was 8 m), then -6 dB per doubling of distance, silent at 18 m (was 50 m). New `VoiceSpatial.Rolloff`; `falloff` is now empty by default (keys still override it).
+- Voice effects can fade: `VoicePlayer.SetFx(index, duration, fade)` glides between effects (wet/dry mix) instead of switching. `FxTimeLeft` tells the server how long a timed effect has left.
 
 ## 1.0.0
 

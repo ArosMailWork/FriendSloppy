@@ -166,3 +166,21 @@ MonoBehaviour:
         Data3: 0
         Data4: 0
       Path: 
+  - name: bottle_break
+    volume: 0.8
+    eventRef:
+      Guid:
+        Data1: 0
+        Data2: 0
+        Data3: 0
+        Data4: 0
+      Path: 
+  - name: bottle_pickup
+    volume: 0.5
+    eventRef:
+      Guid:
+        Data1: 0
+        Data2: 0
+        Data3: 0
+        Data4: 0
+      Path: 

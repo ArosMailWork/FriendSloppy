@@ -1,0 +1,26 @@
+{
+    "name": "FriendSloppy.Features.Drunk",
+    "rootNamespace": "FriendSloppy.Features.Drunk",
+    "references": [
+        "FriendSloppy.Core",
+        "FriendSloppy.Input",
+        "FriendSloppy.Networking",
+        "FriendSloppy.Audio",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "ProximityVoice",
+        "Mirror",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

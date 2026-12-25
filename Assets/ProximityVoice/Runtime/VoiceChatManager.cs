@@ -200,7 +200,7 @@ namespace ProximityVoice
             if (player != null && output.AppliedFxIndex != player.FxPresetIndex)
             {
                 output.AppliedFxIndex = player.FxPresetIndex;
-                output.Playback.SetFx(GetPreset(player.FxPresetIndex));
+                output.Playback.SetFx(GetPreset(player.FxPresetIndex), player.FxFadeSeconds);
             }
 
             bool global = player != null && player.IsGlobalVoice;

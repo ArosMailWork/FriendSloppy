@@ -25,7 +25,7 @@ namespace FriendSloppy.Samples.Mansion.Editor.Tests
         }
 
         [Test]
-        public void GrandStairRailsAreTooHighToJumpAndLeaveAWideWalkway()
+        public void OpenStairRailsAreTooHighToJumpAndLeaveAWideWalkway()
         {
             const float jump = 6.5f * 6.5f / (2f * 9.81f); // player jump velocity and gravity
             int railed = 0;
@@ -54,7 +54,7 @@ namespace FriendSloppy.Samples.Mansion.Editor.Tests
                 }
             }
 
-            Assert.AreEqual(2, railed);
+            Assert.AreEqual(6, railed);
         }
 
         [Test]

@@ -14,12 +14,12 @@ It is the only place where Ritual and Expedition meet.
   `ExpeditionSession.CurrentQuota` (or its `defaultQuota`, taken from the MapCatalog, when the scene is opened directly) and
   1-3 side circles; `ServerFinished` -> `TeamShop.ServerPay(SurplusMoney)` on success, then `ExpeditionSession.ReportResult`.
 - Every prop is a dragged `Grabbable` with a `ManaValue` (none is a hand item).
-- Mana per prop is in `MansionProps` (small 1-3, heavy 8-15, total 155); `baseQuota` 60 is in `MapCatalog`. The quota grows
-  x1.25 per win; `MansionRitual.CapQuota` limits it to 75 % of the map's mana (116), so it stays reachable.
+- Mana per prop is in `MansionProps` (small 1-3, heavy 8-15, total 269); `baseQuota` should be 105 (40 %, still 60 until changed) is in `MapCatalog`. The quota grows
+  x1.25 per win; `MansionRitual.CapQuota` limits it to 75 % of the map's mana (201), so it stays reachable.
 
 ## Files (all in `Editor/`)
 `MansionLayout` rooms, doors, stairs, gallery, rails, spawns | `MansionFurniture` static pieces | `MansionDecor` decor | `MansionProps` prop
-looks, props, markers | `MansionLighting` lamps (`Brightness` = global knob) | `MansionGeometry` + `MansionChecks`
+looks, props, markers | `MansionLighting` lamps (`Brightness` = global knob) | `MansionGeometry` + `MansionChecks` + `MansionRouteChecks`
 pure maths and data checks (also `Tests/MansionLayoutTests`) | `MansionSceneBuilder(.Contents)` turns data into objects.
 
 ## Decor (sample: Hall only)
@@ -33,27 +33,64 @@ railings (their colliders stay).
 - `MansionChecks.CheckDecor`: decor stays in its room, clear of doorways, markers and props (flat floor decor excepted,
   nothing at all on the main circle).
 
-## Rooms (x from..to, z from..to; level height 3.5 m)
-| Level | Room | x | z | Theme |
-|---|---|---|---|---|
-| 0+1 | Hall (double height, fireplace, sofas, gallery, two grand flights) | -7..7 | 0..12 | wine red |
-| 0 | Dining | -16..-7 | 0..12 | green |
-| 0 | Library | 7..15 | 0..12 | navy |
-| 0 | Corridor | -16..15 | 12..15 | beige / red floor |
-| 0 | Kitchen | -16..-6 | 15..23 | butter yellow |
-| 0 | Laundry | 1..9 | 15..22 | pale blue |
-| -1+0 | StairsEast / StairsWest | -2..1 / -6..-3 | 15..25 | grey |
-| -1 | CellarCorridor | -8..8 | 25..28 | mossy stone |
-| -1 | Cellar (10x10, empty middle) | -6..4 | 28..38 | brick brown |
-| 1 | Bedroom1 / Bathroom | -14..-7 | 0..6 / 6..12 | plum / mint |
-| 1 | Bedroom2 / Trophy (piano, cups) | 7..14 | 0..6 / 6..12 | terracotta / mustard |
+## Floor plan (level height 3.5 m; x east, z north; exact numbers in `MansionLayout`)
+31 rooms, 60 doors, 10 flights, 40 lamps, ~2660 m2 of floor. Maps are not to scale; `[S]` = stairs.
 
-Routes: two hall doors to the corridor, two grand flights, two basement stairs (corridor and kitchen), two cellar doors,
-a door between each pair of upper rooms.
+Level -1 (cellar; down by the two `[S]` stairwells from Corridor and Kitchen)
+```
+z38  +---------+-----------+------------+
+     | Crypt   | Cellar    | WineCellar |
+z28  +---------+-----------+------------+
+     |        CellarCorridor           |
+z25  +------------[S]--[S]-------------+
+```
+Level 0 (ground)
+```
+z40              +----------------+
+                 | Ballroom [S][S]|            (two storeys)
+z28 +----+-------+----------------+--------+----+
+    |    |          NorthCorridor          |    |
+z25 |    +------+---+---+--------+         |    |
+    |West|Kitchen|[S]|[S]| Laundry        |East|
+    |Gal.|       |   |   |                |Gal.|
+z15 |[S] +-------+---+---+----------------+ [S]|
+    |    |            Corridor            |    |
+z12 |    +----------+----------+----------+    |
+    |    |  Dining  | Hall[S][S]| Library |    |
+z0  +----+----------+----------+----------+----+
+```
+Level 1 (upper; ring of four corridors)
+```
+z40              +----------------+
+                 | Ballroom void  |  balconies + bridge at its south end
+z28 +----+-------+----------------+--------+----+
+    |    |            UpperNorth           |    |
+z25 |Up. +-------+-------+---------+-------+Up. |
+    |West|Nursery|Sewing | Landing |Guest  |East|
+    |    |  [S]  |       |         |  [S]  |    |
+z15 |    +-------+-------+---------+-------+    |
+    |    |            UpperHall            |    |
+z12 |    +----------+----------+-----------+    |
+    |    | Bathroom |   Hall   |  Trophy   |    |
+    |    | Bedroom1 |  gallery |  Bedroom2 |    |
+z0  +----+----------+----------+-----------+----+
+```
+Level 2: `Attic` (x -9..8, z 17..25), entered from the landings at the top of the Nursery and GuestRoom flights.
+
+Stairs: Hall 2, Ballroom 2 (to the balconies), ServantStair and EastStair (outside the galleries), cellar 2, attic 2.
+The Hall is the unchanged centre.
+
+## Layout rules (checked by `MansionChecks` + `MansionRouteChecks`)
+- A floor larger than 20 m2 has at least two ways out (door or stair); removing any one door cuts off at most one room.
+- A 0.4 m radius player can walk between all doors and stair ends of a floor, and reach the markers.
+- Slab edges above a drop have a rail (`MansionLayout.Rails` hall gallery, `LandingRails` elsewhere).
+- Every room has a lamp, at most 40 lamps; flights are z-direction only.
+- Props, markers, stones and furniture rest on the room's **base** floor: nothing can be placed on a balcony or landing.
 
 ## Markers (root `Markers`)
-`MagicCircle`, `SideCircle_1..6`, `Chalk_1..3`, `Candle_1..12`. Circles sit at floor height; chalk and candles at the
-top of the furniture under them. No `HudRoot`.
+`MagicCircle`, `SideCircle_1..9` (all floors), `Chalk_1..5`, `Candle_1..18`; NPC data for later:
+`NpcSpawn_1..8`, `HunterSpawn_1` (Crypt), `Patrol_1..20` (empty objects, nothing reads them yet).
+Circles and NPC points sit at floor height; chalk and candles at the top of the furniture under them.
 
 ## How to
 - Add a room: a `Room` row in `MansionLayout` next to an existing one (shared edge) + a `Door` row. Add a `Lamp`.

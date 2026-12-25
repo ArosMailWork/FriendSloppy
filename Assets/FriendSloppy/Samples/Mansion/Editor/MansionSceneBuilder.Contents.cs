@@ -53,6 +53,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
         {
             // The turned rails replace the plain cubes of the gallery railings; their colliders stay.
             foreach (Transform rail in GameObject.Find("Railings").transform)
+                if (rail.name == "Rail")
                 for (int i = rail.childCount - 1; i >= 0; i--)
                     Object.DestroyImmediate(rail.GetChild(i).gameObject);
 

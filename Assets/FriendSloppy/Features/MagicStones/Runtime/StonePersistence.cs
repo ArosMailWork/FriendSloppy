@@ -1,8 +1,9 @@
-// MagicStones feature (server): a player who joins a session gets one random stone in slot 1; stones (durability, cooldown, slot)
-// travel with the player across scene changes. Keyed by the connection object, which lives exactly as long as the player is in
+// MagicStones feature (server): a player who joins a session gets one random stone in slot 1; travelling items (ITravellingItem: stones with durability and
+// cooldown, rope; slot) travel with the player across scene changes. Keyed by the connection object, which lives exactly as long as the player is in
 // this session. Hooks itself up: nothing to place in a scene. Remove with the module.
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using FriendSloppy.Features.HandItems;
 using FriendSloppy.Networking;
 using Mirror;
@@ -13,7 +14,7 @@ namespace FriendSloppy.Features.MagicStones
 {
     public static class StonePersistence
     {
-        private static readonly StoneStore<NetworkConnectionToClient> Store = new StoneStore<NetworkConnectionToClient>();
+        private static readonly ItemStore<NetworkConnectionToClient> Store = new ItemStore<NetworkConnectionToClient>();
         private static StoneCatalog _catalog;
 
         // Domain reload is disabled in Play mode.
@@ -33,13 +34,13 @@ namespace FriendSloppy.Features.MagicStones
         }
 
         /// <summary>Server: a new stone of this kind, lying at position (give it with ServerGiveTo). Null without a catalog.</summary>
-        public static MagicStone ServerSpawn(int kind, Vector3 position)
+        public static Item ServerSpawn(int kind, Vector3 position)
         {
-            if (!_catalog || kind < 0 || kind >= _catalog.stones.Length) return null;
+            if (!_catalog || kind < 0 || kind >= _catalog.items.Length) return null;
 
-            MagicStone stone = Object.Instantiate(_catalog.stones[kind], position, Quaternion.identity);
-            NetworkServer.Spawn(stone.gameObject);
-            return stone;
+            Item item = Object.Instantiate(_catalog.items[kind], position, Quaternion.identity);
+            NetworkServer.Spawn(item.gameObject);
+            return item;
         }
 
         // Clients can only create spawned objects whose prefab the NetworkManager knows, also the menu's one.
@@ -48,13 +49,13 @@ namespace FriendSloppy.Features.MagicStones
             NetworkManager manager = NetworkManager.singleton;
             if (!manager || !_catalog) return;
 
-            foreach (MagicStone stone in _catalog.stones)
-                if (stone && !manager.spawnPrefabs.Contains(stone.gameObject)) manager.spawnPrefabs.Add(stone.gameObject);
+            foreach (Item item in _catalog.items)
+                if (item && !manager.spawnPrefabs.Contains(item.gameObject)) manager.spawnPrefabs.Add(item.gameObject);
         }
 
         private static void OnInventoryStarted(PlayerInventory inventory)
         {
-            if (_catalog && _catalog.stones.Length > 0) inventory.StartCoroutine(Equip(inventory));
+            if (_catalog && _catalog.items.Length > 0) inventory.StartCoroutine(Equip(inventory));
         }
 
         private static IEnumerator Equip(PlayerInventory inventory)
@@ -63,22 +64,24 @@ namespace FriendSloppy.Features.MagicStones
             NetworkConnectionToClient conn = inventory.connectionToClient;
             if (conn == null) yield break;
 
-            if (Store.Join(conn, out List<SavedStone> kept))
+            if (Store.Join(conn, out List<SavedItem> kept))
             {
-                Give(inventory, new SavedStone { slot = 0, kind = Random.Range(0, _catalog.stones.Length) }, false);
+                // The starting gift is a stone, never another travelling item.
+                List<int> stones = Enumerable.Range(0, _catalog.items.Length).Where(i => _catalog.items[i] is MagicStone).ToList();
+                if (stones.Count > 0) Give(inventory, new SavedItem { slot = 0, kind = stones[Random.Range(0, stones.Count)] }, false);
                 yield break;
             }
 
-            foreach (SavedStone saved in kept) Give(inventory, saved, true);
+            foreach (SavedItem saved in kept) Give(inventory, saved, true);
         }
 
-        private static void Give(PlayerInventory inventory, SavedStone saved, bool restore)
+        private static void Give(PlayerInventory inventory, SavedItem saved, bool restore)
         {
-            MagicStone stone = ServerSpawn(saved.kind, inventory.transform.position);
-            if (!stone) return;
+            Item item = ServerSpawn(saved.kind, inventory.transform.position);
+            if (!item) return;
 
-            if (restore) stone.ServerLoad(saved);
-            stone.ServerGiveTo(inventory, saved.slot);
+            if (restore && item is ITravellingItem travelling) travelling.ServerLoad(saved);
+            item.ServerGiveTo(inventory, saved.slot);
         }
 
         private static void Save()
@@ -91,17 +94,18 @@ namespace FriendSloppy.Features.MagicStones
                 var inventory = conn.identity.GetComponentInChildren<PlayerInventory>();
                 if (!inventory) continue;
 
-                var stones = new List<SavedStone>();
+                var kept = new List<SavedItem>();
                 for (int i = 0; i < SlotRules.Count; i++)
                 {
-                    if (!(inventory.ItemIn(i) is MagicStone stone) || !stone) continue;
+                    Item item = inventory.ItemIn(i);
+                    if (!item || !(item is ITravellingItem travelling)) continue;
 
-                    var saved = new SavedStone { slot = i, kind = _catalog.KindOf(stone) };
-                    stone.ServerSave(ref saved);
-                    stones.Add(saved);
+                    var saved = new SavedItem { slot = i, kind = _catalog.KindOf(item) };
+                    travelling.ServerSave(ref saved);
+                    kept.Add(saved);
                 }
 
-                Store.Save(conn, stones);
+                Store.Save(conn, kept);
             }
         }
 

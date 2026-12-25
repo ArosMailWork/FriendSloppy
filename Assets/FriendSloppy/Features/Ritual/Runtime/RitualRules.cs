@@ -1,10 +1,14 @@
 // Ritual feature: pure round rules (no Unity types), covered by the EditMode tests.
 // Change balance constants here; change distances, timings and colours in RitualSettings.
 using System;
+using System.Collections.Generic;
 
 namespace FriendSloppy.Features.Ritual
 {
     public enum RitualOutcome { Running, Success, Failure }
+
+    /// <summary>Order of a round: mana + side circles, then living sacrifices, then finishing.</summary>
+    public enum RitualStage { Gathering, Sacrifice, Ready }
 
     public static class RitualRules
     {
@@ -40,6 +44,30 @@ namespace FriendSloppy.Features.Ritual
 
         /// <summary>Ready to finish: quota reached and all chosen circles complete.</summary>
         public static bool IsReady(int mana, int quota, int sidesDone, int sidesTotal) => mana >= quota && sidesDone >= sidesTotal;
+
+        /// <summary>Falls back to Gathering while the mana is below the quota; sacrifices already given stay counted.</summary>
+        public static RitualStage Stage(int mana, int quota, int sidesDone, int sidesTotal, int given, int needed)
+        {
+            if (!IsReady(mana, quota, sidesDone, sidesTotal)) return RitualStage.Gathering;
+            return given < needed ? RitualStage.Sacrifice : RitualStage.Ready;
+        }
+
+        /// <summary>Living sacrifices of a round: random in min..max (both included).</summary>
+        public static int PickSacrifices(int min, int max, Random random) =>
+            random.Next(Math.Max(0, min), Math.Max(Math.Max(0, min), max) + 1);
+
+        /// <summary>One entry per connected player (true while still loading). Nobody connected = the round is not lost.</summary>
+        public static bool AnyCanAct(IEnumerable<bool> players)
+        {
+            bool nobody = true;
+            foreach (bool canAct in players)
+            {
+                if (canAct) return true;
+                nobody = false;
+            }
+
+            return nobody;
+        }
 
         /// <summary>Success needs a ready round AND somebody finishing it; time out always fails, ready or not.</summary>
         public static RitualOutcome Evaluate(bool ready, bool finishRequested, double timeLeft)

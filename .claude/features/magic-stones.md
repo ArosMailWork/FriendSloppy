@@ -33,7 +33,7 @@ scene travel and stone stand are written but NOT compiled or run in Unity yet.
 | `Runtime/MagicStone` | base: cast command, checks, practice, `ServerPay`, `ServerSave/Load`, message |
 | `Runtime/SwapStone`, `HypnosisStone`, `ScannerGate`, `StoneDisplay` | the objects |
 | `Runtime/SwapPhysics` / `GrabbableSwapTarget` | flight hit + fit checks / `ISwapTarget` for grabbable props |
-| `Runtime/StonePersistence` / `StoneStore` / `StoneCatalog` | gift + travel + prefab registration / pure store (tested) / spawnable stones |
+| `Runtime/StonePersistence` / `StoneStore` (`ItemStore`) / `StoneCatalog` | gift + travel + prefab registration / pure store (tested) / spawnable stones |
 | `Runtime/MagicRules` / `MagicAim` / `MagicMessage` / `MagicSettings` | pure rules (tested) / aim + line of sight / user message / all numbers |
 | `Editor/MagicStonesBuilder` | `AddSwapStone`, `AddHypnosisStone`, `AddScannerGate`, `BuildCatalog`, `AddStoneStand` |
 | `Samples/Mansion/Editor/MansionMagic` | mansion placement; `Build(network)` |
@@ -60,3 +60,6 @@ Delete the folder, `MansionMagic.cs`, its call, the two builder calls in `FPSTes
 - While the thrown stone's slot is selected the hands stay claimed: select the other (empty) slot to grab props.
 - Other clients see the flight from server time, so it can look slightly ahead or behind where it really sticks.
 - A staggered player carried through a gate by a friend is not stopped.
+
+## Travelling items
+The store carries every `ITravellingItem` (HandItems), not only stones: `SavedItem`, `ItemStore`, `StoneCatalog.items` (stones + rope). The starting gift is still a stone only. A new travelling item: implement the interface and pass its prefab to `MagicStonesBuilder.BuildCatalog(extra)`.

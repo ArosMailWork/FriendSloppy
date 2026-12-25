@@ -9,12 +9,13 @@ Runtime uses PlayerFeatures + Audio only; the builder adds `StaggerImpactDetecto
   while down. The mana circle skips it (IStaggerable).
 - A standing NPC ignores collisions with standing players and props slower than `solidPropSpeed`: it shoves nothing and blocks no
   door. Staggered bodies and fast props still hit it. It is on the `Player` layer (player probes skip it).
+- Bat hit (`IBatVictim`): wanderer down 10 s, hunter 3 s and then he chases the attacker. A wanderer always gets up in panic. Tied (Rope) = stays down. A downed or tied wanderer can be a living sacrifice (see [ritual.md](ritual.md)); the hunter cannot be tied or sacrificed. The hunter ignores players who cannot act.
 - `WandererNpc`: far random points, short pauses, sometimes sprints; flees `panicSeconds` from a hard impact, stagger or chase
   within `panicRadius`.
 - Hunter look (`NpcBuilder`): the coat capsule ends at the neck (top 1.15) so the great helm and its state visor are not buried in it.
 - `HunterNpc`: Patrol (`NpcPatrolPoint`s, else random points) -> Suspicious (noise or running player) -> Chase (view cone + line
   of sight; crouching = `crouchViewRange`) -> Search (8 s) -> Patrol. Catch = `ServerStagger` + `ICuffable.ServerCuff`, then Rest
-  6 s. Ignores cuffed players. Visor colour = state; `spotSound` when he starts a chase.
+  6 s. Ignores players who cannot act (cuffed, sacrificed). Visor colour = state; `spotSound` when he starts a chase.
 
 ## Hearing
 Every `GameSfx` sound plays on the host, so NPCs listen to `GameSfx.Played` (impacts of at least `hardImpactVolume`, bat hits,

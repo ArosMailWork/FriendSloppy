@@ -54,6 +54,19 @@ namespace FriendSloppy.Features.Ritual
         [Tooltip("HUD result colour on failure.")]
         public Color failureColor = new Color(1f, 0.3f, 0.25f);
 
+        [Tooltip("Fewest living sacrifices a round asks for.")]
+        public int sacrificesMin = 1;
+        [Tooltip("Most living sacrifices a round asks for.")]
+        public int sacrificesMax = 3;
+        [Tooltip("Seconds a knocked-out or tied body has to lie in the circle to be taken.")]
+        public float sacrificeLieSeconds = 1f;
+        [Tooltip("Seconds of holding E to sacrifice yourself.")]
+        public float selfSacrificeSeconds = 3f;
+        [Tooltip("Mana a sacrificed player gives (NPC values are in NpcSettings).")]
+        public int playerSacrificeMana = 25;
+        [Tooltip("Colour of the mana circle and HUD hint in the sacrifice stage.")]
+        public Color sacrificeColor = new Color(1f, 0.15f, 0.1f);
+
         private static RitualSettings _fallback;
 
         /// <summary>The given asset, or built-in defaults when none is assigned.</summary>

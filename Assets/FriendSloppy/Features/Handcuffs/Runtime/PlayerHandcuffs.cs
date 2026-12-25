@@ -1,9 +1,7 @@
 // Handcuffs feature, on the player prefab (added by HandcuffsBuilder). Cuffed = every action feature is blocked (PlayerContext.SetBlocked,
 // walking / looking / jumping / talking stay), the held item drops, everybody sees cuffs on the hands, and a friend frees the player by
-// holding E on them. Server authoritative, no time limit. Use: ICuffable.ServerCuff(); subscribe ServerAllCuffed for "everybody caught".
-using System;
+// holding E on them. Server authoritative, no time limit. Use: ICuffable.ServerCuff(). A cuffed player is out of action (IOutOfAction).
 using System.Collections.Generic;
-using System.Linq;
 using FriendSloppy.Features.Interact;
 using FriendSloppy.PlayerFeatures;
 using Mirror;
@@ -12,10 +10,8 @@ using UnityEngine;
 
 namespace FriendSloppy.Features.Handcuffs
 {
-    public class PlayerHandcuffs : InteractableBase, IPlayerFeature, ICuffable
+    public class PlayerHandcuffs : InteractableBase, IPlayerFeature, ICuffable, IOutOfAction
     {
-        private const float AllCuffedCheckInterval = 0.5f; // also catches "the last free player left"
-
         [SerializeField] private HandcuffsSettings settings;
         [Tooltip("Trigger collider a friend aims at; on only while cuffed.")]
         [SerializeField] private Collider aimTarget;
@@ -27,23 +23,12 @@ namespace FriendSloppy.Features.Handcuffs
 
         [SyncVar(hook = nameof(OnCuffedChanged))] private bool _cuffed;
 
-        /// <summary>Server: every connected player is handcuffed. Raised once each time that becomes true.</summary>
-        public static event Action ServerAllCuffed;
-        private static bool _allCuffedRaised;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() // domain reload is off in Play mode
-        {
-            ServerAllCuffed = null;
-            _allCuffedRaised = false;
-        }
-
         private PlayerContext _context;
-        private float _nextCheck;
         private readonly Dictionary<PlayerInteract, double> _holds = new Dictionary<PlayerInteract, double>(); // server
         private readonly List<PlayerInteract> _gone = new List<PlayerInteract>();
 
         public bool IsCuffed => _cuffed;
+        public bool IsOutOfAction => _cuffed;
         public override bool HoldInteract { get => true; set { } }
         public override float HoldDuration { get => settings.freeSeconds; set { } }
         public override bool PlaysPressAnimation => false;
@@ -64,8 +49,6 @@ namespace FriendSloppy.Features.Handcuffs
 
         public void Shutdown() => _context = null;
 
-        public override void OnStartServer() => _allCuffedRaised = false;
-
         public override void OnStartClient()
         {
             base.OnStartClient();
@@ -80,7 +63,6 @@ namespace FriendSloppy.Features.Handcuffs
             Apply(true);
             _holds.Clear();
             _context?.RaiseServerKnockedBack(Vector3.zero); // whoever holds something for this player lets go (HandItems)
-            ServerCheckAllCuffed();
         }
 
         [Server]
@@ -89,7 +71,6 @@ namespace FriendSloppy.Features.Handcuffs
             _cuffed = false;
             Apply(false);
             _holds.Clear();
-            _allCuffedRaised = false;
         }
 
         // ---- rescue (server) ----
@@ -112,15 +93,6 @@ namespace FriendSloppy.Features.Handcuffs
             rescuer && rescuer.netIdentity != netIdentity && !rescuer.IsBlockedOnServer
             && IsPlayerInRange(rescuer, transform.position, settings.freeRange);
 
-        [Server]
-        private void ServerCheckAllCuffed()
-        {
-            bool all = CuffRules.AllCuffed(NetworkServer.connections.Values.Select(c =>
-                c.identity && c.identity.TryGetComponent(out ICuffable player) && player.IsCuffed));
-            if (all && !_allCuffedRaised) ServerAllCuffed?.Invoke();
-            _allCuffedRaised = all;
-        }
-
         // ---- every copy ----
 
         private void Update()
@@ -132,12 +104,6 @@ namespace FriendSloppy.Features.Handcuffs
                 foreach (PlayerInteract rescuer in _holds.Keys)
                     if (!CanFree(rescuer)) _gone.Add(rescuer);
                 foreach (PlayerInteract rescuer in _gone) _holds.Remove(rescuer);
-
-                if (Time.time >= _nextCheck)
-                {
-                    _nextCheck = Time.time + AllCuffedCheckInterval;
-                    ServerCheckAllCuffed();
-                }
             }
 
             UpdateHud();

@@ -209,7 +209,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             }
 
             if (up < 5 || down < 2) errors.Add($"Stairs: {up} to the upper floor, {down} to the cellar");
-            var minimums = new[] { ("SideCircle_", 6), ("Chalk_", 5), ("Candle_", 14), ("NpcSpawn_", 8), ("HunterSpawn_", 1), ("Patrol_", 16) };
+            var minimums = new[] { ("SideCircle_", 6), ("Chalk_", 5), ("Candle_", 14), ("NpcSpawn_", 8), ("HunterSpawn_", 1), ("Patrol_", 16), ("Bat_", 3) };
             foreach (var (prefix, min) in minimums)
             {
                 int count = System.Array.FindAll(MansionProps.Markers, m => m.Name.StartsWith(prefix)).Length;

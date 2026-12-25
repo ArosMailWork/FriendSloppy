@@ -2,6 +2,8 @@
 // FPSPlayer prefab + FPSTest scene under Samples/FPSTest/Generated. Idempotent: re-running overwrites only its own assets.
 // To add something to the scene: write one BuildXxx method (returns the object) and call it from BuildScene; tunables are the constants below.
 // Docs: .claude/features/fps-test-scene.md
+using FriendSloppy.Features.Ritual.Editor;
+using FriendSloppy.Features.Rope.Editor;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -454,6 +456,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
             SetLayerRecursive(root, _playerLayer);
             HandcuffsBuilder.AddToPlayer(root, handRig.LeftHand, handRig.RightHand); // after the layers: its aim trigger stays on Default
+            RopeBuilder.AddToPlayer(root);
+            RitualBuilder.AddToPlayer(root);
             string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
@@ -579,6 +583,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                     MakeMaterial("RadioBody", new Color(0.8f, 0.25f, 0.2f)), MakeMaterial("RadioTrim", new Color(0.15f, 0.15f, 0.17f)));
             BuildModules();
             MagicStonesBuilder.BuildCatalog(); // stone prefabs for the starting gift and scene changes
+            RopeBuilder.StandGood(); // the rope travels between maps too, with or without the stand
             BuildBathroom(playerPrefab.GetComponent<PlayerCosmetics>().Catalog);
             return cam;
         }
@@ -676,7 +681,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 LoadFont("Rolade-Bold"));
             if (_modules.magicStoneStand)
                 MagicStonesBuilder.AddStoneStand(StoneStandPosition, Quaternion.identity,
-                    MakeMaterial("ShopWood", new Color(0.55f, 0.36f, 0.2f)), LoadFont("Rolade-Bold"));
+                    MakeMaterial("ShopWood", new Color(0.55f, 0.36f, 0.2f)), LoadFont("Rolade-Bold"), RopeBuilder.StandGood());
         }
 
         /// <summary>Screen-space canvas: crosshair dot + target name/prompt label (InteractLabel module).</summary>
@@ -1120,7 +1125,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         /// Pick-up bat (MeleeWeapon): root = knob end (held at gripPoint), Model child (scale 1: the base Item tweens it to 1) holds a handle + head along +Y.
         /// LMB swings it; numbers are the MeleeWeapon defaults. Also used by SportsBuilder.
         /// </summary>
-        internal static GameObject BuildBat(Vector3 position, Quaternion rotation, Material material)
+        public static GameObject BuildBat(Vector3 position, Quaternion rotation, Material material)
         {
             var go = new GameObject("Bat");
             go.transform.SetPositionAndRotation(position, rotation);

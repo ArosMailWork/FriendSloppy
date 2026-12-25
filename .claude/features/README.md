@@ -45,7 +45,8 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Drunk | [drunk.md](drunk.md) | Bar bottles (`Features/Drunk`): smash or throw to break, everyone nearby gets a nausea screen and a drunk voice for 30 s; builder `BarBuilder.Build`. |
 | Expedition | [expedition.md](expedition.md) | `Features/Expedition`: map board + car in the waiting room, travel to the map, quota, round result (`ExpeditionSession.ReportResult`); builder `ExpeditionBuilder`. |
 | Inventory HUD | [inventory-hud.md](inventory-hud.md) | `Features/InventoryHud`: 2 slot boxes bottom right with item pictures and names, the selected one framed; display only. |
-| Ritual | [ritual.md](ritual.md) | `Features/Ritual`: ritual round (mana circle that burns items, 1-3 side circles with chalk and candles, 5 min timer, HUD), builder `RitualBuilder`. |
+| Ritual | [ritual.md](ritual.md) | `Features/Ritual`: ritual round (mana circle that burns items, 1-3 side circles with chalk and candles, 1-3 living sacrifices, 5 min timer, HUD), builder `RitualBuilder`. |
 | Mansion map | [mansion.md](mansion.md) | Editor builder `Tools/FriendSloppy/Build Mansion Scene` (`Samples/Mansion`): interior house from data tables (rooms, furniture, props, lights, markers) on the shared playable-scene shell. |
 | NPCs | [npc.md](npc.md) | `Features/Npc`: NavMesh built at run time, wanderers and the heretic hunter |
-| Handcuffs | [handcuffs.md](handcuffs.md) | `Features/Handcuffs`: cuffed player is blocked, a friend frees them; all cuffed = round lost |
+| Handcuffs | [handcuffs.md](handcuffs.md) | `Features/Handcuffs`: cuffed player is blocked, a friend frees them; nobody able to act = round lost |
+| Rope | [rope.md](rope.md) | `Features/Rope`: hand item that ties a knocked-out body for 90 s; sold at the stone stand, travels between maps |

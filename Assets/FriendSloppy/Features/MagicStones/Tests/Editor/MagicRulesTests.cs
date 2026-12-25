@@ -29,7 +29,7 @@ namespace FriendSloppy.Features.MagicStones.Tests
         [Test]
         public void StartingGiftOnlyOnce()
         {
-            var store = new StoneStore<string>();
+            var store = new ItemStore<string>();
             Assert.IsTrue(store.Join("a", out _));
             Assert.IsFalse(store.Join("a", out _));
             Assert.IsTrue(store.Join("b", out _));
@@ -38,12 +38,12 @@ namespace FriendSloppy.Features.MagicStones.Tests
         [Test]
         public void StoreKeepsStonesUntilThePlayerLeaves()
         {
-            var store = new StoneStore<string>();
-            store.Save("a", new List<SavedStone> { new SavedStone() });
-            Assert.IsTrue(store.Join("a", out List<SavedStone> kept), "saving before joining is ignored");
+            var store = new ItemStore<string>();
+            store.Save("a", new List<SavedItem> { new SavedItem() });
+            Assert.IsTrue(store.Join("a", out List<SavedItem> kept), "saving before joining is ignored");
             Assert.AreEqual(0, kept.Count);
 
-            store.Save("a", new List<SavedStone> { new SavedStone { slot = 1, kind = 1, uses = 2, readyAt = 7d } });
+            store.Save("a", new List<SavedItem> { new SavedItem { slot = 1, kind = 1, uses = 2, readyAt = 7d } });
             Assert.IsFalse(store.Join("a", out kept));
             Assert.AreEqual(1, kept.Count);
             Assert.AreEqual(2, kept[0].uses);

@@ -11,7 +11,7 @@ using UnityEngine;
 namespace FriendSloppy.Player
 {
     [RequireComponent(typeof(PlayerController), typeof(Rigidbody))]
-    public class PlayerStagger : NetworkBehaviour, IStaggerable, IGrabGate
+    public class PlayerStagger : NetworkBehaviour, IStaggerable, IGrabGate, IBatVictim
     {
         [Header("Timing")]
         [Tooltip("Seconds staggered when ServerStagger is called with duration 0.")]
@@ -21,6 +21,9 @@ namespace FriendSloppy.Player
 
         [Tooltip("A staggered body that falls below this height is put back at a spawn point (it could never land otherwise).")]
         [SerializeField] private float fallLimitY = -30f;
+
+        [Tooltip("Seconds a bat hit knocks the player out.")]
+        [SerializeField] private float batKnockoutSeconds = 5f;
 
         [Header("Tumble (server simulation)")]
         [Tooltip("Extra random spin (rad/s) added on top of the spin the hit direction gives, so the body really tumbles.")]
@@ -37,6 +40,8 @@ namespace FriendSloppy.Player
 
         public bool IsStaggered => _staggered;
         public bool CanBeGrabbed => _staggered;
+        public float KnockoutSeconds => batKnockoutSeconds;
+        public void ServerHitBy(Transform attacker) { }
         /// <summary>Server only: someone holds the staggered body right now.</summary>
         public bool IsHeldServer { get; private set; }
 
@@ -56,11 +61,13 @@ namespace FriendSloppy.Player
         private readonly GroundContact _ground = new GroundContact(); // server
 
         private IFallRespawn _fallRespawn;
+        private ITieable _tie; // tied = stays down
 
         private void Awake()
         {
             _rb = GetComponent<Rigidbody>();
             _fallRespawn = GetComponent<IFallRespawn>();
+            _tie = GetComponent<ITieable>();
             _controller = GetComponent<PlayerController>();
             _host = GetComponent<PlayerFeatureHost>();
             _ps = Resources.Load<PlayerSettings>("PlayerSettings");
@@ -135,6 +142,7 @@ namespace FriendSloppy.Player
             if (!isServer || !_staggered) return;
 
             if (IsHeldServer) _lastHeldTime = Time.time;
+            if (_tie != null && _tie.IsTied) return;
             // Getting up while held closes the grab gate, so the holders lose their grip.
             if (StaggerRecovery.CanGetUp(Time.time, _endTime, IsHeldServer, _lastHeldTime, recoverDelayAfterRelease, _ground.Seconds))
                 ServerRecover();

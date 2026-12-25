@@ -23,6 +23,7 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Item push | [item-push.md](item-push.md) | `HeldItemPush` on an `Item` (`Features/ItemPush`): the held item nudges loose props, server decides, force by speed and mass. |
 | Item sounds | [item-sounds.md](item-sounds.md) | One `ItemSounds` component on an `Item` (`Features/ItemSounds`): impact / pickup / drop / throw / use / held + state loops, sounds picked by name (`SoundId` dropdown) from the `SoundLibrary`. |
 | Weapons | [weapons.md](weapons.md) | `MeleeWeapon : Item` (`Features/Weapons`): bat/club swung with left mouse, server hit check, `IStaggerable` stagger for players, knocks props away; data-driven swing pose. |
+| Sports | [sports.md](sports.md) | `Features/Sports` + `SportsBuilder`: basketball court with physical rims, bat rack, baseballs that a swing hits at 20 m/s. |
 | Voice icons | [voice-chat.md](voice-chat.md) | Mic icon above a speaking player + your own mic state icon on the HUD (`ProximityVoice/Icons`, sprites drawn in code). |
 | Hands | [hands.md](hands.md) | Round floating hands (`Features/Hands`): `PlayerHands` feature + Animator (idle/walk blend, `PlayGesture(clip)` one-shot); builder `FriendSloppy/Hands/Build Assets`. |
 | Cosmetics | [cosmetics.md](cosmetics.md) | Synced and saved body colour + 7 outfit slots (`Features/Cosmetics`): `PlayerCosmetics`, data catalogue, placeholder builder `FriendSloppy/Cosmetics/Build Assets`. |

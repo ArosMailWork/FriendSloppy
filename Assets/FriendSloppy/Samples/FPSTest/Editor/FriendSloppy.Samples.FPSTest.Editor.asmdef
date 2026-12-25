@@ -17,6 +17,7 @@
         "FriendSloppy.Features.ItemSounds",
         "FriendSloppy.Features.ItemPush",
         "FriendSloppy.Features.Weapons",
+        "FriendSloppy.Features.Sports",
         "FriendSloppy.Features.ThrowChargeHud",
         "FriendSloppy.Features.SlamStagger",
         "FriendSloppy.Features.RoomReset",

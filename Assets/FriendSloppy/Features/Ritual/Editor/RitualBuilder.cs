@@ -136,7 +136,7 @@ namespace FriendSloppy.Features.Ritual.Editor
             var rect = (RectTransform)panel.transform;
             rect.SetParent(canvas.transform, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
-            rect.sizeDelta = new Vector2(360f, 150f);
+            rect.sizeDelta = new Vector2(360f, 184f);
             rect.anchoredPosition = new Vector2(0f, -24f);
             var back = panel.GetComponent<Image>();
             back.color = new Color(0.07f, 0.08f, 0.11f, 0.65f);
@@ -144,10 +144,10 @@ namespace FriendSloppy.Features.Ritual.Editor
 
             var hud = canvas.AddComponent<RitualHud>(); // on the canvas: the panel is toggled, the listener stays active
             Assign(hud, "panel", panel);
-            Assign(hud, "timerText", Text(rect, "Timer", 56f, new Vector2(0f, 34f), new Vector2(340f, 64f)));
-            Assign(hud, "manaText", Text(rect, "Mana", 28f, new Vector2(0f, -18f), new Vector2(340f, 34f)));
-            Assign(hud, "sidesText", Text(rect, "Sides", 28f, new Vector2(0f, -52f), new Vector2(340f, 34f)));
-            TMP_Text ready = Text(canvas.transform, "RitualReady", 30f, new Vector2(0f, -224f), new Vector2(1200f, 80f));
+            Assign(hud, "timerText", Text(rect, "Timer", 56f, new Vector2(0f, 51f), new Vector2(340f, 64f)));
+            Assign(hud, "manaText", Text(rect, "Mana", 28f, new Vector2(0f, -1f), new Vector2(340f, 34f)));
+            Assign(hud, "sidesText", Text(rect, "Sides", 28f, new Vector2(0f, -52f), new Vector2(340f, 68f)));
+            TMP_Text ready = Text(canvas.transform, "RitualReady", 30f, new Vector2(0f, -258f), new Vector2(1200f, 80f));
             ready.rectTransform.anchorMin = ready.rectTransform.anchorMax = new Vector2(0.5f, 1f); // below the panel
             Assign(hud, "readyText", ready);
             Assign(hud, "resultText", Text(canvas.transform, "RitualResult", 96f, Vector2.zero, new Vector2(1400f, 320f)));
@@ -302,14 +302,7 @@ namespace FriendSloppy.Features.Ritual.Editor
         }
 
         /// <summary>Player prefab being built: the player can be a living sacrifice.</summary>
-        public static void AddToPlayer(GameObject root) => Set(root.AddComponent<SacrificablePlayer>(), "settings", Settings());
-
-        private static void Set(Object target, string field, Object value)
-        {
-            var serialized = new SerializedObject(target);
-            serialized.FindProperty(field).objectReferenceValue = value;
-            serialized.ApplyModifiedPropertiesWithoutUndo();
-        }
+        public static void AddToPlayer(GameObject root) => Assign(root.AddComponent<SacrificablePlayer>(), "settings", Settings());
 
         private static RitualSettings Settings()
         {

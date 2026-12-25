@@ -33,7 +33,7 @@ scene travel and stone stand are written but NOT compiled or run in Unity yet.
 | `Runtime/MagicStone` | base: cast command, checks, practice, `ServerPay`, `ServerSave/Load`, message |
 | `Runtime/SwapStone`, `HypnosisStone`, `ScannerGate`, `StoneDisplay` | the objects |
 | `Runtime/SwapPhysics` / `GrabbableSwapTarget` | flight hit + fit checks / `ISwapTarget` for grabbable props |
-| `Runtime/StonePersistence` / `StoneStore` / `StoneCatalog` | gift + travel + prefab registration / pure store (tested) / spawnable stones |
+| `Runtime/StonePersistence` / `StoneStore` (`ItemStore`) / `StoneCatalog` | gift + travel + prefab registration / pure store (tested) / spawnable stones |
 | `Runtime/MagicRules` / `MagicAim` / `MagicMessage` / `MagicSettings` | pure rules (tested) / aim + line of sight / user message / all numbers |
 | `Editor/MagicStonesBuilder` | `AddSwapStone`, `AddHypnosisStone`, `AddScannerGate`, `BuildCatalog`, `AddStoneStand` |
 | `Samples/Mansion/Editor/MansionMagic` | mansion placement; `Build(network)` |

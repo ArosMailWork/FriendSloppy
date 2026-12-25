@@ -66,6 +66,7 @@ namespace FriendSloppy.Features.Ritual
         public int playerSacrificeMana = 25;
         [Tooltip("Colour of the mana circle and HUD hint in the sacrifice stage.")]
         public Color sacrificeColor = new Color(1f, 0.15f, 0.1f);
+
         private static RitualSettings _fallback;
 
         /// <summary>The given asset, or built-in defaults when none is assigned.</summary>

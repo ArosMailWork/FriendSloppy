@@ -14,7 +14,7 @@ Runtime uses PlayerFeatures + Audio only; the builder adds `StaggerImpactDetecto
   within `panicRadius`.
 - `HunterNpc`: Patrol (`NpcPatrolPoint`s, else random points) -> Suspicious (noise or running player) -> Chase (view cone + line
   of sight; crouching = `crouchViewRange`) -> Search (8 s) -> Patrol. Catch = `ServerStagger` + `ICuffable.ServerCuff`, then Rest
-  6 s. Ignores cuffed players. Visor colour = state; `spotSound` when he starts a chase.
+  6 s. Ignores players who cannot act (cuffed, sacrificed). Visor colour = state; `spotSound` when he starts a chase.
 
 ## Hearing
 Every `GameSfx` sound plays on the host, so NPCs listen to `GameSfx.Played` (impacts of at least `hardImpactVolume`, bat hits,

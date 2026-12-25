@@ -1,7 +1,7 @@
 # Handcuffs
 
-`Assets/FriendSloppy/Features/Handcuffs` (`Runtime`, `Editor`, `Tests/Editor`, `Glue`), asmdefs
-`FriendSloppy.Features.Handcuffs[.Editor|.Tests|.Ritual]`. Runtime uses PlayerFeatures + Interact.
+`Assets/FriendSloppy/Features/Handcuffs` (`Runtime`, `Editor`, `Tests/Editor`), asmdefs
+`FriendSloppy.Features.Handcuffs[.Editor|.Tests]`. Runtime uses PlayerFeatures + Interact.
 
 ## Behaviour
 - Synced on the player, no time limit. Cuffed = `PlayerContext.SetBlocked` on every copy: no grab, item use/pick up/throw, stones,
@@ -13,20 +13,18 @@
 - Server also refuses E interactions of blocked players (`InteractableBase`, `PlayerInteract.IsBlockedOnServer`).
 
 ## API
-`ICuffable` (PlayerFeatures): `IsCuffed`, `[Server] ServerCuff()`. `PlayerHandcuffs`: `[Server] ServerFree()`,
-`static event ServerAllCuffed` (every connected player cuffed; alone = as soon as caught).
+`ICuffable` (PlayerFeatures): `IsCuffed`, `[Server] ServerCuff()`. `PlayerHandcuffs`: `[Server] ServerFree()`;
+it implements `IOutOfAction`.
 `HandcuffsBuilder.AddToPlayer(playerRoot, leftHand, rightHand)` (called by `FPSTestSceneBuilder`, after the layers are set).
 Numbers and texts: `Generated/HandcuffsSettings.asset`.
 
 ## Losing the round
-`Glue/CuffsFailRitual` (own asmdef) calls `RitualManager.ServerFail()` on `ServerAllCuffed`. Put it on an object of the ritual map.
+The ritual itself loses the round when nobody can act any more (cuffed or sacrificed, see [ritual.md](ritual.md)); nothing to place in
+the map. Rope is independent of cuffs ([rope.md](rope.md)): cuffs stay when a tie ends.
 
 ## Known gap
 `Grabbable`'s server check does not look at the block yet; the client refuses and releases. Fix in `Grabbable.ServerTryHold`:
 reject when `player.GetComponent<PlayerFeatureHost>().Context.IsActionBlocked`.
 
 ## Remove
-Delete the folder, the builder line + asmdef entry and `CuffsFailRitual` objects.
-
-## Out of action
-`PlayerHandcuffs` implements `IOutOfAction`; the ritual loses the round when nobody can act (see [ritual.md](ritual.md)). `ServerAllCuffed` and the `Handcuffs/Glue` asmdef were removed. Rope is independent of cuffs ([rope.md](rope.md)).
+Delete the folder, the builder line + asmdef entry.

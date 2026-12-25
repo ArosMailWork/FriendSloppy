@@ -92,7 +92,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        // NPCs on the markers, their NavMesh (draggable props are left out) 
+        // NPCs on the markers, their NavMesh (draggable props are left out), plus the bats.
         private static void BuildNpcs()
         {
             NpcBuilder.AddNavMesh(new[] { "House", "Stairs", "Railings", "Furniture", "Decor" }.Select(GameObject.Find).ToArray());

@@ -13,6 +13,8 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 | Left mouse (`OnUseItemEvent`) | `Item.OnUseItem(bool)` of the held item (press and release) |
 | Throw key (`OnThrowItemEvent`) | hold to charge (`OnThrowChargeChanged`; `PlayerInventory` is an `IThrowCharge`, shown by the `ThrowChargeHud` arc, see [grab.md](grab.md)), release to throw; right mouse (`OnGrabEvent` press) cancels. Only while an Item is in the hand: while the player GRABS a prop (right mouse, see [grab.md](grab.md)) the same key charges the grab throw instead |
 
+`Item.ServerDrop()` also empties the pocket slot of a pocketed item (`PlayerInventory.ServerRemoveItem`), so any code may drop an item without leaving a ghost entry.
+
 ## Hands lock and blocking
 - While an item is in the hand `PlayerInventory` owns the hands (`context.TryClaimHands(this)`), released when the hand is empty. Because of that Grab (right mouse) does nothing while an item is held, and while Grab owns the hands the inventory has no held item, so Q belongs to exactly one of them (the hands lock decides). Left mouse stays with `Item.OnUseItem`.
 - Pick up / slot change / throw press are ignored when `context.IsActionBlocked` or when another feature owns the hands (`PlayerInventory.CanPickUp`, local check; the server cannot see the client-side hands lock).

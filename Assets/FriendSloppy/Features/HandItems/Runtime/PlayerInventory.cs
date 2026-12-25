@@ -208,8 +208,11 @@ namespace FriendSloppy.Features.HandItems
         [Server]
         public void ServerRemoveItem(Item item)
         {
-            if (!holdingItem || holdingItem != item) return;
-            holdingItem = null;
+            if (holdingItem == item) holdingItem = null;
+
+            // A pocketed item can be dropped too (room reset): its slot must not keep pointing at it.
+            int slot = Pockets.IndexOf(item);
+            if (slot >= 0) Pockets[slot] = null;
         }
 
         [Server]

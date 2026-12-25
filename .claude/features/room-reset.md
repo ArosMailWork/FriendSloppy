@@ -14,3 +14,8 @@
 
 ## Tunables
 `RoomReset.center/size` (cyan gizmo), `cooldown` 3 s. Builder sets the same 3 s on the button. Label "Reset room", click = `button_press`.
+
+## Items must be at the scene root
+Every `Item` has to be saved without a parent (`FPSTestSceneBuilder.DetachItems` does it for the test scene; do the same in hand-made scenes). Picking up unparents it on the server, and Mirror sends a late joiner the local pose, so a parented item shows up offset.
+
+No room object is ever destroyed: a smashed bottle is hidden, and a disconnecting player drops held and pocketed items first.

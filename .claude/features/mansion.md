@@ -52,3 +52,7 @@ top of the furniture under them. No `HudRoot`.
 ## Limits
 Look checked by screenshots and reachability by a capsule flood fill; stair feel and carrying through the stairwells need a play test.
 Fall respawn's kill height is -5; the basement floor is -3.5.
+
+## Baked lighting
+Optional step after building: menu `Tools/FriendSloppy/Bake Mansion Lighting` (`Editor/MansionBake.cs`). Lamps become
+baked, candles and burn light stay realtime, rebuilding the scene returns it to unbaked. Details: [toon-baking.md](toon-baking.md).

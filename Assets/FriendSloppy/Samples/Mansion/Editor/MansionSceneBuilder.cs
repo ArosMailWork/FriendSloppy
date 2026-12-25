@@ -17,7 +17,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
     public static partial class MansionSceneBuilder
     {
         private const string GeneratedDir = "Assets/FriendSloppy/Samples/Mansion/Generated";
-        private const string ScenePath = GeneratedDir + "/Mansion.unity";
+        internal const string ScenePath = GeneratedDir + "/Mansion.unity";
         private const float SpawnHeight = 0.5f;  // player pivot above the floor (capsule radius + a little)
         private const float ChalkLift = 0.05f;   // half the chalk's height, so it rests on the furniture
         private const float CandleLift = 0.14f;  // same for the candle

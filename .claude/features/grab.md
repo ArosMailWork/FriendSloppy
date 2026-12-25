@@ -4,7 +4,7 @@ Standalone feature, folder `Assets/FriendSloppy/Features/Grab/Runtime/`, asmdef 
 References: `FriendSloppy.PlayerFeatures`, `FriendSloppy.Input`, `Mirror`, `Mirror.Components`, `Unity.TextMeshPro`, `UnityEngine.UI` (HUD). Nothing references it. It does NOT reference Hands: the beam starts at an offset from the holder's `ViewPoint`.
 
 ## What it does
-HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the crosshair wins, else a 0.25 m spherecast, so a dropped item lying just below the line of sight does not swallow the grab) = carry it, release = drop. While carrying: scroll = nearer/farther, HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw; weight and number of holders decide whether it flies, see Throwing). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength does not move (see Weight) and the HUD shows "Too heavy".
+HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the crosshair wins, else a 0.25 m spherecast, so a dropped item lying just below the line of sight does not swallow the grab) = carry it, release = drop. The prop is held at one fixed distance in front of the view (`holdDistance` 2 m, or the prop's `holdDistanceOverride`); the player cannot change it and scroll does nothing while grabbing (the inventory ignores it too: hands lock). A prop too big for that is held farther: at least its bounds half diagonal + `holdClearance`, up to `maxHoldDistance` (`CarryRules.HoldDistance`). While carrying: HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw; weight and number of holders decide whether it flies, see Throwing). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength does not move (see Weight) and the HUD shows "Too heavy".
 
 ## Weight (heavy props)
 - Slowdown (`PlayerGrabber`, holder's machine, `slowByLoad`): share = mass / holders. Up to `freeLoadKg` (5) no slowdown; at the holder strength (45 kg x `strengthMultiplier`) speed x `speedAtFullLoad` (0.35), smoothstep between (`CarryRules.SpeedMultiplier`). Recomputed every frame, so joining/leaving helpers count at once. Cleared in `EndHold` (release, stagger, UI layer, disconnect, disable). A carried body (strength 360) gets only a few percent.
@@ -13,7 +13,7 @@ HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the cro
 ## Carry with E (staggered players/dummies)
 `PlayerGrabber.carryWithInteract`: Interact on a body within `carryRange` (3 m) sends `CmdRequestCarry`; it is held at `carryOffset` (0.45, -0.35, 1.1 from the eyes, yaw only) with no button held. E again = put down, hold/release Q = throw. RMB is ignored meanwhile. Exclusive (`CarryRules.CanJoin`): refused while anybody holds the body, and nobody can join. Same server simulation, get-up and release rules as a grab.
 
-The mana value label of a dragged prop belongs to Ritual (`ManaPropHud`, reads `PlayerGrabber.Local.HeldProp`, see [ritual.md](ritual.md)); Grab does not depend on it.
+The mana value label of a looked-at or dragged prop belongs to Ritual (`ManaPropHud`, reads `PlayerGrabber.Local.HeldProp` and `TryAim(range, out hit)`, the same aim as grabbing, see [ritual.md](ritual.md)); Grab does not depend on it.
 
 ## Room reset
 `Grabbable` implements `IRoomResettable`: `ServerOnRoomReset()` releases every holder.
@@ -28,7 +28,7 @@ The mana value label of a dragged prop belongs to Ritual (`ManaPropHud`, reads `
 - Throw charge UI: separate module, see [throw-charge-hud.md](throw-charge-hud.md). `PlayerGrabber` is one of its `IThrowCharge` sources.
 
 ## Controls
-`InputEvents.OnGrabEvent` (Grab action: right mouse / gamepad left trigger; press = grab, release = drop), `OnThrowItemEvent` (Q: charge/throw, only while grabbing), `OnScrollEvent` (distance). Only while `InputLayer.Default`. Left mouse (`UseItem`) is NOT used by Grab any more (held items use it). Q ownership: while an Item is in the hand the inventory owns Q (and Grab cannot start: hands lock); while grabbing Grab owns the hands and the inventory has no item, see [hand-items.md](hand-items.md).
+`InputEvents.OnGrabEvent` (Grab action: right mouse / gamepad left trigger; press = grab, release = drop), `OnThrowItemEvent` (Q: charge/throw, only while grabbing). Only while `InputLayer.Default`. Left mouse (`UseItem`) is NOT used by Grab any more (held items use it). Q ownership: while an Item is in the hand the inventory owns Q (and Grab cannot start: hands lock); while grabbing Grab owns the hands and the inventory has no item, see [hand-items.md](hand-items.md).
 
 ## Network flow (server-authoritative)
 ```
@@ -63,7 +63,7 @@ Project Settings > Editor > Enter Play Mode Options disables domain reload (fast
 
 ## Tunables (defaults)
 `Grabbable` (per prop): `canBeGrabbed` true, `maxGrabRange` 6 m, `maxHolders` 4, `holdDistanceOverride` 0, `playerStrength` 45 kg, `strengthMultiplier` 1, `spring` 80, `dampingRatio` 1, `maxAngularSpeed` 8, `angularDamping` 4, `pinWhenTooHeavy` true, `calmHeldBody` true (players/dummies: `bodyMaxAngularSpeed` 2.5, `bodyAngularDamping` 10), `breakDistance` 3.5 m, `breakGraceTime` 0.75 s, `throwMinSpeed` 3, `throwMaxSpeed` 16, `throwWindow` 0.5 s, `beam` (`GrabBeam.Style`): see Beam.
-`PlayerGrabber`: `grabRange` 4, `grabRadius` 0.25, `aimMask`, hold distance 1..3.5 m, `scrollStep` 0.35, `sendRate` 20 Hz, `chargeTime` 1.2 s, `regrabCooldown` 0.25, `requestTimeout` 2.
+`PlayerGrabber`: `grabRange` 4, `grabRadius` 0.25, `aimMask`, `holdDistance` 2 m, `holdClearance` 0.6 m, `maxHoldDistance` 3.5 m, `sendRate` 20 Hz, `chargeTime` 1.2 s, `regrabCooldown` 0.25, `requestTimeout` 2.
 
 ## Beam (`GrabBeam`)
 Cubic Bezier hand -> anchor, 28 points, LineRenderer (Stretch uv). The two inner control points chase the straight line (1/3, 2/3) with `Vector3.SmoothDamp` (critically damped, frame-rate independent), pushed along the holder's view forward and sagged by load (`mass / LiftCapacity`), so turning the camera or a lagging prop bends the beam like a soft hose. Runs on every copy for every holder (staggered players included). Strain 0..1 (smoothed 0.2 s): 1 when `IsTooHeavy`, else grows when the anchor is pulled off the holder's aim ray (60%..100% of `breakDistance`; clients do not know the real target). Strain = noise jitter on the middle points, faster pulses, color toward `_WarnColor`.
@@ -76,7 +76,7 @@ Player: `PlayerGrabber` on the player root or a child; needs `PlayerContext.View
 HUD: put `GrabHud` on a screen canvas (builder: `BuildGrabHud` text + `BuildThrowChargeHud` arc).
 
 ## Grabbing a staggered player
-One player alone carries and throws a staggered player/dummy (get-up rule: [stagger.md](stagger.md)). `PlayerGrabber` treats an `IStaggerable` target as a body: anchor = center of mass (not the aim hit), target raised by `bodyLift` (0.5 m), distance at least `bodyMinDistance` (1.5 m), otherwise the long body drags on the floor and gets up. `Grabbable` releases and refuses a holder who is staggered. `PlayerController` ground, jump and step probes ignore the body the player is carrying (`IsSelfOrCarried`), so nobody can fly by standing on it.
+One player alone carries and throws a staggered player/dummy (get-up rule: [stagger.md](stagger.md)). `PlayerGrabber` treats an `IStaggerable` target as a body: anchor = center of mass (not the aim hit), target raised by `bodyLift` (0.5 m), otherwise the long body drags on the floor and gets up. `Grabbable` releases and refuses a holder who is staggered. `PlayerController` ground, jump and step probes ignore the body the player is carrying (`IsSelfOrCarried`), so nobody can fly by standing on it.
 
 The player prefab has a `Grabbable` too (`manageBodyMode` off: the body's authority belongs to `PlayerStagger`). It is grabbable ONLY while staggered: `Grabbable.CanBeGrabbed` = `canBeGrabbed` AND the optional `IGrabGate` (PlayerFeatures) on the same object (`PlayerStagger.CanBeGrabbed` = staggered, same on every copy). The server refuses requests while the gate is closed, releases every holder when it closes, and tells the gate when the first holder arrives / last leaves (`ServerHeldChanged`: the player cannot get up while held). A player cannot grab itself. `PlayerGrabber` aims with a non-alloc spherecast and skips its own colliders, so its `aimMask` may include the Player layer (the test builder does). `strengthMultiplier` 8 on the player's and dummy's Grabbable lets one holder lift and throw them; heavy props keep the 45 kg per holder rule. Details: [stagger.md](stagger.md).
 

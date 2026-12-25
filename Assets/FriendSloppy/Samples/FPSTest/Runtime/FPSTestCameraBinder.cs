@@ -17,7 +17,7 @@ namespace FriendSloppy.Samples.FPSTest
         // Controls cheat sheet shown while playing. One line per row.
         private const string Help =
             "WASD move | Mouse look | Space jump | Shift sprint | Ctrl crouch\n" +
-            "E interact (door / button / pick up ball) | Hold RMB grab props | Scroll = distance | hold Q while grabbing = charge throw (heavy props need several players) | MMB ping (hold = wheel, double tap = danger)\n" +
+            "E interact (door / button / pick up ball) | Hold RMB grab props | hold Q while grabbing = charge throw (heavy props need several players) | MMB ping (hold = wheel, double tap = danger)\n" +
             "1/2 or scroll = select slot (that item is in your hand) | Q = throw | LMB use held item (bat: swing, hits stagger players)\n" +
             "Swap stone: LMB = throw it at someone, LMB again = trade places, Q = call it back";
 

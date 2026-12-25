@@ -154,7 +154,7 @@ namespace FriendSloppy.Features.Ritual.Editor
 
             var propHud = canvas.AddComponent<ManaPropHud>();
             Assign(propHud, "settings", Settings());
-            Assign(propHud, "text", Text(canvas.transform, "ManaProp", 26f, new Vector2(0f, -170f), new Vector2(500f, 36f)));
+            Assign(propHud, "text", Text(canvas.transform, "ManaProp", 26f, new Vector2(0f, -170f), new Vector2(900f, 36f)));
             return hud;
         }
 

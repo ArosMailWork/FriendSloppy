@@ -1,5 +1,6 @@
 // Grab feature - player side. IPlayerFeature on the player prefab: HOLD right mouse (Grab action) = carry, release = drop,
-// HOLD Throw key while carrying = charge, release = throw (tap = small throw), scroll = distance.
+// HOLD Throw key while carrying = charge, release = throw (tap = small throw).
+// The prop is held at one fixed distance (farther only for a prop too big for it). TryAim is the shared crosshair aim.
 // E (Interact) on a staggered player/dummy = pick them up and carry them hands-free of the mouse; E again = put down.
 // Weight slows the holder; something too heavy to move keeps the holder next to it (PlayerContext leash).
 // Too heavy = no charge. With several holders a release is only a vote: we stay holding until the server resolves it.
@@ -21,17 +22,17 @@ namespace FriendSloppy.Features.Grab
         [Tooltip("Layers the aim ray hits (props AND the things that should block it, e.g. walls).")]
         [SerializeField] private LayerMask aimMask = ~0;
 
-        [Header("Hold distance (meters in front of the camera)")]
-        [SerializeField] private float minDistance = 1f;
-        [SerializeField] private float maxDistance = 3.5f;
-        [Tooltip("Meters added/removed per scroll notch.")]
-        [SerializeField] private float scrollStep = 0.35f;
+        [Header("Hold distance (meters in front of the camera, no player control)")]
+        [Tooltip("Where a dragged prop is held, unless the prop has its own value (Grabbable).")]
+        [SerializeField] private float holdDistance = 2f;
+        [Tooltip("Room kept between the camera and the far side of the prop's bounds: big props are held farther.")]
+        [SerializeField] private float holdClearance = 0.6f;
+        [Tooltip("Farthest a big prop is pushed out.")]
+        [SerializeField] private float maxHoldDistance = 3.5f;
 
         [Header("Carrying a staggered friend (a long body dragging on the floor would count as resting on the ground)")]
         [Tooltip("A carried body is held this many meters above the aim point.")]
         [SerializeField] private float bodyLift = 0.5f;
-        [Tooltip("Closest a body is carried, so it does not fill the view.")]
-        [SerializeField] private float bodyMinDistance = 1.5f;
 
         [Header("Carry with E (staggered players/dummies)")]
         [Tooltip("On: Interact on a staggered body picks it up without holding any button.")]
@@ -79,7 +80,6 @@ namespace FriendSloppy.Features.Grab
         private float _distance;
         private float _stateStartTime;
         private float _cooldownUntil;
-        private float _pendingHitDistance;
         private bool _carrying;            // picked up with E: no button held
         private Vector3 _anchorLocal;
         private float _leashRadius;        // > 0 while tethered to something too heavy
@@ -90,7 +90,7 @@ namespace FriendSloppy.Features.Grab
         private float _voteCharge;
         private float _voteUntil; // > 0 while a joint throw waits for the server
         private const float VoteReplyMargin = 1f; // give up waiting this long after the window (the server normally answers)
-        private readonly RaycastHit[] _hits = new RaycastHit[16];
+        private readonly RaycastHit[] _hits = new RaycastHit[32]; // generous: a dropped nearest hit could be the wall
 
         // ---- IPlayerFeature ----
 
@@ -102,7 +102,6 @@ namespace FriendSloppy.Features.Grab
             Local = this;
             InputEvents.OnGrabEvent += OnGrab;
             InputEvents.OnThrowItemEvent += OnThrow;
-            InputEvents.OnScrollEvent += OnScroll;
             InputEvents.OnInteractEvent += OnInteract;
             context.HandsChanged += OnHandsChanged;
             context.BlockedChanged += OnBlockedChanged;
@@ -116,7 +115,6 @@ namespace FriendSloppy.Features.Grab
                 if (Local == this) Local = null;
                 InputEvents.OnGrabEvent -= OnGrab;
                 InputEvents.OnThrowItemEvent -= OnThrow;
-                InputEvents.OnScrollEvent -= OnScroll;
                 InputEvents.OnInteractEvent -= OnInteract;
                 _context.HandsChanged -= OnHandsChanged;
                 _context.BlockedChanged -= OnBlockedChanged;
@@ -157,12 +155,6 @@ namespace FriendSloppy.Features.Grab
             }
         }
 
-        private void OnScroll(int direction)
-        {
-            if (_state != State.Holding) return;
-            _distance = Mathf.Clamp(_distance + direction * scrollStep, minDistance, maxDistance);
-        }
-
         private void OnHandsChanged(object owner)
         {
             if (_state != State.Idle && owner != (object)this) Drop();
@@ -194,7 +186,7 @@ namespace FriendSloppy.Features.Grab
             if (_context == null || _state != State.Idle || Time.time < _cooldownUntil) return false;
             if (_context.HandsBusy || _context.IsActionBlocked || _context.ViewPoint == null) return false;
             if (InputEvents.ActiveLayer != InputLayer.Default) return false;
-            if (!AimAtProp(_context.ViewPoint, out hit)) return false;
+            if (!TryAim(grabRange, out hit)) return false;
 
             prop = hit.collider.GetComponentInParent<Grabbable>();
             return prop != null && prop.CanBeGrabbed;
@@ -210,21 +202,27 @@ namespace FriendSloppy.Features.Grab
             _lastRequested = prop;
             _lastRequestedUntil = Time.time + requestTimeout + 1f;
             _stateStartTime = Time.time;
-            _pendingHitDistance = hit.distance;
             _targetIsBody = prop.TryGetComponent(out IStaggerable _);
             _anchorLocal = prop.transform.InverseTransformPoint(_targetIsBody ? prop.Body.worldCenterOfMass : hit.point);
             if (carry) prop.CmdRequestCarry(_anchorLocal);
             else prop.CmdRequestGrab(_anchorLocal);
         }
 
+        /// <summary>What the local player's crosshair is on within range, aimed exactly like a grab (walls block it). No allocations.</summary>
+        public bool TryAim(float range, out RaycastHit hit)
+        {
+            hit = default;
+            return _context != null && _context.ViewPoint != null && AimAtProp(_context.ViewPoint, range, out hit);
+        }
+
         // The prop exactly under the crosshair wins; otherwise the fat aim sphere helps with near misses. Without the thin ray first,
         // the sphere snags on something lying just below the line of sight (a dropped bat) and the grab does nothing.
-        private bool AimAtProp(Transform view, out RaycastHit best)
+        private bool AimAtProp(Transform view, float range, out RaycastHit best)
         {
-            int count = Physics.RaycastNonAlloc(view.position, view.forward, _hits, grabRange, aimMask, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(view.position, view.forward, _hits, range, aimMask, QueryTriggerInteraction.Ignore);
             if (NearestHit(count, out best) && best.collider.GetComponentInParent<Grabbable>() != null) return true;
 
-            count = Physics.SphereCastNonAlloc(view.position, grabRadius, view.forward, _hits, grabRange, aimMask, QueryTriggerInteraction.Ignore);
+            count = Physics.SphereCastNonAlloc(view.position, grabRadius, view.forward, _hits, range, aimMask, QueryTriggerInteraction.Ignore);
             return NearestHit(count, out best);
         }
 
@@ -281,8 +279,23 @@ namespace FriendSloppy.Features.Grab
             _state = State.Holding;
             _stateStartTime = Time.time;
             _charging = false;
-            float preferred = _target.HoldDistanceOverride > 0f ? _target.HoldDistanceOverride : _pendingHitDistance;
-            _distance = Mathf.Clamp(preferred, _targetIsBody ? bodyMinDistance : minDistance, maxDistance);
+            float preferred = _target.HoldDistanceOverride > 0f ? _target.HoldDistanceOverride : holdDistance;
+            _distance = CarryRules.HoldDistance(preferred, PropRadius(_target), holdClearance, maxHoldDistance);
+        }
+
+        // Half diagonal of the box around the prop's solid colliders. Only called when a hold starts.
+        private static float PropRadius(Grabbable prop)
+        {
+            var bounds = new Bounds();
+            bool any = false;
+            foreach (Collider part in prop.GetComponentsInChildren<Collider>())
+            {
+                if (part.isTrigger) continue;
+                if (any) bounds.Encapsulate(part.bounds);
+                else bounds = part.bounds;
+                any = true;
+            }
+            return bounds.extents.magnitude;
         }
 
         // Every frame while holding, so a helper joining or leaving counts at once. EndHold undoes all of it.
@@ -377,7 +390,7 @@ namespace FriendSloppy.Features.Grab
         private void OnDrawGizmosSelected()
         {
             Transform view = _context != null && _context.ViewPoint != null ? _context.ViewPoint : transform;
-            float distance = _state == State.Holding ? _distance : maxDistance;
+            float distance = _state == State.Holding ? _distance : holdDistance;
             Gizmos.color = _state == State.Holding ? Color.green : Color.yellow;
             Gizmos.DrawWireSphere(view.position + view.forward * distance, 0.15f);
             Gizmos.DrawLine(view.position, view.position + view.forward * grabRange);

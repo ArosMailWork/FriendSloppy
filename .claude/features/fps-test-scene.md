@@ -14,7 +14,7 @@ Result scene: `Generated/FPSTest.unity` (also added to Build Settings, left open
 - Single editor: open `FPSTest`, Play, click **Host** (top-left HUD). Walk around alone.
 - Two players: ParrelSync clone: original = **Host**, clone = **Client** (address `localhost`). Both open `FPSTest`, press Play.
 - On-screen help (`FPSTestCameraBinder.OnGUI`): word-wrapped, bottom-anchored above the `VoiceHudIcon` mic; its size constants mirror that icon's margin + size, update both together.
-- Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold RMB grab a prop, scroll = distance, hold Q while grabbing = charge throw (release = throw), MMB ping (hold = wheel, double tap = danger), LMB use held item (swing the bat), 1/2 or scroll = select slot, Q throw / call the swap stone back.
+- Controls (also shown on screen): WASD, mouse, Space, Shift, Ctrl, E interact, hold RMB grab a prop, hold Q while grabbing = charge throw (release = throw), MMB ping (hold = wheel, double tap = danger), LMB use held item (swing the bat), 1/2 or scroll = select slot, Q throw / call the swap stone back.
 
 ## What is in the scene
 Floor 40 (x -20..20) x 60 m (z -20..40) + border walls; room 1 z -20..0, room 2 z 0..10, room 3 z 10..40 (see Rooms below). Ramp + platform (east), 6 stairs (west), 4 spawn points (`PlayerSpawnPoint`, z = -16),

@@ -43,3 +43,4 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Fall respawn | [fall-respawn.md](fall-respawn.md) | `Features/FallRespawn`: 10 s below the kill height -> back to a spawn point. |
 | Drunk | [drunk.md](drunk.md) | Bar bottles (`Features/Drunk`): smash or throw to break, everyone nearby gets a nausea screen and a drunk voice for 30 s; builder `BarBuilder.Build`. |
 | Inventory HUD | [inventory-hud.md](inventory-hud.md) | `Features/InventoryHud`: 3 pocket boxes bottom right with item pictures and names + in-hand name tag; display only. |
+| Ritual | [ritual.md](ritual.md) | `Features/Ritual`: ritual round (mana circle that burns items, 1-3 side circles with chalk and candles, 5 min timer, HUD), builder `RitualBuilder`. |

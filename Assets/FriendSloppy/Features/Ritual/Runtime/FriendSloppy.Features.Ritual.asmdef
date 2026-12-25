@@ -1,0 +1,15 @@
+{
+    "name": "FriendSloppy.Features.Ritual",
+    "rootNamespace": "FriendSloppy.Features.Ritual",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.Grab",
+        "Mirror",
+        "Mirror.Components",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "autoReferenced": true
+}

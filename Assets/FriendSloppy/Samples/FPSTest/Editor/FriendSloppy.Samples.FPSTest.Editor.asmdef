@@ -37,6 +37,7 @@
         "FriendSloppy.Features.Emotes.Editor",
         "FriendSloppy.Features.Hands.Editor",
         "FriendSloppy.UI.Settings",
+        "FriendSloppy.Features.Instruments",
         "Mirror",
         "Mirror.Components",
         "Mirror.Transports",

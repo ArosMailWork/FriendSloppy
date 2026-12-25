@@ -9,7 +9,11 @@ based on the Roystan toon tutorial shader.
   CBUFFER, `UniversalPipeline` tag, `_SHADOWS_SOFT_*` keywords). The older `Materials/Shaders/Toon URP.shader` was NOT copied.
 - Properties: `_Color` (base colour), `_MainTex`, `_AmbientColor`, `_Glossiness`, `_RimColor` (HDR), `_RimAmount`,
   `_RimThreshold`, `_Segmented`, `_ShadowSmoothness`, `_ShadowStrength`, `_ShadowSteps`, `_EmissionColor`, `_EmissionStrength`,
-  `_EmissionMap`, `_Cutoff`, `_Smoothness` (alpha cut). Global float `_LightMultiply` is set from script (not a property).
+  `_EmissionMap`, `_Cutoff`, `_Smoothness` (alpha cut).
+- Main light: toon bands x light colour x sharpened shadow, faded at the URP shadow distance. The SkyMail global
+  `_LightMultiply` was removed (nothing here set it, so the sun and its shadows were invisible).
+- Rim (and main specular) are cut in shadow; rim only on curved surfaces (`fwidth(normal)`), because on flat floors it
+  drew a bright ring around the camera.
 - Includes only URP package files (Core/Lighting/Shadows.hlsl), nothing outside the folder.
 - To verify when Unity compiles (URP 17): `GetAdditionalLightsCount`/`LIGHT_LOOP_BEGIN` need Forward+ keyword
   `_CLUSTER_LIGHT_LOOP` (declared); `_SHADOWS_SOFT_LOW/MEDIUM/HIGH` keywords; `[ToggleUI]` drawer; if pink, check the Console

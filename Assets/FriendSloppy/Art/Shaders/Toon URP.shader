@@ -97,9 +97,6 @@
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            // Global value set from script (Shader.SetGlobalFloat), not a material property.
-            float _LightMultiply;
-
             struct appdata
             {
                 float4 vertex : POSITION;
@@ -163,6 +160,8 @@
                 float shadow = MainLightRealtimeShadow(shadowCoord);
                 float shadowSmoothness = _Segmented > 0.5 ? _ShadowSmoothness : 1.0;
                 shadow = smoothstep(0.0, shadowSmoothness, shadow);
+                // Fade out at the shadow distance, after sharpening so the fade stays soft
+                shadow = lerp(shadow, 1.0, GetMainLightShadowFade(i.positionWS));
 
                 int steps = max(1, (int)_ShadowSteps); // 0 steps would divide by zero
                 float stepSize = 1.0 / (float)steps;
@@ -186,7 +185,7 @@
                 }
 
                 float4 Mainlight = 0;
-                Mainlight.xyz = lightIntensity * mainLight.color * mainLight.shadowAttenuation * _LightMultiply;
+                Mainlight.xyz = lightIntensity * mainLight.color * shadow;
 
                 float4 AdditionalLight = 0;
                 // Forward+ (cluster loop) needs InputData for the light iterator macro
@@ -214,9 +213,12 @@
                 float rimDot = 1.0 - saturate(dot(viewDir, normal));
                 float rimIntensity = rimDot * pow(saturate(NdotL), _RimThreshold);
                 rimIntensity = smoothstep(_RimAmount - 0.01, _RimAmount + 0.01, rimIntensity);
+                // Curved surfaces only: on a flat floor the view angle alone would draw a bright ring around the camera
+                rimIntensity *= saturate(length(fwidth(normal)) * 1000.0);
                 float4 rim = rimIntensity * _RimColor;
 
-                if (shadow == 0) rim = 0;
+                specular *= shadow;
+                rim *= shadow;
 
                 // Without a directional light URP still reports a default direction: faces edge-on to it would flicker pixel by pixel.
                 if (!any(mainLight.color)) { specular = 0; rim = 0; }

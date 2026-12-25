@@ -1,0 +1,40 @@
+# Expedition (map board, car, quota, travel)
+
+`Assets/FriendSloppy/Features/Expedition` (`FriendSloppy.Features.Expedition`, `.Editor`, `.Tests`). The online scene (FPSTest) is the
+waiting room. It does not know the maps' round rules.
+
+## Flow
+1. Map board: host presses E = next map. Name, description, quota are synced. Clients get "Only the host can choose".
+2. Car: E = get in / get out (ready flag per connection; players keep walking). Sign shows `x/y ready`. All connected players in
+   (someone still loading counts as not ready) -> 3 s countdown (cancelled by get out / join) -> `ServerChangeScene`.
+3. Map: the round calls `ExpeditionSession.ReportResult(bool)`. Success: quota level +1, 5 s, back to the waiting room.
+   Failure: 5 s, `FailureCutscene()` (empty, the place for the cutscene), then `NetworkBootstrap.Leave()`: everybody lands in the
+   main menu (clients see the "host closed the game or the connection was lost" message).
+
+A scene missing from Build Settings: the board says so, the car shows "Map not available" and does not leave.
+
+## Public API
+- `MapCatalog` (asset `Data/MapCatalog.asset`, created by the builder): `maps[]` = id, displayName, description, scene, baseQuota.
+  Add a map = add an entry + its scene to Build Settings.
+- `ExpeditionSession` (static, server): `SelectedMap`, `MapIndex`, `QuotaLevel`, `CurrentQuota` (= base * 1.25^level),
+  `OnExpedition`, `ReportResult(bool)` (ignored twice, outside a map or while a scene loads). Reset by every new host session
+  (`FriendSloppyNetworkManager.ServerSession`). Server only: clients see the quota on the board only.
+- `ExpeditionBuilder.AddCar(position, rotation, font = null)`, `AddMapBoard(position, rotation, font = null)`: root scene objects
+  in the open scene; position is on the floor; the board reads from its local +Z side. No extra state object is needed.
+- Tunables: waits and growth at the top of `ExpeditionSession`, countdown on the car, `baseQuota` in the catalog.
+
+## Wiring a scene
+- Waiting room: call `AddCar` and `AddMapBoard` (add `FriendSloppy.Features.Expedition.Editor` to the calling asmdef). Both need the
+  player's interact layer (default layer mask of `PlayerInteract`).
+- Map scene: `PlayerSpawnPoint`s, `Managers` (NetworkIdentity + PlayerSpawnManager + GameManager), the same per-scene HUD / camera /
+  Esc menu objects as FPSTest, added to Build Settings at the catalog path.
+
+## What travels
+- Hand items, pocketed items, grabbed props: **no** (they are scene objects, destroyed with the scene).
+- Players are destroyed and spawned again. Late joiners spawn in the current map.
+- Team wallet and unlocks: kept by `TeamShop` for the session. `TeamShop.Instance` is null in a map without a shop, so a round
+  cannot pay money there yet, and `PlayerCosmetics.UnlockRule` is off there.
+- Cosmetics: the saved look, or the first default look of this run.
+
+## Remove
+Delete the folder and the two builder calls.

@@ -6,6 +6,7 @@ using System.Linq;
 using FriendSloppy.Audio;
 using FriendSloppy.Features.Cosmetics;
 using FriendSloppy.Game;
+using FriendSloppy.Networking;
 using Mirror;
 using TMPro;
 using UnityEngine;
@@ -38,6 +39,14 @@ namespace FriendSloppy.Features.Shop
         private int? _keptMoney; // while test money is on, the saved wallet stays what it was
 
         public static TeamShop Instance { get; private set; }
+
+        // The wallet of the running session: the shop is a scene object and is reloaded after every trip.
+        private static Save s_sessionSave;
+        private static int s_session;
+
+        // Domain reload is disabled in Play mode.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => s_sessionSave = null;
         public int Money => _money;
         public CosmeticCatalog Catalog => catalog;
         public int PriceOf(string id) => settings.PriceOf(id);
@@ -63,12 +72,14 @@ namespace FriendSloppy.Features.Shop
         {
             _unlocked.Clear();
             Save save = settings.saveProgress ? JsonUtility.FromJson<Save>(PlayerPrefs.GetString(SaveKey, "")) : null;
-            if (save?.unlocked != null) _unlocked.AddRange(save.unlocked);
+            Save session = s_session == FriendSloppyNetworkManager.ServerSession ? s_sessionSave : null;
+            List<string> unlocked = session != null ? session.unlocked : save?.unlocked;
+            if (unlocked != null) _unlocked.AddRange(unlocked);
 
             // A serialized value of a scene object: readable whatever starts first (it may still be inactive).
             var game = FindAnyObjectByType<GameManager>(FindObjectsInactive.Include);
             int test = game != null ? game.StartMoney : 0;
-            _money = ShopLedger.StartMoney(test, save?.money, settings.startMoney);
+            _money = session?.money ?? ShopLedger.StartMoney(test, save?.money, settings.startMoney);
             _keptMoney = test > 0 ? save?.money ?? settings.startMoney : (int?)null;
 
             Restock();
@@ -152,6 +163,8 @@ namespace FriendSloppy.Features.Shop
 
         private void Store()
         {
+            s_session = FriendSloppyNetworkManager.ServerSession;
+            s_sessionSave = new Save { money = _money, unlocked = _unlocked.ToList() };
             if (!settings.saveProgress) return;
 
             PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(new Save { money = _keptMoney ?? _money, unlocked = _unlocked.ToList() }));

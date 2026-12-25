@@ -33,6 +33,12 @@ namespace FriendSloppy.Features.Cosmetics
 
         public CosmeticCatalog Catalog => catalog;
 
+        private static CosmeticLook? s_firstLook; // this machine's default look, for this run of the game
+
+        // Domain reload is disabled in Play mode.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => s_firstLook = null;
+
         /// <summary>The synced look (previews not included).</summary>
         public CosmeticLook Look => _look;
 
@@ -139,7 +145,18 @@ namespace FriendSloppy.Features.Cosmetics
         public void Init(PlayerContext context)
         {
             Apply();
-            if (!context.IsLocal || !CosmeticSave.TryLoad(out CosmeticLook saved)) return;
+            if (!context.IsLocal) return;
+            if (!CosmeticSave.TryLoad(out CosmeticLook saved))
+            {
+                // Nothing chosen yet: keep the first default look when this player is spawned again (scene change).
+                if (s_firstLook == null)
+                {
+                    if (_look.HasColor) s_firstLook = _look;
+                    return;
+                }
+
+                saved = s_firstLook.Value;
+            }
 
             _wanted = saved;
             CmdRestore(saved);

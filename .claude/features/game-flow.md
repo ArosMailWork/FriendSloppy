@@ -64,3 +64,4 @@ Steam: two accounts on two machines, same app id (`steam_appid.txt` = 480). One 
 
 - Single active transport per session (a Steam host cannot also accept LAN clients). Multiplex would allow both; not needed now.
 - Verified on one machine (host side, KCP host). Member side with a real second account, late join and invites are untested.
+- Scene changes: a client that is ready before the server finished loading is counted by `PlayerSpawnManager.ServerOnSceneChanged`. `FriendSloppyNetworkManager.ServerSession` goes up on every server start. Travel between maps: [expedition.md](expedition.md).

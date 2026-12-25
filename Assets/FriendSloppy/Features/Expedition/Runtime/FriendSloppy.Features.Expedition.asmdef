@@ -1,0 +1,14 @@
+{
+    "name": "FriendSloppy.Features.Expedition",
+    "rootNamespace": "FriendSloppy.Features.Expedition",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Networking",
+        "FriendSloppy.Game",
+        "Mirror",
+        "Mirror.Components",
+        "Unity.TextMeshPro"
+    ],
+    "autoReferenced": true
+}

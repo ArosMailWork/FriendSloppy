@@ -1,0 +1,63 @@
+// Pure expedition rules (quota, map cycling, all ready, countdown, one result per round). No Unity objects: see Tests.
+using System;
+
+namespace FriendSloppy.Features.Expedition
+{
+    public static class ExpeditionRules
+    {
+        public static int Quota(int baseQuota, int level, float growth) => (int)Math.Round(baseQuota * Math.Pow(growth, level));
+
+        public static int NextMap(int index, int count) => count > 0 ? (index + 1) % count : 0;
+
+        public static bool AllReady(int ready, int players) => players > 0 && ready >= players;
+    }
+
+    /// <summary>What a session remembers between scenes.</summary>
+    public class ExpeditionState
+    {
+        public int MapIndex;
+        public int QuotaLevel { get; private set; }
+        public bool OnExpedition { get; private set; }
+
+        public void Depart() => OnExpedition = true;
+
+        /// <summary>False (nothing changes) outside a map or when this round already has its result.</summary>
+        public bool TryReport(bool success)
+        {
+            if (!OnExpedition) return false;
+
+            OnExpedition = false;
+            if (success) QuotaLevel++;
+            return true;
+        }
+    }
+
+    /// <summary>Runs while everybody is ready; anything else cancels it.</summary>
+    public class Countdown
+    {
+        public bool Running { get; private set; }
+        public float Remaining { get; private set; }
+
+        /// <summary>True on the one tick where it reaches zero.</summary>
+        public bool Tick(bool allReady, float delta, float seconds)
+        {
+            if (!allReady)
+            {
+                Running = false;
+                return false;
+            }
+
+            if (!Running)
+            {
+                Running = true;
+                Remaining = seconds;
+            }
+
+            Remaining -= delta;
+            if (Remaining > 0f) return false;
+
+            Running = false;
+            return true;
+        }
+    }
+}

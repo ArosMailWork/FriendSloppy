@@ -1,0 +1,12 @@
+{
+    "name": "FriendSloppy.Features.Expedition.Editor",
+    "rootNamespace": "FriendSloppy.Features.Expedition.Editor",
+    "references": [
+        "FriendSloppy.Features.Expedition",
+        "FriendSloppy.Features.Interact",
+        "Mirror",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "autoReferenced": false
+}

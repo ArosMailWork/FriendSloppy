@@ -98,7 +98,7 @@ namespace FriendSloppy.Features.Drunk
             _voiceOn = drunk;
             VoiceChatManager voiceChat = VoiceChatManager.Instance;
             if (!_voice) _voice = _context?.Get<VoicePlayer>();
-            if (!voiceChat || !_voice) return; // no voice chat in this scene: screen only
+            if (!voiceChat || !_voice || !_voice.isActiveAndEnabled) return; // no voice (or despawning): screen only
 
             int index = BuiltInDrunkIndex;
             for (int i = 0; i < voiceChat.PresetCount; i++)

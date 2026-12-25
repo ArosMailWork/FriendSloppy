@@ -17,18 +17,6 @@ namespace FriendSloppy.PlayerFeatures.Tests
         }
 
         [Test]
-        public void ShiftSpan_SquashesOnlyThePartInsideTheZone()
-        {
-            CrouchShape.ShiftSpan(1f, 0.1f, -0.5f, 0.5f, 0.4f, out float centre, out float scale);
-            Assert.AreEqual(0.6f, centre, Tolerance);
-            Assert.AreEqual(1f, scale, Tolerance);
-
-            CrouchShape.ShiftSpan(0f, 0.5f, -0.5f, 0.5f, 0.4f, out centre, out scale);
-            Assert.AreEqual(-0.2f, centre, Tolerance);
-            Assert.AreEqual(0.6f, scale, Tolerance);
-        }
-
-        [Test]
         public void ClampDrop_StopsAtABall()
         {
             Assert.AreEqual(0.3f, CrouchShape.ClampDrop(0.3f, 1.15f, 0.4f), Tolerance);

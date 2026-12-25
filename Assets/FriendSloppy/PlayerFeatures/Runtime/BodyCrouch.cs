@@ -20,15 +20,6 @@ namespace FriendSloppy.PlayerFeatures
             return low + (y - low) * (high - low - drop) / (high - low);
         }
 
-        /// <summary>New centre and height factor of a piece spanning centre +/- half, so it stays worn on the body.</summary>
-        public static void ShiftSpan(float centre, float half, float low, float high, float drop, out float newCentre, out float scale)
-        {
-            float bottom = Shift(centre - half, low, high, drop);
-            float top = Shift(centre + half, low, high, drop);
-            newCentre = (bottom + top) * 0.5f;
-            scale = half > 0f ? (top - bottom) / (half * 2f) : 1f;
-        }
-
         /// <summary>A capsule can lose at most its straight part: below that it is a ball.</summary>
         public static float ClampDrop(float drop, float capsuleHeight, float capsuleRadius) =>
             Mathf.Clamp(drop, 0f, Mathf.Max(0f, capsuleHeight - 2f * capsuleRadius));

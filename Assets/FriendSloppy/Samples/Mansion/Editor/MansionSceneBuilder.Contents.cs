@@ -1,8 +1,11 @@
 // Turns the furniture and prop tables into objects. A new furniture kind or prop look is a data row plus, for
-// furniture kinds only, one case in BuildFurniture.
+// furniture kinds only, one case in BuildFurniture. Decor rows (MansionDecor) become one mesh per colour.
+using System.Collections.Generic;
 using FriendSloppy.Features.Ritual;
 using FriendSloppy.Samples.FPSTest.Editor;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace FriendSloppy.Samples.Mansion.Editor
 {
@@ -41,6 +44,93 @@ namespace FriendSloppy.Samples.Mansion.Editor
                         break;
                 }
             }
+
+            BuildDecor();
+        }
+
+        /// <summary>Merges the decor parts into one static mesh per colour under "Decor"; the scene file keeps the meshes.</summary>
+        private static void BuildDecor()
+        {
+            // The turned rails replace the plain cubes of the gallery railings; their colliders stay.
+            foreach (Transform rail in GameObject.Find("Railings").transform)
+                for (int i = rail.childCount - 1; i >= 0; i--)
+                    Object.DestroyImmediate(rail.GetChild(i).gameObject);
+
+            var meshes = new Dictionary<string, (List<Vector3> vertices, List<int> triangles)>();
+            foreach (DecorPart part in MansionDecor.Parts())
+            {
+                if (!meshes.TryGetValue(part.Color, out var data))
+                    meshes[part.Color] = data = (new List<Vector3>(), new List<int>());
+                if (part.Profile == null) AddBox(data.vertices, data.triangles, part);
+                else AddTurned(data.vertices, data.triangles, part);
+            }
+
+            Transform parent = Group("Decor");
+            foreach (var (color, data) in meshes)
+            {
+                var mesh = new Mesh { name = "Decor " + color };
+                if (data.vertices.Count > 30000) mesh.indexFormat = IndexFormat.UInt32; // UV2 may split vertices
+                mesh.SetVertices(data.vertices);
+                mesh.SetTriangles(data.triangles, 0);
+                mesh.RecalculateNormals(); // no shared vertices between faces: flat shading
+                mesh.RecalculateBounds();
+                Unwrapping.GenerateSecondaryUVSet(mesh);
+
+                Transform t = Child(parent, mesh.name);
+                t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = Mat(color);
+                t.gameObject.isStatic = true;
+            }
+        }
+
+        private static void AddBox(List<Vector3> vertices, List<int> triangles, DecorPart part)
+        {
+            Box3 b = part.Box;
+            Vector3 P(int x, int y, int z) =>
+                new Vector3(x == 0 ? b.X0 : b.X1, (y == 0 ? b.Y0 : b.Y1) + z * part.Rise, z == 0 ? b.Z0 : b.Z1);
+
+            // Each face clockwise as seen from outside.
+            AddFace(vertices, triangles, P(0, 0, 0), P(0, 1, 0), P(1, 1, 0), P(1, 0, 0)); // -z
+            AddFace(vertices, triangles, P(1, 0, 1), P(1, 1, 1), P(0, 1, 1), P(0, 0, 1)); // +z
+            AddFace(vertices, triangles, P(0, 0, 1), P(0, 1, 1), P(0, 1, 0), P(0, 0, 0)); // -x
+            AddFace(vertices, triangles, P(1, 0, 0), P(1, 1, 0), P(1, 1, 1), P(1, 0, 1)); // +x
+            AddFace(vertices, triangles, P(0, 1, 0), P(0, 1, 1), P(1, 1, 1), P(1, 1, 0)); // top
+            AddFace(vertices, triangles, P(0, 0, 1), P(0, 0, 0), P(1, 0, 0), P(1, 0, 1)); // bottom
+        }
+
+        private static void AddFace(List<Vector3> vertices, List<int> triangles, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            int n = vertices.Count;
+            vertices.AddRange(new[] { a, b, c, d });
+            triangles.AddRange(new[] { n, n + 1, n + 2, n, n + 2, n + 3 });
+        }
+
+        /// <summary>Spins the (radius, height) profile of a part around its vertical axis.</summary>
+        private static void AddTurned(List<Vector3> vertices, List<int> triangles, DecorPart part)
+        {
+            Box3 b = part.Box;
+            var centre = new Vector3((b.X0 + b.X1) * 0.5f, b.Y0, (b.Z0 + b.Z1) * 0.5f);
+            float radius = (b.X1 - b.X0) * 0.5f, height = b.Y1 - b.Y0;
+            Vector3 P(int point, int side)
+            {
+                float angle = 2f * Mathf.PI * side / part.Sides, r = part.Profile[point * 2] * radius;
+                return centre + new Vector3(r * Mathf.Cos(angle), part.Profile[point * 2 + 1] * height, r * Mathf.Sin(angle));
+            }
+
+            for (int i = 0; i + 1 < part.Profile.Length / 2; i++)
+            for (int k = 0; k < part.Sides; k++)
+            {
+                // A point on the axis makes one half of the quad empty: leave that triangle out.
+                if (part.Profile[i * 2 + 2] > 0f) AddTriangle(vertices, triangles, P(i, k), P(i + 1, k), P(i + 1, k + 1));
+                if (part.Profile[i * 2] > 0f) AddTriangle(vertices, triangles, P(i, k), P(i + 1, k + 1), P(i, k + 1));
+            }
+        }
+
+        private static void AddTriangle(List<Vector3> vertices, List<int> triangles, Vector3 a, Vector3 b, Vector3 c)
+        {
+            int n = vertices.Count;
+            vertices.AddRange(new[] { a, b, c });
+            triangles.AddRange(new[] { n, n + 1, n + 2 });
         }
 
         private static void BuildTable(Transform table, Piece p, Vector3 centre)

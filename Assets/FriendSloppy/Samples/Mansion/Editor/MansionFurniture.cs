@@ -33,7 +33,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
         public static readonly Piece[] Pieces =
         {
-            // Hall: fireplace (north), sofas, coffee table, closed front door (south), chandelier
+            // Hall: fireplace (north), sofas, coffee table, closed front door (south). Rug and chandelier: MansionDecor
             new Piece("Hall", "Fireplace", 0f, 11.55f, 3.2f, 1.3f, 0.7f, Stone),
             new Piece("Hall", "Fire", 0f, 11.15f, 1.4f, 0.7f, 0.1f, "#FF7A1A", 0.1f),
             new Piece("Hall", "Chimney", 0f, 11.7f, 1.8f, 5.4f, 0.4f, Stone, 1.3f),
@@ -44,9 +44,6 @@ namespace FriendSloppy.Samples.Mansion.Editor
             new Piece("Hall", "Sofa back", 2.45f, 7.6f, 0.2f, 1f, 2.4f, "#A8433D"),
             new Piece("Hall", "Coffee table", 0f, 7.6f, 1.4f, 0.45f, 0.9f, Oak, 0f, PieceKind.Table),
             new Piece("Hall", "Side table", -6.4f, 2f, 0.7f, 0.75f, 1.4f, Oak, 0f, PieceKind.Table),
-            new Piece("Hall", "Chandelier chain", 0f, 6f, 0.08f, 1.6f, 0.08f, "#2A2A2A", 5.1f),
-            new Piece("Hall", "Chandelier", 0f, 6f, 1.6f, 0.2f, 1.6f, "#D9A62E", 4.9f),
-            new Piece("Hall", "Rug", 0f, 7.6f, 5.6f, 0.02f, 3.6f, "#5C1F28", 0f, PieceKind.Decor),
 
             // Dining: long table, chairs, sideboard, curtain
             new Piece("Dining", "Long table", -11.5f, 6f, 1.6f, 0.8f, 6f, Oak, 0f, PieceKind.Table),

@@ -18,6 +18,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             CheckStairs(errors);
             CheckContents(errors);
             CheckCounts(errors);
+            CheckDecor(errors);
             return errors;
         }
 
@@ -132,6 +133,44 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 var box = new Box3(s[0] - 0.4f, 0.05f, s[1] - 0.4f, s[0] + 0.4f, 1.8f, s[1] + 0.4f);
                 if (!Inside("Hall", box) || solids.Exists(o => o.Overlaps(box)) || taken.Exists(o => o.box.Overlaps(box)))
                     errors.Add($"Spawn ({s[0]}, {s[1]}) is not free");
+            }
+        }
+
+        /// <summary>Decor has no colliders, but it must stay in its room and not hide doorways, props or markers.</summary>
+        private static void CheckDecor(List<string> errors)
+        {
+            const float flat = 0.05f; // planks and rugs lie this low; things may stand on them
+            foreach (DecorPart part in MansionDecor.Parts())
+            {
+                Box3 box = part.Bounds;
+                string name = $"Decor {part.Color} at ({box.X0:0.##}, {box.Y0:0.##}, {box.Z0:0.##}) in {part.Room}";
+                if (!Inside(part.Room, box)) errors.Add(name + " leaves the room");
+
+                foreach (Door d in MansionLayout.Doors)
+                {
+                    if (d.A != part.Room && d.B != part.Room) continue;
+                    MansionLayout.SharedEdge(MansionLayout.Find(d.A), MansionLayout.Find(d.B), out bool alongX, out float line, out _, out _);
+                    float sill = d.Level * MansionLayout.LevelHeight, top = sill + MansionLayout.DoorHeight;
+                    Box3 zone = alongX
+                        ? new Box3(d.At - d.Width / 2, sill + flat, line - DoorApproach, d.At + d.Width / 2, top, line + DoorApproach)
+                        : new Box3(line - DoorApproach, sill + flat, d.At - d.Width / 2, line + DoorApproach, top, d.At + d.Width / 2);
+                    if (zone.Overlaps(box)) errors.Add($"{name} covers the door {d.A}-{d.B} at {d.At}");
+                }
+
+                foreach (Marker m in MansionProps.Markers)
+                {
+                    bool main = m.Name == "MagicCircle";
+                    float radius = main ? MansionProps.MagicCircleRadius
+                        : m.Name.Contains("Circle") ? MansionProps.SideCircleRadius : 0.05f;
+                    float y = m.Name.Contains("Circle") ? MansionLayout.Find(m.Room).BaseY : MansionGeometry.SurfaceY(m.Room, m.X, m.Z);
+                    // Nothing at all may lie on the main circle; elsewhere flat floor decor is fine.
+                    var zone = new Box3(m.X - radius, main ? y - 0.01f : y + flat, m.Z - radius, m.X + radius, y + 0.5f, m.Z + radius);
+                    if (zone.Overlaps(box)) errors.Add($"{name} covers the marker {m.Name}");
+                }
+
+                if (box.Y1 <= MansionLayout.Find(part.Room).BaseY + flat) continue;
+                foreach (Prop p in MansionProps.Props)
+                    if (MansionGeometry.BoxOf(p).Overlaps(box)) errors.Add($"{name} intersects prop {p.Name}");
             }
         }
 

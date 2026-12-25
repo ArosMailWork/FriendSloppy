@@ -25,8 +25,10 @@ namespace FriendSloppy.Samples.Mansion.Editor
         {
             new Lamp("Hall", 0f, 4.6f, 6f, 16f, 6f, Warm, true),
             new Lamp("Hall", 0f, 0.8f, 10.6f, 6f, 2.5f, Candle),
-            new Lamp("Hall", -5.5f, 2.6f, 1.5f, 6f, 1.5f, Warm),
-            new Lamp("Hall", 5.5f, 2.6f, 1.5f, 6f, 1.5f, Warm),
+            new Lamp("Hall", -6.5f, 2.35f, 4.4f, 6f, 1.5f, Warm), // wall sconces (MansionDecor)
+            new Lamp("Hall", 6.5f, 2.35f, 4.4f, 6f, 1.5f, Warm),
+            new Lamp("Hall", -6.5f, 5.45f, 7.6f, 5f, 1.2f, Warm),
+            new Lamp("Hall", 6.5f, 5.45f, 7.6f, 5f, 1.2f, Warm),
             new Lamp("Dining", -11.5f, 2.7f, 6f, 10f, 4f, Warm, true),
             new Lamp("Library", 11f, 2.7f, 6f, 10f, 3.5f, Warm, true),
             new Lamp("Corridor", -10f, 2.8f, 13.5f, 9f, 2.5f, Candle),

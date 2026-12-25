@@ -16,9 +16,20 @@ It is the only place where Ritual and Expedition meet.
   x1.25 per win, so from the 6th trip (183) it exceeds what the house holds.
 
 ## Files (all in `Editor/`)
-`MansionLayout` rooms, doors, stairs, gallery, rails, spawns | `MansionFurniture` static pieces | `MansionProps` prop
+`MansionLayout` rooms, doors, stairs, gallery, rails, spawns | `MansionFurniture` static pieces | `MansionDecor` decor | `MansionProps` prop
 looks, props, markers | `MansionLighting` lamps (`Brightness` = global knob) | `MansionGeometry` + `MansionChecks`
 pure maths and data checks (also `Tests/MansionLayoutTests`) | `MansionSceneBuilder(.Contents)` turns data into objects.
+
+## Decor (sample: Hall only)
+`MansionDecor` holds data rows and expands them into boxes / turned shapes (pure maths, no colliders);
+`MansionSceneBuilder.BuildDecor` (called at the end of `BuildFurniture`) merges them into one static mesh per colour
+with lightmap UVs under the root `Decor` (meshes are stored inside the scene), and replaces the look of the gallery
+railings (their colliders stay).
+- Another room: add its name to `Panelled` (planks, skirting, wainscot, door frames, ceiling beams, stair rails) and add
+  `WallItem` (window, painting, sconce, frame), `Rugs`, `Chandeliers` rows. A sconce's light is a `Lamp` row.
+  Wainscot skips doors and floor furniture touching the wall by itself; windows and paintings are placed by hand.
+- `MansionChecks.CheckDecor`: decor stays in its room, clear of doorways, markers and props (flat floor decor excepted,
+  nothing at all on the main circle).
 
 ## Rooms (x from..to, z from..to; level height 3.5 m)
 | Level | Room | x | z | Theme |

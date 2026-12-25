@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Voice effects can fade: `VoicePlayer.SetFx(index, duration, fade)` glides between effects (wet/dry mix) instead of switching. `FxTimeLeft` tells the server how long a timed effect has left.
+
 ## 1.0.0
 
 - First release as a standalone module: proximity voice for Mirror + FMOD (UniVoice 4.12.0).

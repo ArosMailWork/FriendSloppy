@@ -141,7 +141,6 @@ namespace ProximityVoice
         volatile float blockLevel; // loudness of the last decoded block, written by the FMOD thread
         float fullLevelDistance = VoiceSpatial.FullDistance, maxDistance = VoiceSpatial.SilentDistance;
         AnimationCurve falloff = VoiceSpatial.DefaultFalloff();
-        VoiceFxPreset pendingFx;
 
         /// <summary>True once the FMOD stream of this speaker has started.</summary>
         public bool IsPlaying => started;
@@ -168,11 +167,7 @@ namespace ProximityVoice
             jitter.Push(timestamp, packet, DateTime.UtcNow.Ticks);
         }
 
-        public void SetFx(VoiceFxPreset preset)
-        {
-            pendingFx = preset;
-            if (channel.hasHandle()) fx.Apply(channel, preset);
-        }
+        public void SetFx(VoiceFxPreset preset, float fadeSeconds = 0f) => fx.Apply(channel, preset, fadeSeconds);
 
         /// <summary>Call every frame from Update. source == null in 3D mode = position unknown yet (silent).</summary>
         public void Tick(Transform source, float volume, bool global)
@@ -180,6 +175,8 @@ namespace ProximityVoice
             if (disposed) return;
             IsSpeaking = Time.unscaledTime - lastFeedTime < 0.25f;
             Level = MicLevelMeter.Smooth(Level, IsSpeaking ? blockLevel : 0f, Time.unscaledDeltaTime);
+
+            fx.Tick(Time.unscaledDeltaTime);
 
             if (!started)
             {
@@ -254,7 +251,7 @@ namespace ProximityVoice
             }
 
             channel.setVolume(InaudibleVolume); // Place() sets the real level before the first mix
-            if (pendingFx != null) fx.Apply(channel, pendingFx);
+            fx.Attach(channel);
             channel.setPaused(false);
             started = true;
             return true;

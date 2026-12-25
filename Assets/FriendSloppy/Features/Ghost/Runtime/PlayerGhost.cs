@@ -18,7 +18,7 @@ namespace FriendSloppy.Features.Ghost
 {
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(200)] // the ghost camera and figure are placed after controller and body sync
-    public partial class PlayerGhost : NetworkBehaviour, IOutOfPlay
+    public partial class PlayerGhost : NetworkBehaviour, IOutOfPlay, IOutOfAction
     {
         [SerializeField] private GhostSettings settings;
         [Tooltip("Children hidden while this player is a ghost (body, outfit, hands).")]
@@ -64,6 +64,7 @@ namespace FriendSloppy.Features.Ghost
 
         public bool IsGhost => _ghost;
         bool IOutOfPlay.IsOutOfPlay => _ghost;
+        bool IOutOfAction.IsOutOfAction => _ghost;
 
         private Transform Head => _host.Context.ViewPoint;
 

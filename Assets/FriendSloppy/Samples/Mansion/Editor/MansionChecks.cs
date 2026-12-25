@@ -197,7 +197,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
             if (MansionProps.Props.Length < 60 || MansionProps.Props.Length > 75 || heavy < 12) errors.Add($"Prop counts: {MansionProps.Props.Length} total, {heavy} heavy");
             if (MansionLayout.Spawns.Length < 8) errors.Add("Fewer than 8 spawn points");
-            if (MansionLighting.Lamps.Length > 40) errors.Add("More than 40 lamps");
+            if (MansionLighting.Lamps.Length > 56) errors.Add("More than 56 lamps");
             foreach (Room r in MansionLayout.Rooms)
                 if (!System.Array.Exists(MansionLighting.Lamps, l => l.Room == r.Name)) errors.Add(r.Name + " has no lamp");
 

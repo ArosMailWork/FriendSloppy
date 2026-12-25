@@ -43,6 +43,7 @@
         "FriendSloppy.Features.MagicStones",
         "FriendSloppy.Features.MagicStones.Editor",
         "FriendSloppy.Features.Expedition.Editor",
+        "FriendSloppy.Features.Ghost",
         "FriendSloppy.Features.Ghost.Editor",
         "FriendSloppy.Features.Drunk",
         "FriendSloppy.Features.Radio",

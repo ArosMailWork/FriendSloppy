@@ -158,9 +158,9 @@ namespace FriendSloppy.Features.Ghost.Editor
             text.fontSize = 40f;
             text.alignment = TextAlignmentOptions.Center;
             text.raycastTarget = false;
-            text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+            text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(0.5f, 0f); // bottom: the ritual panel owns the top
             text.rectTransform.sizeDelta = new Vector2(1200f, 120f);
-            text.rectTransform.anchoredPosition = new Vector2(0f, -140f);
+            text.rectTransform.anchoredPosition = new Vector2(0f, 260f);
             text.enabled = false;
             return text;
         }

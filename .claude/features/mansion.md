@@ -34,7 +34,7 @@ railings (their colliders stay).
   nothing at all on the main circle).
 
 ## Floor plan (level height 3.5 m; x east, z north; exact numbers in `MansionLayout`)
-31 rooms, 60 doors, 10 flights, 40 lamps, ~2660 m2 of floor. Maps are not to scale; `[S]` = stairs.
+31 rooms, 60 doors, 10 flights, 54 lamps, ~2660 m2 of floor. Maps are not to scale; `[S]` = stairs.
 
 Level -1 (cellar; down by the two `[S]` stairwells from Corridor and Kitchen)
 ```
@@ -84,7 +84,7 @@ The Hall is the unchanged centre.
 - A floor larger than 20 m2 has at least two ways out (door or stair); removing any one door cuts off at most one room.
 - A 0.4 m radius player can walk between all doors and stair ends of a floor, and reach the markers.
 - Slab edges above a drop have a rail (`MansionLayout.Rails` hall gallery, `LandingRails` elsewhere).
-- Every room has a lamp, at most 40 lamps; flights are z-direction only.
+- Every room has a lamp, at most 56 lamps; flights are z-direction only.
 - Props, markers, stones and furniture rest on the room's **base** floor: nothing can be placed on a balcony or landing.
 
 ## Markers (root `Markers`)

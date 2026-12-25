@@ -1,0 +1,11 @@
+{
+    "name": "FriendSloppy.Features.Ghost.Ritual",
+    "rootNamespace": "FriendSloppy.Features.Ghost",
+    "references": [
+        "FriendSloppy.Features.Ghost",
+        "FriendSloppy.Features.Ritual",
+        "FriendSloppy.PlayerFeatures",
+        "Mirror"
+    ],
+    "autoReferenced": true
+}

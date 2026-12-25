@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FriendSloppy.Features.HandItems;
 using NUnit.Framework;
 using UnityEngine;
 

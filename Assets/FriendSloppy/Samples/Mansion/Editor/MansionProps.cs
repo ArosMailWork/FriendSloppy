@@ -227,7 +227,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             new Marker("NpcSpawn_7", "Ballroom", 0f, 29.5f),
             new Marker("NpcSpawn_8", "Attic", -5f, 20f),
             new Marker("HunterSpawn_1", "Crypt", -9.5f, 34f),
-            new Marker("Bat_1", "Hall", 3.5f, 4.4f), // beside the player start
+            new Marker("Bat_1", "Hall", 2.6f, 3.2f), // beside the player start
             new Marker("Bat_2", "EastGallery", 16.5f, 12.4f),
             new Marker("Bat_3", "Ballroom", 0.6f, 34.4f),
             new Marker("Patrol_1", "Corridor", -3f, 13.5f),

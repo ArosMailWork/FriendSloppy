@@ -1,7 +1,8 @@
 # Ghost (death and revival)
 
 `Assets/FriendSloppy/Features/Ghost` (`Runtime`, `Editor`, `Tests/Editor`), asmdefs `FriendSloppy.Features.Ghost[.Editor|.Tests]`.
-Status: written without Unity, NOT compiled, built or played yet.
+A sacrificed player becomes a ghost (`Glue/SacrificeMakesGhost`, asmdef `FriendSloppy.Features.Ghost.Ritual`; revival also
+clears the sacrifice flag, a new round never revives). A ghost is `IOutOfAction`, so it counts as not able to act.
 
 ## API (`PlayerGhost`, player root, NetworkBehaviour)
 - `[Server] ServerBecomeGhost()`: the player is dead. Ignored for a ghost.

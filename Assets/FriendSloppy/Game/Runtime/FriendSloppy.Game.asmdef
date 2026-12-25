@@ -4,7 +4,6 @@
     "references": [
         "FriendSloppy.Networking",
         "FriendSloppy.Lobby",
-        "FriendSloppy.SceneFlow",
         "Mirror",
         "UniTask",
         "FriendSloppy.Input",

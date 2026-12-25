@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using Mirror;
 using UnityEngine;
 
@@ -28,6 +29,8 @@ namespace FriendSloppy.Networking
 
         /// <summary>Raised when a scene load that should be covered by a loading screen starts (server/host or client). Argument = scene name.</summary>
         public event Action<string> SceneChangeStarted;
+        /// <summary>Raised on the client when the server is about to change scene (see <see cref="ChangeSceneCovered"/>).</summary>
+        public event Action<string> SceneCoverRequested;
         /// <summary>Raised on the client (also the host) once it is connected.</summary>
         public event Action ClientConnected;
         /// <summary>Raised whenever the client (also the host's) stops: leave, shutdown, failed or lost connection.</summary>
@@ -44,7 +47,10 @@ namespace FriendSloppy.Networking
         /// <summary>Goes up with every server start; session-long statics compare it to know when to reset.</summary>
         public static int ServerSession { get; private set; }
 
+        private const float CoverSeconds = 0.35f; // time the clients get to fade their loading screen in
+
         private bool _holdSceneActivation;
+        private bool _changePending;
 
         // Domain reload is disabled in Play mode.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -121,6 +127,34 @@ namespace FriendSloppy.Networking
 
         // ---- scene hooks ----
 
+        /// <summary>Server: tells every copy to cover the screen, waits for the fade, then changes scene.</summary>
+        public static void ChangeSceneCovered(string sceneName)
+        {
+            if (singleton is FriendSloppyNetworkManager manager) manager.CoverThenChange(sceneName);
+            else singleton.ServerChangeScene(sceneName); // scene played directly, with a plain NetworkManager
+        }
+
+        private void CoverThenChange(string sceneName)
+        {
+            if (_changePending || !NetworkServer.active) return;
+
+            _changePending = true;
+            NetworkServer.SendToAll(new SceneCoverMessage { scene = sceneName });
+            StartCoroutine(ChangeAfterCover(sceneName, ServerSession));
+        }
+
+        private IEnumerator ChangeAfterCover(string sceneName, int session)
+        {
+            yield return new WaitForSecondsRealtime(CoverSeconds);
+            _changePending = false;
+            if (NetworkServer.active && session == ServerSession) ServerChangeScene(sceneName);
+        }
+
+        public struct SceneCoverMessage : NetworkMessage
+        {
+            public string scene;
+        }
+
         public override void OnServerChangeScene(string newSceneName)
         {
             base.OnServerChangeScene(newSceneName);
@@ -147,6 +181,7 @@ namespace FriendSloppy.Networking
         public override void OnStartServer()
         {
             base.OnStartServer();
+            _changePending = false;
             ServerSession++;
         }
 
@@ -180,6 +215,7 @@ namespace FriendSloppy.Networking
         public override void OnClientConnect()
         {
             base.OnClientConnect();
+            NetworkClient.ReplaceHandler<SceneCoverMessage>(message => SceneCoverRequested?.Invoke(message.scene));
             ClientConnected?.Invoke();
         }
 

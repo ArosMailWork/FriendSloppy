@@ -154,7 +154,7 @@ namespace FriendSloppy.Features.Grab
         private void UpdateStrain(Vector3 start, Vector3 end, float dt)
         {
             float target = 0f;
-            if (_prop.IsTooHeavy) target = 1f;
+            if (_prop.IsDragged) target = 1f;
             else
             {
                 // The aim ray point at the same depth as the anchor approximates the holder's target (clients do not know the real one).

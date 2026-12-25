@@ -523,7 +523,7 @@ namespace FriendSloppy.Player
             {
                 targetSpeed = _ps.crouchMaxSpeed;
             }
-            else if (InputEvents.IsSprintPressed)
+            else if (InputEvents.IsSprintPressed && !(_host && _host.Context.IsSprintBlocked))
             {
                 targetSpeed = _ps.sprintMaxSpeed;
             }
@@ -532,12 +532,7 @@ namespace FriendSloppy.Player
 
             Vector3 desiredVel = slopeDir * targetSpeed;
             Vector3 currentFlatVel = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
-            if (_host && _host.Context.HasLeash) // tethered (holding something too heavy): no walking farther away
-            {
-                desiredVel = _host.Context.LimitByLeashes(_rb.position, desiredVel);
-                currentFlatVel = _host.Context.LimitByLeashes(_rb.position, currentFlatVel);
-                _rb.linearVelocity = new Vector3(currentFlatVel.x, _rb.linearVelocity.y, currentFlatVel.z);
-            }
+            if (_host) desiredVel = _host.Context.LimitMove(desiredVel); // e.g. a dragged prop that lags behind
             Vector3 force = (desiredVel - currentFlatVel) * _ps.acceleration;
             _rb.AddForce(force, ForceMode.Acceleration);
         }
@@ -581,7 +576,7 @@ namespace FriendSloppy.Player
             if (hasBody)
             {
                 _rb.linearVelocity = new Vector3(_rb.linearVelocity.x, 0f, _rb.linearVelocity.z);
-                _rb.AddForce(Vector3.up * _ps.jumpForce, ForceMode.VelocityChange);
+                _rb.AddForce(Vector3.up * (_ps.jumpForce * (_host ? _host.Context.JumpMultiplier : 1f)), ForceMode.VelocityChange);
             }
             else
             {

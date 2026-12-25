@@ -1,7 +1,8 @@
 // Grab feature - prop side. Put on a networked prop (NetworkIdentity + Rigidbody + NetworkTransformUnreliable ServerToClient, see .claude/features/grab.md).
 // SERVER-AUTHORITATIVE: only the server simulates the prop. Every holder (several players at once) pulls the prop toward its own
 // target with a damped spring applied at the point it grabbed, each capped by its lift strength; clients just show the result + a beam per holder.
-// Throwing: one strong-enough holder throws at once; several holders vote inside a short window (ThrowVote); too weak = no throw.
+// A prop the holders cannot lift is dragged along the floor at their slowed speed (ServerDrag).
+// Throwing: one holder throws at once; several holders vote inside a short window (ThrowVote); too heavy = only a short push.
 // To extend: subscribe to Grabbed / Released, tune the serialized fields, or change the force rule in ServerApplyHoldForces.
 using System;
 using System.Collections.Generic;
@@ -34,7 +35,7 @@ namespace FriendSloppy.Features.Grab
         [SerializeField] private float holdDistanceOverride;
 
         [Header("Strength (server)")]
-        [Tooltip("How many kg ONE player can lift. A prop heavier than (holders x this x multiplier) cannot be lifted: it drags/sags.")]
+        [Tooltip("How many kg ONE player can lift. A prop heavier than (holders x this x multiplier) cannot be lifted: it is dragged.")]
         [SerializeField] private float playerStrength = 45f;
         [Tooltip("Per-prop multiplier on every holder's strength: 1 = normal, below 1 = slippery/awkward, above 1 = easy to hold.")]
         [SerializeField] private float strengthMultiplier = 1f;
@@ -47,9 +48,29 @@ namespace FriendSloppy.Features.Grab
         [Tooltip("Spin damping per second while held (0 = none, 5 = strong).")]
         [SerializeField] private float angularDamping = 4f;
 
-        [Header("Too heavy (server)")]
-        [Tooltip("On: a prop too heavy for its holders does not move at all and they cannot walk away while holding. Off: it drags/sags.")]
-        [SerializeField] private bool pinWhenTooHeavy = true;
+        [Header("Heavy props (server)")]
+        [Tooltip("Normal walk speed of a holder (m/s); a loaded prop moves relative to it.")]
+        [SerializeField] private float holderWalkSpeed = 5f;
+        [Tooltip("Top speed of a lifted loaded prop toward a turned view, as a multiple of the holder's slowed walk speed.")]
+        [SerializeField] private float liftFollowFactor = 2f;
+        [Tooltip("Top speed of a dragged prop, as a multiple of the holder's slowed walk speed (above 1 so it catches up).")]
+        [SerializeField] private float dragCatchUp = 1.25f;
+        [Tooltip("How hard a dragged prop is pulled toward the hold point (1/s).")]
+        [SerializeField] private float dragGain = 5f;
+        [Tooltip("How fast a dragged prop changes its speed (m/s^2): no jerk when a helper joins.")]
+        [SerializeField] private float dragAcceleration = 8f;
+        [Tooltip("Turn rate (rad/s) of a dragged prop before the load slows it.")]
+        [SerializeField] private float dragTurnRate = 4f;
+        [Tooltip("How fast a dragged prop is pulled back upright (1/s).")]
+        [SerializeField] private float uprightGain = 6f;
+        [Tooltip("Lean (degrees) toward the direction of a drag at full speed.")]
+        [SerializeField] private float dragLeanDegrees = 6f;
+        [Tooltip("Obstacles up to this height (m), e.g. door sills, are climbed.")]
+        [SerializeField] private float stepHeight = 0.2f;
+        [Tooltip("Upward speed (m/s) while climbing such an obstacle.")]
+        [SerializeField] private float stepLiftSpeed = 1.5f;
+        [Tooltip("Speed (m/s) of the short push that replaces a throw of a prop too heavy to lift.")]
+        [SerializeField] private float pushSpeed = 2f;
 
         [Header("Carried body (server, only staggered players/dummies)")]
         [Tooltip("On: a held body swings and spins less (the two values below replace the ones above).")]
@@ -97,10 +118,9 @@ namespace FriendSloppy.Features.Grab
         public float LiftCapacity => holders.Count * playerStrength * strengthMultiplier;
         /// <summary>Server release distance, also used by the beam to show stretching.</summary>
         public float BreakDistance => breakDistance;
-        public bool IsTooHeavy => CarryRules.IsTooHeavy(Body.mass, holders.Count, HolderStrength);
+        public bool IsDragged => CarryRules.IsDragged(Body.mass, holders.Count, HolderStrength);
         /// <summary>Kg one holder can lift.</summary>
         public float HolderStrength => playerStrength * strengthMultiplier;
-        public bool PinsWhenTooHeavy => pinWhenTooHeavy;
         /// <summary>How long a joint throw waits for the other holders.</summary>
         public float ThrowWindow => throwWindow;
 
@@ -118,6 +138,8 @@ namespace FriendSloppy.Features.Grab
         private class ServerHold
         {
             public Vector3 target;
+            public Vector3 follow; // the target the spring really pulls to: moves at a limited speed for heavy props
+            public Transform body; // the holder's player
             public float startTime, lastUpdate, lastCommand;
             public bool released; // let go while its throw vote is pending: removed when the window resolves
             public IOwnerVelocity player;
@@ -145,6 +167,15 @@ namespace FriendSloppy.Features.Grab
         private IGrabGate _gate;
         private bool _isBody;      // a player/dummy (something that can be staggered)
         private uint _carrierId;   // server: who carries this body with E (0 = nobody)
+
+        // Server, while dragged.
+        private bool _dragging;
+        private int _simHolders;
+        private Vector3 _dragVelocity;   // horizontal
+        private Vector3 _restUp;         // local axis that pointed up when the drag started
+        private Vector3 _groundNormal;
+        private float _bottom;           // lowest point of the colliders
+        private bool _hasGround, _lowAhead, _wallAhead;
 
         private void Awake()
         {
@@ -208,6 +239,7 @@ namespace FriendSloppy.Features.Grab
 
         // Each holder: damped spring at its anchor point toward its target; the spring part is capped by the holder's strength.
         // The prop's mass is split between holders so n holders feel as stiff as one; gravity stays on.
+        // A loaded prop's target moves at a limited speed, and a prop too heavy to lift is dragged instead.
         [Server]
         private void ServerApplyHoldForces()
         {
@@ -216,15 +248,26 @@ namespace FriendSloppy.Features.Grab
             float k = effectiveMass * spring;                                   // N/m
             float c = 2f * dampingRatio * effectiveMass * Mathf.Sqrt(spring);   // N*s/m
             float maxSpringForce = HolderStrength * Gravity;
+            float speed = _isBody ? 1f : CarryRules.SpeedMultiplier(Body.mass, n);
+            float followStep = holderWalkSpeed * speed * liftFollowFactor * Time.fixedDeltaTime;
+            bool dragged = !_isBody && IsDragged;
 
-            if (pinWhenTooHeavy && IsTooHeavy)
+            // A helper joined or left: start again from where the prop is, so nothing jumps.
+            bool recount = n != _simHolders;
+            _simHolders = n;
+            foreach (Holder h in holders)
             {
-                // No pull, no slide: only gravity. The break distance starts over once enough players hold it.
-                foreach (ServerHold hold in _serverHolds.Values) hold.startTime = Time.time;
-                Body.linearVelocity = new Vector3(0f, Mathf.Min(Body.linearVelocity.y, 0f), 0f);
-                ServerDampSpin();
+                if (!_serverHolds.TryGetValue(h.playerNetId, out ServerHold hold)) continue;
+                if (recount) hold.follow = transform.TransformPoint(h.anchorLocal);
+                hold.follow = speed < 1f ? Vector3.MoveTowards(hold.follow, hold.target, followStep) : hold.target;
+            }
+
+            if (dragged)
+            {
+                ServerDrag(speed);
                 return;
             }
+            _dragging = false;
 
             _toRemove.Clear();
             for (int i = 0; i < n; i++)
@@ -233,7 +276,7 @@ namespace FriendSloppy.Features.Grab
                 if (!_serverHolds.TryGetValue(h.playerNetId, out ServerHold hold)) continue;
 
                 Vector3 anchor = transform.TransformPoint(h.anchorLocal);
-                Vector3 error = hold.target - anchor;
+                Vector3 error = hold.follow - anchor;
                 if (Time.time - hold.startTime > breakGraceTime && error.magnitude > breakDistance)
                 {
                     _toRemove.Add(h.playerNetId);
@@ -249,6 +292,97 @@ namespace FriendSloppy.Features.Grab
             ServerDampSpin();
 
             foreach (uint id in _toRemove) ServerRemoveHolder(id);
+        }
+
+        // Too heavy to lift: the velocity is set directly (along the ground under it), gravity stays, the prop is kept nearly
+        // upright and turns its grabbed side toward the holders. Lagging never breaks the hold, only real separation does.
+        [Server]
+        private void ServerDrag(float speed)
+        {
+            if (!_dragging)
+            {
+                _dragging = true;
+                _dragVelocity = Vector3.ProjectOnPlane(Body.linearVelocity, Vector3.up);
+                _restUp = transform.InverseTransformDirection(Vector3.up);
+                _hasGround = _lowAhead = _wallAhead = false;
+            }
+
+            Vector3 centre = Body.worldCenterOfMass;
+            Vector3 pull = Vector3.zero;
+            float yaw = 0f;
+            int count = 0;
+            _toRemove.Clear();
+            foreach (Holder h in holders)
+            {
+                if (!_serverHolds.TryGetValue(h.playerNetId, out ServerHold hold) || hold.body == null) continue;
+
+                Vector3 anchor = transform.TransformPoint(h.anchorLocal);
+                if (Time.time - hold.startTime > breakGraceTime && (hold.body.position - anchor).sqrMagnitude > maxGrabRange * maxGrabRange)
+                {
+                    _toRemove.Add(h.playerNetId);
+                    continue;
+                }
+
+                pull += Vector3.ProjectOnPlane(hold.target - anchor, Vector3.up);
+                yaw += Vector3.SignedAngle(Vector3.ProjectOnPlane(anchor - centre, Vector3.up),
+                    Vector3.ProjectOnPlane(hold.target - centre, Vector3.up), Vector3.up);
+                count++;
+            }
+
+            if (count > 0)
+            {
+                pull /= count;
+                yaw /= count;
+            }
+
+            float maxSpeed = holderWalkSpeed * speed * dragCatchUp;
+            Vector3 wanted = Vector3.ClampMagnitude(pull * dragGain, maxSpeed);
+            _dragVelocity = Vector3.ClampMagnitude(
+                Vector3.MoveTowards(_dragVelocity, wanted, dragAcceleration * Time.fixedDeltaTime), maxSpeed);
+
+            Vector3 velocity = _hasGround
+                ? Vector3.ProjectOnPlane(_dragVelocity, _groundNormal).normalized * _dragVelocity.magnitude
+                : new Vector3(_dragVelocity.x, Body.linearVelocity.y, _dragVelocity.z);
+            if (_lowAhead && !_wallAhead) velocity.y = Mathf.Max(velocity.y, stepLiftSpeed); // a sill, not a wall
+            Body.linearVelocity = velocity;
+
+            Vector3 up = _hasGround ? _groundNormal : Vector3.up;
+            float lean = dragLeanDegrees * _dragVelocity.magnitude / Mathf.Max(holderWalkSpeed, 0.01f);
+            Vector3 wantedUp = Quaternion.AngleAxis(lean, Vector3.Cross(up, _dragVelocity)) * up;
+            float turn = dragTurnRate * speed;
+            Vector3 spin = Vector3.Cross(transform.TransformDirection(_restUp), wantedUp) * uprightGain
+                           + Vector3.up * Mathf.Clamp(yaw * Mathf.Deg2Rad * dragGain, -turn, turn);
+            Body.angularVelocity = Vector3.ClampMagnitude(spin, maxAngularSpeed);
+
+            // Collected again by OnCollisionStay during the coming physics step.
+            _hasGround = _lowAhead = _wallAhead = false;
+            _bottom = float.MaxValue;
+            foreach (Collider part in _colliders)
+                if (part != null && !part.isTrigger) _bottom = Mathf.Min(_bottom, part.bounds.min.y);
+
+            foreach (uint id in _toRemove) ServerRemoveHolder(id);
+        }
+
+        private void OnCollisionStay(Collision collision)
+        {
+            if (!_dragging || !isServer) return;
+
+            for (int i = 0; i < collision.contactCount; i++)
+            {
+                ContactPoint contact = collision.GetContact(i);
+                float against = Vector3.Dot(contact.normal, _dragVelocity.normalized);
+                if (contact.normal.y > 0.5f)
+                {
+                    // Of several floors (flat one and ramp) take the one facing the movement most.
+                    if (!_hasGround || against < Vector3.Dot(_groundNormal, _dragVelocity.normalized)) _groundNormal = contact.normal;
+                    _hasGround = true;
+                }
+                else if (against < -0.5f)
+                {
+                    if (contact.point.y > _bottom + stepHeight) _wallAhead = true;
+                    else _lowAhead = true;
+                }
+            }
         }
 
         private void ServerDampSpin()
@@ -279,7 +413,12 @@ namespace FriendSloppy.Features.Grab
             _serverHolds.Remove(playerNetId);
             if (_carrierId == playerNetId) _carrierId = 0;
             _vote.Remove(playerNetId);
-            if (holders.Count == 0) _gate?.ServerHeldChanged(false);
+            if (holders.Count == 0)
+            {
+                _gate?.ServerHeldChanged(false);
+                _dragging = false;
+                _simHolders = 0;
+            }
         }
 
         // ---- commands (holder client -> server) ----
@@ -319,7 +458,7 @@ namespace FriendSloppy.Features.Grab
             holders.Add(new Holder { playerNetId = id, anchorLocal = anchorLocal });
             _serverHolds[id] = new ServerHold
             {
-                target = anchorWorld, startTime = Time.time, lastUpdate = Time.time, lastCommand = Time.time,
+                target = anchorWorld, follow = anchorWorld, body = player.transform, startTime = Time.time, lastUpdate = Time.time, lastCommand = Time.time,
                 player = player.GetComponent<IOwnerVelocity>(),
             };
             if (carry) _carrierId = id;
@@ -368,7 +507,7 @@ namespace FriendSloppy.Features.Grab
 
         /// <summary>
         /// Holder -> server: the throw key was released. A single strong-enough holder throws at once; with several holders it is a
-        /// vote (see ThrowVote). Too heavy for the current holders: nothing happens and everybody keeps holding.
+        /// vote (see ThrowVote). Too heavy for the current holders: the throw is only a short push.
         /// </summary>
         [Command(requiresAuthority = false)]
         public void CmdThrow(Vector3 direction, float charge, NetworkConnectionToClient sender = null)
@@ -378,17 +517,18 @@ namespace FriendSloppy.Features.Grab
             bool valid = IsFinite(direction) && float.IsFinite(charge) && direction.sqrMagnitude >= 0.0001f;
             charge = Mathf.Clamp01(charge);
 
-            if (holders.Count == 1 && !IsTooHeavy)
+            if (holders.Count == 1)
             {
+                bool dragged = IsDragged;
                 ServerRemoveHolder(id); // always let go, even when the data is bad
-                if (valid) ServerLaunch(direction.normalized, charge);
+                if (valid) ServerLaunch(direction.normalized, charge, dragged, 1);
                 return;
             }
 
             if (_vote.HasVoted(id)) return; // one vote per window
             bool tooSoon = _lastVotes.TryGetValue(id, out float last) && Time.time - last < MinRequestInterval;
             _lastVotes[id] = Time.time;
-            if (!valid || tooSoon || IsTooHeavy || !_vote.Add(id, direction, charge, Time.time, throwWindow))
+            if (!valid || tooSoon || !_vote.Add(id, direction, charge, Time.time, throwWindow))
                 TargetThrowFailed(sender);
         }
 
@@ -396,7 +536,10 @@ namespace FriendSloppy.Features.Grab
         [Server]
         private void ServerResolveVote()
         {
-            bool thrown = _vote.TryResolve(playerStrength * strengthMultiplier, Body.mass, out Vector3 direction, out float charge);
+            bool dragged = IsDragged;
+            int count = holders.Count;
+            // Liftable: the voters must be able to carry it. Dragged anyway: any vote counts, for a short push.
+            bool thrown = _vote.TryResolve(dragged ? float.MaxValue : HolderStrength, Body.mass, out Vector3 direction, out float charge);
             for (int i = holders.Count - 1; i >= 0; i--)
             {
                 uint id = holders[i].playerNetId;
@@ -405,14 +548,16 @@ namespace FriendSloppy.Features.Grab
                 else if (_vote.HasVoted(id) && NetworkServer.spawned.TryGetValue(id, out NetworkIdentity player)) TargetThrowFailed(player.connectionToClient);
             }
             _vote.Clear();
-            if (thrown) ServerLaunch(direction, charge);
+            if (thrown) ServerLaunch(direction, charge, dragged, count);
         }
 
-        // direction is at most 1 long: shorter = weaker. Weight only decides WHETHER a prop can be thrown, not how fast.
+        // direction is at most 1 long: shorter = weaker. The share per holder slows the throw; bodies are not affected.
         [Server]
-        private void ServerLaunch(Vector3 direction, float charge)
+        private void ServerLaunch(Vector3 direction, float charge, bool dragged, int count)
         {
-            Body.AddForce(direction * Mathf.Lerp(throwMinSpeed, throwMaxSpeed, charge), ForceMode.VelocityChange);
+            float speed = Mathf.Lerp(throwMinSpeed, throwMaxSpeed, charge);
+            if (!_isBody) speed = dragged ? pushSpeed : speed * CarryRules.SpeedMultiplier(Body.mass, count);
+            Body.AddForce(direction * speed, ForceMode.VelocityChange);
             Body.WakeUp();
         }
 

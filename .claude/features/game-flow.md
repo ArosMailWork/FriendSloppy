@@ -39,20 +39,20 @@ Invite accepted during a game: leave first, then join once the menu is loaded. L
 | `NetworkBootstrap` (Game) | `HostLan()`, `JoinLan(ip)`, `CreateLobby(friendsOnly)`, `Join(codeOrId)`, `StartGame()`, `InviteFriends()`, `Leave()`, `IsRunning`, `IsBusy`, static `Status` / `StatusIsError` (survive the menu reload). |
 | `GameManager : NetworkSingleton` (Game) | `State`, event `OnStateChanged(old, new)`, `[Server] ServerSetState`; `GameState { Lobby, Playing, Minigame, Ending }`. |
 | `GameManager.StartMoney` | Test money of the team shop, 0 = off ([shop.md](shop.md)). |
-| `NetworkLoadingBridge` (Game) | Shows the SceneFlow `LoadingUIController` around Mirror scene loads; the loading UI object is inactive otherwise (an invisible cover would swallow clicks). |
+| `NetworkLoadingBridge` (Game) | Loading screen around Mirror scene changes: `LoadingOverlay` (code-built canvas: map name, real load progress, "Loading...") as a child of the NetworkManager object. Fields `fadeInSeconds` 0.3, `fadeOutSeconds` 0.4, `revealTimeout` 30, `waitingRoomName`. |
 
 Removed: the old `MainMenuController` button forwarders (`HostSteam`, `JoinSteamFromText`, ...); `MainMenuController` now is the menu itself.
 
 ## Design notes
 
 - Transport: both `KcpTransport` and `FizzySteamworks` sit on the NetworkManager object; `SelectTransport` sets `NetworkManager.transport` and `Transport.active` before start. Game never references the transport assemblies (only Mirror's `Transport`), so FizzySteamworks' platform restriction (Editor/Standalone) does not leak. Steam address = host SteamID64 string.
-- Mirror loads the online scene in Single mode, which would kill an additively loaded loading *scene*. So the bridge uses a `LoadingUIController` that lives **under the NetworkManager root** (DontDestroyOnLoad) and drives it directly (`ShowAsync`, `SceneDirector.CurrentProgress`, `HideAsync`). `SceneTransitionPlan` is not used for network scene changes.
+- Loading screen: Mirror loads scenes in Single mode (one step), so the cover is an overlay, not an extra scene (an extra scene would drop the players twice). Travel goes through `FriendSloppyNetworkManager.ChangeSceneCovered(scene)`: clients get `SceneCoverMessage`, the server waits 0.35 s, then `ServerChangeScene`. Host start, client join and other changes are covered by `SceneChangeStarted`. The load is held until the cover is opaque; the screen fades out when the local player and camera exist, on disconnect or after 30 s. While it shows the input layer is `Cutscene` (voice goes on).
 - Mirror 96 detail: when the NetworkManager returns to the offline scene it is moved out of DontDestroyOnLoad and destroyed there, so the **Menu scene must contain the Network object** (not the Bootstrap scene). A fresh one is created on every visit to the Menu.
 - Spawning is server-driven (no client AddPlayer). The player prefab is `NetworkManager.playerPrefab` (leave `PlayerSpawnManager.playerPrefab` empty).
 
 ## Scene wiring
 
-Built by `Tools/FriendSloppy/Build Main Menu` (`Game/Editor/MainMenuSceneBuilder.cs`): `Network` (FriendSloppyNetworkManager offline = MainMenu, online = FPSTest, player = FPSPlayer, max 4; KcpTransport; FizzySteamworks; SteamLobbyService; NetworkBootstrap; NetworkLoadingBridge with its own `SceneDirector` asset; child `LoadingUI`), `SteamManager` (own root), `VoiceChatManager`, `MainMenu` canvas, camera, EventSystem. No Bootstrap scene is needed.
+Built by `Tools/FriendSloppy/Build Main Menu` (`Game/Editor/MainMenuSceneBuilder.cs`): `Network` (FriendSloppyNetworkManager offline = MainMenu, online = FPSTest, player = FPSPlayer, max 4; KcpTransport; FizzySteamworks; SteamLobbyService; NetworkBootstrap; NetworkLoadingBridge), `SteamManager` (own root), `VoiceChatManager`, `MainMenu` canvas, camera, EventSystem. No Bootstrap scene is needed.
 Online scene needs `PlayerSpawnPoint`s and `Managers` (NetworkIdentity + PlayerSpawnManager + GameManager), no NetworkManager needed. FPSTest keeps its plain NetworkManager for direct Play: under the menu Mirror destroys that duplicate.
 
 ## How to test

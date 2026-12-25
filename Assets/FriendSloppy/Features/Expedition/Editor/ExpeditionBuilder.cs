@@ -53,6 +53,8 @@ namespace FriendSloppy.Features.Expedition.Editor
 
             var truck = root.AddComponent<ExpeditionCar>();
             Set(truck, "sign", Text(t, "Sign", new Vector3(0f, 3.25f, -2.5f), new Vector2(3f, 0.9f), 2.5f, font));
+            // Inner face of the front wall; identity rotation = readable from the bed.
+            Set(truck, "insideSign", Text(t, "InsideSign", new Vector3(0f, 1.9f, 1.39f), new Vector2(2.6f, 1f), 2.5f, font));
             // Inside the bed, a little short of the rear edge: standing on the ramp does not count.
             var serialized = new SerializedObject(truck);
             serialized.FindProperty("zoneCenter").vector3Value = new Vector3(0f, 1.5f, -0.45f);

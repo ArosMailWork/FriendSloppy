@@ -15,7 +15,7 @@ Code: `Assets/FriendSloppy/UI/Settings/` (asmdef `FriendSloppy.UI.Settings`). Da
 
 ## Screen scaling (all game canvases)
 - One rule: `UiKit.ScaleCanvas(canvasObject)` = ScaleWithScreenSize, reference `UiKit.ReferenceResolution` 1920x1080, `Expand`. The whole 1920x1080 area always fits; 21:9 gets extra width, 16:10 / 4:3 extra height. 1920x1080 looks as designed.
-- Every new canvas (builder or runtime) calls it. Used by MainMenu + LoadingUI, InteractHUD, MenuCanvas, VoiceHudCanvas.
+- Every new canvas (builder or runtime) calls it. Used by MainMenu + LoadingOverlay, InteractHUD, MenuCanvas, VoiceHudCanvas.
 - Anchor screen elements to a corner or the centre; stretch backgrounds. IMGUI text copies the rule with `GUI.matrix` (`FPSTestCameraBinder`).
 - SceneFlow sample scenes are not converted.
 

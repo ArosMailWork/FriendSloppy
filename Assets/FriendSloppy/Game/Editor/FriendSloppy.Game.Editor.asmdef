@@ -5,7 +5,6 @@
         "FriendSloppy.Game",
         "FriendSloppy.Lobby",
         "FriendSloppy.Networking",
-        "FriendSloppy.SceneFlow",
         "FriendSloppy.UI.Settings",
         "ProximityVoice",
         "FMODUnity",

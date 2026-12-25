@@ -25,7 +25,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
         [Header("Carrying")]
         [Tooltip("Carrying heavy props slows you down.")] public bool heavyPropSlowdown = true;
-        [Tooltip("A prop too heavy for its holders stays put.")] public bool tooHeavyStaysPut = true;
         [Tooltip("A held player or dummy swings less.")] public bool calmHeldBody = true;
         [Tooltip("Press E to carry a fallen player or dummy.")] public bool carryWithE = true;
 

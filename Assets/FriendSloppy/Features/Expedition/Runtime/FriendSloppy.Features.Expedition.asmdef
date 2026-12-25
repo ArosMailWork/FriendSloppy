@@ -3,6 +3,7 @@
     "rootNamespace": "FriendSloppy.Features.Expedition",
     "references": [
         "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Audio",
         "FriendSloppy.Features.Interact",
         "FriendSloppy.Networking",
         "FriendSloppy.Game",

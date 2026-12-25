@@ -5,9 +5,7 @@
         "FriendSloppy.PlayerFeatures",
         "FriendSloppy.Input",
         "Mirror",
-        "Mirror.Components",
-        "Unity.TextMeshPro",
-        "UnityEngine.UI"
+        "Mirror.Components"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

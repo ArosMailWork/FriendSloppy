@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using FriendSloppy.Lobby;
 using FriendSloppy.Networking;
-using FriendSloppy.SceneFlow;
 using FriendSloppy.UI.Settings;
 using ProximityVoice;
 using kcp2k;
@@ -26,7 +25,6 @@ namespace FriendSloppy.Game.Editor
     {
         private const string SceneDir = "Assets/FriendSloppy/Game/Scenes";
         private const string ScenePath = SceneDir + "/MainMenu.unity";
-        private const string DirectorPath = SceneDir + "/SceneDirector.asset";
         private const string OnlineScenePath = "Assets/FriendSloppy/Samples/FPSTest/Generated/FPSTest.unity";
         private const string PlayerPrefabPath = "Assets/FriendSloppy/Samples/FPSTest/Generated/Prefabs/FPSPlayer.prefab";
         private const string FontDir = "Assets/FriendSloppy/Art/Fonts/";
@@ -49,17 +47,10 @@ namespace FriendSloppy.Game.Editor
             if (!AssetDatabase.IsValidFolder(SceneDir)) AssetDatabase.CreateFolder("Assets/FriendSloppy/Game", "Scenes");
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            var director = AssetDatabase.LoadAssetAtPath<SceneDirector>(DirectorPath);
-            if (director == null)
-            {
-                director = ScriptableObject.CreateInstance<SceneDirector>();
-                AssetDatabase.CreateAsset(director, DirectorPath);
-            }
-
             BuildCamera();
             new GameObject("SteamManager").AddComponent<SteamManager>(); // own root: it is DontDestroyOnLoad by itself
             new GameObject("VoiceChatManager").AddComponent<VoiceChatManager>(); // persists; the settings menu tests the mic with it
-            BuildNetwork(player, director);
+            BuildNetwork(player);
             BuildMenu();
 
             var events = new GameObject("EventSystem", typeof(EventSystem));
@@ -82,7 +73,7 @@ namespace FriendSloppy.Game.Editor
             go.AddComponent<FMODUnity.StudioListener>();
         }
 
-        private static void BuildNetwork(GameObject playerPrefab, SceneDirector director)
+        private static void BuildNetwork(GameObject playerPrefab)
         {
             var go = new GameObject("Network");
             var kcp = go.AddComponent<KcpTransport>();
@@ -106,36 +97,6 @@ namespace FriendSloppy.Game.Editor
 
             var bridge = go.AddComponent<NetworkLoadingBridge>();
             Set(bridge, "manager", manager);
-            Set(bridge, "loadingUI", BuildLoadingUI(go.transform));
-            Set(bridge, "director", director);
-        }
-
-        private static LoadingUIController BuildLoadingUI(Transform parent)
-        {
-            var go = new GameObject("LoadingUI", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(CanvasGroup));
-            go.transform.SetParent(parent, false);
-            var canvas = go.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 1000;
-            UiKit.ScaleCanvas(go);
-
-            Image cover = UiKit.Box(go.transform, "Cover", new Color(0.05f, 0.06f, 0.09f, 1f));
-            UiKit.Stretch(cover.rectTransform);
-            TMP_Text label = UiKit.Label(go.transform, "Loading...", Font("Rolade-Bold"), 48f, UiKit.TextColor, TextAlignmentOptions.Center);
-            UiKit.Center(label.rectTransform, new Vector2(600f, 70f));
-            Slider bar = UiKit.MakeSlider(go.transform, 0f, 1f);
-            UiKit.Center((RectTransform)bar.transform, new Vector2(600f, 30f));
-            ((RectTransform)bar.transform).anchoredPosition = new Vector2(0f, -70f);
-            bar.interactable = false;
-            bar.transition = Selectable.Transition.None;
-            bar.handleRect.gameObject.SetActive(false);
-
-            var controller = go.AddComponent<LoadingUIController>();
-            Set(controller, "canvas", canvas);
-            Set(controller, "canvasGroup", go.GetComponent<CanvasGroup>());
-            Set(controller, "progressBar", bar);
-            go.SetActive(false); // NetworkLoadingBridge turns it on while loading
-            return controller;
         }
 
         private static void BuildMenu()

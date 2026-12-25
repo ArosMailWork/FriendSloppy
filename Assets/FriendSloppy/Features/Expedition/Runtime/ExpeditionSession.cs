@@ -80,7 +80,7 @@ namespace FriendSloppy.Features.Expedition
 
             s_waitingRoom = SceneManager.GetActiveScene().path;
             State.Depart();
-            NetworkManager.singleton.ServerChangeScene(SelectedMap.scene);
+            FriendSloppyNetworkManager.ChangeSceneCovered(SelectedMap.scene);
             return true;
         }
 
@@ -107,7 +107,7 @@ namespace FriendSloppy.Features.Expedition
 
             if (success)
             {
-                NetworkManager.singleton.ServerChangeScene(s_waitingRoom);
+                FriendSloppyNetworkManager.ChangeSceneCovered(s_waitingRoom);
                 yield break;
             }
 

@@ -1,0 +1,167 @@
+// Sanity checks on the mansion data (no scene needed). Returns one line per problem; empty = fine.
+using System;
+using System.Collections.Generic;
+
+namespace FriendSloppy.Samples.Mansion.Editor
+{
+    public static class MansionChecks
+    {
+        private const float MinDoorWidth = 1.4f, MinCorridor = 2f, MaxSlope = 40f;
+        private static readonly float MinDoorHeight = 2.3f;
+        private const float DoorApproach = 1f; // free floor needed on both sides of a doorway
+
+        public static List<string> Run()
+        {
+            var errors = new List<string>();
+            CheckRooms(errors);
+            CheckDoors(errors);
+            CheckStairs(errors);
+            CheckContents(errors);
+            CheckCounts(errors);
+            return errors;
+        }
+
+        private static void CheckRooms(List<string> errors)
+        {
+            Room[] rooms = MansionLayout.Rooms;
+            for (int i = 0; i < rooms.Length; i++)
+            {
+                if (Math.Min(rooms[i].X1 - rooms[i].X0, rooms[i].Z1 - rooms[i].Z0) - 2 * MansionLayout.WallHalf < MinCorridor)
+                    errors.Add(rooms[i].Name + " is narrower than " + MinCorridor);
+                for (int j = i + 1; j < rooms.Length; j++)
+                    if (Shell(rooms[i]).Overlaps(Shell(rooms[j])))
+                        errors.Add($"{rooms[i].Name} overlaps {rooms[j].Name}");
+            }
+
+            var reached = new HashSet<string> { "Hall" };
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                foreach (Door d in MansionLayout.Doors)
+                    if (reached.Contains(d.A) != reached.Contains(d.B))
+                    {
+                        reached.Add(d.A);
+                        reached.Add(d.B);
+                        grew = true;
+                    }
+            }
+
+            foreach (Room r in rooms)
+                if (!reached.Contains(r.Name)) errors.Add(r.Name + " is not reachable from the hall");
+        }
+
+        private static Box3 Shell(Room r) => new Box3(r.X0, r.BaseY, r.Z0, r.X1, r.TopY, r.Z1);
+
+        private static void CheckDoors(List<string> errors)
+        {
+            if (MansionLayout.DoorHeight < MinDoorHeight) errors.Add("Doors are too low");
+            foreach (Door d in MansionLayout.Doors)
+            {
+                string name = $"Door {d.A}-{d.B} at {d.At}";
+                Room a = MansionLayout.Find(d.A), b = MansionLayout.Find(d.B);
+                if (!MansionLayout.SharedEdge(a, b, out bool alongX, out float line, out float from, out float to))
+                {
+                    errors.Add(name + ": rooms share no wall");
+                    continue;
+                }
+
+                if (d.Width < MinDoorWidth) errors.Add(name + ": too narrow");
+                if (d.At - d.Width / 2 < from + MansionLayout.WallHalf || d.At + d.Width / 2 > to - MansionLayout.WallHalf)
+                    errors.Add(name + ": outside the shared wall");
+                float sill = d.Level * MansionLayout.LevelHeight;
+                foreach (Room r in new[] { a, b })
+                    if (sill < r.BaseY || sill + MansionLayout.DoorHeight > r.TopY) errors.Add(name + ": wrong level for " + r.Name);
+
+                Box3 zone = alongX
+                    ? new Box3(d.At - d.Width / 2, sill + 0.05f, line - DoorApproach, d.At + d.Width / 2, sill + 2f, line + DoorApproach)
+                    : new Box3(line - DoorApproach, sill + 0.05f, d.At - d.Width / 2, line + DoorApproach, sill + 2f, d.At + d.Width / 2);
+                foreach (Piece p in MansionFurniture.Pieces)
+                    if (zone.Overlaps(MansionGeometry.BoxOf(p))) errors.Add($"{name}: blocked by {p.Name} in {p.Room}");
+                foreach (Prop p in MansionProps.Props)
+                    if (zone.Overlaps(MansionGeometry.BoxOf(p))) errors.Add($"{name}: blocked by prop {p.Name}");
+            }
+        }
+
+        private static void CheckStairs(List<string> errors)
+        {
+            foreach (Stair s in MansionLayout.Stairs)
+            {
+                double slope = Math.Atan(Math.Abs(s.YTo - s.YFrom) / Math.Abs(s.ZTo - s.ZFrom)) * 180 / Math.PI;
+                if (slope > MaxSlope) errors.Add($"Stair in {s.Room} is too steep ({slope:0} deg)");
+                if (s.Width < MinCorridor - 0.001f) errors.Add($"Stair in {s.Room} is too narrow");
+                foreach (Piece p in MansionFurniture.Pieces)
+                    if (Flight(s).Overlaps(MansionGeometry.BoxOf(p))) errors.Add($"Stair in {s.Room} runs through {p.Name}");
+            }
+        }
+
+        private static Box3 Flight(Stair s) => new Box3(s.X - s.Width / 2, Math.Min(s.YFrom, s.YTo), Math.Min(s.ZFrom, s.ZTo),
+            s.X + s.Width / 2, Math.Max(s.YFrom, s.YTo), Math.Max(s.ZFrom, s.ZTo));
+
+        private static void CheckContents(List<string> errors)
+        {
+            var solids = new List<Box3>();
+            foreach (Piece p in MansionFurniture.Pieces) solids.Add(MansionGeometry.BoxOf(p));
+            foreach (Stair s in MansionLayout.Stairs) solids.Add(Flight(s));
+
+            var taken = new List<(string name, Box3 box)>();
+            foreach (Prop p in MansionProps.Props)
+            {
+                Box3 box = MansionGeometry.BoxOf(p);
+                if (!Inside(p.Room, box)) errors.Add($"Prop {p.Name} is not inside {p.Room}");
+                if (solids.Exists(s => s.Overlaps(box))) errors.Add($"Prop {p.Name} is inside furniture or stairs");
+                foreach (var other in taken)
+                    if (other.box.Overlaps(box)) errors.Add($"Prop {p.Name} overlaps {other.name}");
+                taken.Add((p.Name, box));
+            }
+
+            foreach (Marker m in MansionProps.Markers)
+            {
+                float y = MansionGeometry.SurfaceY(m.Room, m.X, m.Z);
+                bool circle = m.Name.Contains("Circle");
+                float radius = m.Name == "MagicCircle" ? MansionProps.MagicCircleRadius : circle ? MansionProps.SideCircleRadius : 0.05f;
+                if (circle) y = MansionLayout.Find(m.Room).BaseY;
+                var box = new Box3(m.X - radius, y + 0.03f, m.Z - radius, m.X + radius, y + 0.2f, m.Z + radius);
+                if (!Inside(m.Room, box)) errors.Add($"Marker {m.Name} is not inside {m.Room}");
+                if (solids.Exists(s => s.Overlaps(box))) errors.Add($"Marker {m.Name} is not free (furniture or stairs)");
+                foreach (var other in taken)
+                    if (other.box.Overlaps(box)) errors.Add($"Marker {m.Name} is covered by prop {other.name}");
+            }
+
+            foreach (float[] s in MansionLayout.Spawns)
+            {
+                var box = new Box3(s[0] - 0.4f, 0.05f, s[1] - 0.4f, s[0] + 0.4f, 1.8f, s[1] + 0.4f);
+                if (!Inside("Hall", box) || solids.Exists(o => o.Overlaps(box)) || taken.Exists(o => o.box.Overlaps(box)))
+                    errors.Add($"Spawn ({s[0]}, {s[1]}) is not free");
+            }
+        }
+
+        private static bool Inside(string roomName, Box3 box)
+        {
+            Room r = MansionLayout.Find(roomName);
+            const float t = MansionLayout.WallHalf - 0.001f;
+            return box.X0 >= r.X0 + t && box.X1 <= r.X1 - t && box.Z0 >= r.Z0 + t && box.Z1 <= r.Z1 - t && box.Y0 >= r.BaseY - 0.001f && box.Y1 <= r.TopY;
+        }
+
+        private static void CheckCounts(List<string> errors)
+        {
+            int heavy = 0;
+            var names = new HashSet<string>();
+            foreach (Prop p in MansionProps.Props)
+            {
+                if (p.Kind.Heavy) heavy++;
+                if (!names.Add(p.Name)) errors.Add("Duplicate prop name " + p.Name);
+            }
+
+            if (MansionProps.Props.Length < 35 || MansionProps.Props.Length > 45 || heavy < 7) errors.Add($"Prop counts: {MansionProps.Props.Length} total, {heavy} heavy");
+            if (MansionLayout.Spawns.Length < 8) errors.Add("Fewer than 8 spawn points");
+
+            var rooms = new HashSet<string>();
+            foreach (Marker m in MansionProps.Markers)
+                if (m.Name.StartsWith("SideCircle") && (m.Room == "Cellar" || !rooms.Add(m.Room))) errors.Add(m.Name + " needs its own non-cellar room");
+            int shadows = 0;
+            foreach (Lamp l in MansionLighting.Lamps)
+                if (l.Shadows) shadows++;
+            if (shadows > 4) errors.Add("More than 4 shadow lights");
+        }
+    }
+}

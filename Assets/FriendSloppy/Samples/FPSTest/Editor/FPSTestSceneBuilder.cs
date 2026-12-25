@@ -155,14 +155,20 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         }
 
         /// <summary>Builds everything and returns a short multi-line report. Never shows dialogs.</summary>
-        public static string Build()
+        public static string Build() => BuildPlayableScene(ScenePath, "FPS test", BuildScene);
+
+        /// <summary>
+        /// The shared shell of a playable online scene, also used by other sample maps: player prefab, then buildMap
+        /// (gets the prefab, creates level, lights, camera and spawn points, returns the camera), then network, voice and UI.
+        /// </summary>
+        public static string BuildPlayableScene(string scenePath, string title, Func<GameObject, Camera> buildMap)
         {
             Report.Clear();
             try
             {
                 foreach (Scene s in LoadedScenes())
                 {
-                    if (s.isDirty && s.path != ScenePath)
+                    if (s.isDirty && s.path != scenePath)
                     {
                         Report.Add($"ABORTED: scene '{(string.IsNullOrEmpty(s.path) ? "(untitled)" : s.path)}' has unsaved changes. Save it, then run again.");
                         return Join();
@@ -182,11 +188,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 BuildPlayerSettings();
                 ItemThrowSettings throwSettings = BuildThrowSettings();
                 GameObject playerPrefab = BuildPlayerPrefab(throwSettings);
-                BuildScene(playerPrefab);
+                FinishScene(playerPrefab, buildMap(playerPrefab), scenePath);
 
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();
-                Report.Insert(0, $"OK: FPS test built. Scene: {ScenePath}");
+                Report.Insert(0, $"OK: {title} built. Scene: {scenePath}");
             }
             catch (Exception e)
             {
@@ -232,14 +238,14 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private const string FontDir = "Assets/FriendSloppy/Art/Fonts/";
 
         // Toon shader copied from the team project (Art/Shaders); falls back to URP Lit when it is missing or not compiled.
-        private static Shader LitShader() => Shader.Find("Roystan/ToonURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        public static Shader LitShader() => Shader.Find("Roystan/ToonURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
 
         private static TMP_FontAsset LoadFont(string name) => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(FontDir + name + " SDF.asset");
 
         internal static Material MakeMaterial(string name, Color color) =>
             SaveMaterial(GeneratedDir + "/Materials/" + name + ".mat", LitShader(), color);
 
-        private static Material SaveMaterial(string path, Shader shader, Color color)
+        public static Material SaveMaterial(string path, Shader shader, Color color)
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
@@ -542,15 +548,13 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
         // ------------------------------------------------------------------ scene
 
-        private static void BuildScene(GameObject playerPrefab)
+        private static Camera BuildScene(GameObject playerPrefab)
         {
-            Scene scene = SceneManager.GetActiveScene();
-
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.55f, 0.58f, 0.62f);
 
             BuildLight();
-            Camera cam = BuildCamera();
+            Camera cam = BuildCamera(new Vector3(0f, 2f, SpawnZ - 2f), new Color(0.55f, 0.75f, 0.95f));
             BuildLevel();
             BuildSpawnPoints();
             BuildCrates();
@@ -567,6 +571,12 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                     MakeMaterial("RadioBody", new Color(0.8f, 0.25f, 0.2f)), MakeMaterial("RadioTrim", new Color(0.15f, 0.15f, 0.17f)));
             BuildModules();
             BuildBathroom(playerPrefab.GetComponent<PlayerCosmetics>().Catalog);
+            return cam;
+        }
+
+        private static void FinishScene(GameObject playerPrefab, Camera cam, string scenePath)
+        {
+            Scene scene = SceneManager.GetActiveScene();
             BuildNetworkManager(playerPrefab);
             BuildSessionManagers();
             BuildVoice(cam);
@@ -578,11 +588,11 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
             ApplyGrabSwitches();
             DetachItems();
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorSceneManager.SaveScene(scene, scenePath);
             AssignSceneIds();
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            AddToBuildSettings();
-            Report.Add("Scene: " + ScenePath + " (open; press Play, click Host)");
+            EditorSceneManager.SaveScene(scene, scenePath);
+            AddToBuildSettings(scenePath);
+            Report.Add("Scene: " + scenePath + " (open; press Play, click Host)");
         }
 
         /// <summary>The rooms' optional modules and the room reset, each behind its switch.</summary>
@@ -808,15 +818,15 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             go.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
         }
 
-        private static Camera BuildCamera()
+        public static Camera BuildCamera(Vector3 position, Color background)
         {
             var go = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = go.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.55f, 0.75f, 0.95f);
+            cam.backgroundColor = background;
             cam.nearClipPlane = 0.05f;
             go.AddComponent<AudioListener>();
-            go.transform.SetPositionAndRotation(new Vector3(0f, 2f, SpawnZ - 2f), Quaternion.identity);
+            go.transform.SetPositionAndRotation(position, Quaternion.identity);
             return cam;
         }
 
@@ -968,16 +978,22 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 go.transform.localScale = def.size;
                 go.GetComponent<MeshRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(GeneratedDir + "/Materials/Carry" + def.name.Replace(" ", "") + ".mat");
 
-                go.AddComponent<NetworkIdentity>();
-                var rb = go.AddComponent<Rigidbody>();
-                rb.mass = def.mass;
-                var nt = go.AddComponent<NetworkTransformUnreliable>();
-                nt.target = go.transform;
-                nt.syncDirection = SyncDirection.ServerToClient;
-                go.AddComponent<Grabbable>();
-                go.AddComponent<FriendSloppy.Features.ItemSounds.PropImpactSound>();
+                AddCarryProp(go, def.mass);
             }
             Report.Add("Props: " + CarryProps.Length + " co-op carry props (1/5/20/120 kg) at z=" + CarryPropsZ);
+        }
+
+        /// <summary>Makes an object with a collider a networked prop that players grab and drag.</summary>
+        public static void AddCarryProp(GameObject go, float mass)
+        {
+            go.AddComponent<NetworkIdentity>();
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = mass;
+            var nt = go.AddComponent<NetworkTransformUnreliable>();
+            nt.target = go.transform;
+            nt.syncDirection = SyncDirection.ServerToClient;
+            go.AddComponent<Grabbable>();
+            go.AddComponent<FriendSloppy.Features.ItemSounds.PropImpactSound>();
         }
 
         /// <summary>
@@ -1047,9 +1063,6 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             const float radius = 0.2f;
             var go = new GameObject("HandBall");
             go.transform.position = new Vector3(3f, radius + 0.01f, -6f);
-            go.AddComponent<NetworkIdentity>();
-            var rb = go.AddComponent<Rigidbody>();
-            rb.mass = 1f;
             go.AddComponent<SphereCollider>().radius = radius;
             GameObject model = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             model.name = "Model";
@@ -1057,13 +1070,23 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             model.transform.SetParent(go.transform, false);
             model.transform.localScale = Vector3.one * radius * 2f;
             model.GetComponent<MeshRenderer>().sharedMaterial = _ballMat;
+            // gripPoint just outside the ball: it rests up and in front of the hand
+            AddHandItem(go, 1f, "Ball", new Vector3(-0.07f, -0.13f, -0.2f));
+        }
+
+        /// <summary>Makes an object with a collider a networked hand item (pick up, pockets, throw).</summary>
+        public static void AddHandItem(GameObject go, float mass, string displayName, Vector3 gripPoint)
+        {
+            go.AddComponent<NetworkIdentity>();
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = mass;
             var nrb = go.AddComponent<NetworkRigidbodyUnreliable>(); // Item switches it off while in the hand
             nrb.target = go.transform;
             // AddComponent defaults a NetworkTransform to ClientToServer: the host is then not the owner and Mirror forces the Rigidbody kinematic every FixedUpdate (thrown ball froze mid-air). The server simulates items.
             nrb.syncDirection = SyncDirection.ServerToClient;
             var item = go.AddComponent<Item>();
-            item.gripPoint = new Vector3(-0.07f, -0.13f, -0.2f); // just outside the ball: it rests up and in front of the hand
-            SetString(item, "interactableName", "Ball");
+            item.gripPoint = gripPoint;
+            SetString(item, "interactableName", displayName);
             SetString(item, "tooltipMessage", "[E] Pick Up");
             // Item sounds: all slots left empty (silent) because the project has no FMOD events / SoundLibrary yet.
             // Later: create Resources/SoundLibrary, add entries, then pick them in the ItemSounds dropdowns.
@@ -1189,12 +1212,12 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             Report.Add($"Scene NetworkIdentity objects: {count}");
         }
 
-        private static void AddToBuildSettings()
+        private static void AddToBuildSettings(string scenePath)
         {
             List<EditorBuildSettingsScene> scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
-            if (scenes.Exists(s => s.path == ScenePath)) return;
+            if (scenes.Exists(s => s.path == scenePath)) return;
 
-            scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
+            scenes.Add(new EditorBuildSettingsScene(scenePath, true));
             EditorBuildSettings.scenes = scenes.ToArray();
             Report.Add("Added scene to Build Settings");
         }
@@ -1245,7 +1268,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             throw new InvalidOperationException("No free user layer for '" + name + "'.");
         }
 
-        private static void EnsureFolder(string path)
+        public static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
 

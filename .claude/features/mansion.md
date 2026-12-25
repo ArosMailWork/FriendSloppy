@@ -1,0 +1,46 @@
+# Mansion map
+
+`Assets/FriendSloppy/Samples/Mansion` (asmdef `FriendSloppy.Samples.Mansion.Editor`): editor builder for the interior-only
+low poly mansion. Menu `Tools/FriendSloppy/Build Mansion Scene`; batch `-executeMethod
+FriendSloppy.Samples.Mansion.Editor.MansionSceneBuilder.BuildBatch`. Output `Samples/Mansion/Generated/Mansion.unity`
+(+ materials), added to Build Settings. Player prefab, network, voice, UI and menus come from
+`FPSTestSceneBuilder.BuildPlayableScene` (shared with the FPS test; the prefab lives in `FPSTest/Generated`).
+It does not reference Ritual or Expedition.
+
+## Files (all in `Editor/`)
+`MansionLayout` rooms, doors, stairs, gallery, rails, spawns | `MansionFurniture` static pieces | `MansionProps` prop
+looks, props, markers | `MansionLighting` lamps (`Brightness` = global knob) | `MansionGeometry` + `MansionChecks`
+pure maths and data checks (also `Tests/MansionLayoutTests`) | `MansionSceneBuilder(.Contents)` turns data into objects.
+
+## Rooms (x from..to, z from..to; level height 3.5 m)
+| Level | Room | x | z | Theme |
+|---|---|---|---|---|
+| 0+1 | Hall (double height, fireplace, sofas, gallery, two grand flights) | -7..7 | 0..12 | wine red |
+| 0 | Dining | -16..-7 | 0..12 | green |
+| 0 | Library | 7..15 | 0..12 | navy |
+| 0 | Corridor | -16..15 | 12..15 | beige / red floor |
+| 0 | Kitchen | -16..-6 | 15..23 | butter yellow |
+| 0 | Laundry | 1..9 | 15..22 | pale blue |
+| -1+0 | StairsEast / StairsWest | -2..1 / -6..-3 | 15..25 | grey |
+| -1 | CellarCorridor | -8..8 | 25..28 | mossy stone |
+| -1 | Cellar (10x10, empty middle) | -6..4 | 28..38 | brick brown |
+| 1 | Bedroom1 / Bathroom | -14..-7 | 0..6 / 6..12 | plum / mint |
+| 1 | Bedroom2 / Trophy (piano, cups) | 7..14 | 0..6 / 6..12 | terracotta / mustard |
+
+Routes: two hall doors to the corridor, two grand flights, two basement stairs (corridor and kitchen), two cellar doors,
+a door between each pair of upper rooms.
+
+## Markers (root `Markers`)
+`MagicCircle`, `SideCircle_1..6`, `Chalk_1..3`, `Candle_1..12`. Circles sit at floor height; chalk and candles at the
+top of the furniture under them. No `HudRoot`.
+
+## How to
+- Add a room: a `Room` row in `MansionLayout` next to an existing one (shared edge) + a `Door` row. Add a `Lamp`.
+  Walls, floor, ceiling and door holes are generated; each room owns a 0.1 m wall, so colours stay per room.
+- Add furniture: a `Piece` row. Add a prop: a `Prop` row (existing `PropKind`, or a new one made of `Part`s).
+  Heavy kinds are dragged (`Grabbable`), the rest are hand items. Height is taken from the furniture underneath.
+- Then run the checks (Test Runner, EditMode). The builder also refuses to build while they report problems.
+
+## Limits
+Not yet run in Unity: look, light levels, stair feel and carrying through the stairwells need a play test.
+Fall respawn's kill height is -5; the basement floor is -3.5.

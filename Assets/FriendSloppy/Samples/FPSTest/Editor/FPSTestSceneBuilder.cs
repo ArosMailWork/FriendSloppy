@@ -463,7 +463,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
         private static PhysicsMaterial BuildSlipperyMaterial()
         {
-            string path = GeneratedDir + "/Materials/PlayerSlippery.physicsMaterial";
+            string path = GeneratedDir + "/Materials/PlayerSlippery.physicMaterial"; // Unity only knows this extension
             var m = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
             if (m == null)
             {

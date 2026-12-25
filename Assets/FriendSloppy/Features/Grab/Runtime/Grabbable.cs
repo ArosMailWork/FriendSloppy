@@ -30,7 +30,7 @@ namespace FriendSloppy.Features.Grab
         [SerializeField] private float maxGrabRange = 6f;
         [Tooltip("How many players may hold this prop at once.")]
         [SerializeField] private int maxHolders = 4;
-        [Tooltip("Hold distance in meters in front of the camera. 0 = use the grabber's default (distance where the ray hit).")]
+        [Tooltip("Hold distance in meters in front of the camera. 0 = use the grabber's default.")]
         [SerializeField] private float holdDistanceOverride;
 
         [Header("Strength (server)")]

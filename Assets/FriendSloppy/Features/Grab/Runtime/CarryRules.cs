@@ -8,6 +8,13 @@ namespace FriendSloppy.Features.Grab
         public static bool IsTooHeavy(float mass, int holders, float holderStrength) => holders > 0 && mass > holders * holderStrength;
 
         /// <summary>
+        /// How far in front of the camera a prop is held: preferred, but far enough that a prop of this radius stays clearance
+        /// away from the camera, up to max.
+        /// </summary>
+        public static float HoldDistance(float preferred, float propRadius, float clearance, float max) =>
+            Mathf.Max(preferred, Mathf.Min(propRadius + clearance, max));
+
+        /// <summary>
         /// Movement speed multiplier of one holder: 1 while its share of the mass is at most freeKg, speedAtFull at its full strength
         /// (and beyond), a smooth curve between.
         /// </summary>

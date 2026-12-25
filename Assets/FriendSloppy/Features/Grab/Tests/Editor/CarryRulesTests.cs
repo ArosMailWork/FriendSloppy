@@ -10,6 +10,14 @@ namespace FriendSloppy.Features.Grab.Tests
         private static float Speed(float mass, int holders, float strength = 45f) => CarryRules.SpeedMultiplier(mass, holders, strength, 5f, 0.35f);
 
         [Test]
+        public void HoldDistanceIsFixedUntilThePropWouldReachTheCamera()
+        {
+            Assert.AreEqual(2f, CarryRules.HoldDistance(2f, 0.2f, 0.6f, 3.5f));
+            Assert.AreEqual(2.6f, CarryRules.HoldDistance(2f, 2f, 0.6f, 3.5f), 1e-4f);
+            Assert.AreEqual(3.5f, CarryRules.HoldDistance(2f, 10f, 0.6f, 3.5f));
+        }
+
+        [Test]
         public void LightLoadDoesNotSlow()
         {
             Assert.AreEqual(1f, Speed(1f, 1));

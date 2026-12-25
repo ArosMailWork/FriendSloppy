@@ -37,6 +37,8 @@ namespace FriendSloppy.Features.Ritual
         public float impactQuietSeconds = 3f;
         [Tooltip("A prop never drops below this percent of its start value.")]
         public int manaFloorPercent = 20;
+        [Tooltip("How far (meters) from the camera looking at a prop shows its mana.")]
+        public float manaLookRange = 6f;
         [Tooltip("Seconds the red loss number stays on screen.")]
         public float lossFlashSeconds = 1.5f;
         [Tooltip("Seconds the burn effect lasts.")]

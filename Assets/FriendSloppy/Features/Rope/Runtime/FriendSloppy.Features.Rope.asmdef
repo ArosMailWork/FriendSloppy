@@ -1,0 +1,15 @@
+{
+    "name": "FriendSloppy.Features.Rope",
+    "rootNamespace": "FriendSloppy.Features.Rope",
+    "references": [
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Input",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.Grab",
+        "Mirror",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "autoReferenced": true
+}

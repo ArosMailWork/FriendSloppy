@@ -33,6 +33,7 @@ namespace FriendSloppy.Features.MagicStones
         private int _textUses = -1;
 
         public override bool IsOut => _state != SwapState.Held;
+        public override int ShopPrice => Settings.swapPrice;
 
         public override void OnStartServer()
         {
@@ -40,9 +41,9 @@ namespace FriendSloppy.Features.MagicStones
             _uses = Settings.swapDurability;
         }
 
-        public override void ServerSave(ref SavedStone saved) => saved.uses = _uses;
+        public override void ServerSave(ref SavedItem saved) => saved.uses = _uses;
 
-        public override void ServerLoad(SavedStone saved) => _uses = saved.uses;
+        public override void ServerLoad(SavedItem saved) => _uses = saved.uses;
 
         /// <summary>Back into the slot, free.</summary>
         public override void ServerRecall()
@@ -169,6 +170,12 @@ namespace FriendSloppy.Features.MagicStones
                 LetGoOfProps(user.netId);
                 LetGoOfProps(target.netId);
                 Vector3 userSpot = user.transform.position, targetSpot = target.transform.position;
+                if (IsTied(target)) // lying: its pivot is low, stand the user on the floor under it
+                {
+                    float pivot = userSpot.y - user.GetComponent<CapsuleCollider>().bounds.min.y;
+                    targetSpot.y = target.GetComponent<CapsuleCollider>().bounds.min.y + pivot + FitSkin;
+                }
+
                 bool userCrouched = user.GetComponent<PlayerController>().IsCrouched;
                 bool targetCrouched = target.GetComponent<PlayerController>().IsCrouched;
                 ServerMove(user, targetSpot, targetCrouched);
@@ -213,10 +220,13 @@ namespace FriendSloppy.Features.MagicStones
             };
         }
 
-        // Not staggered, not locked, not carried, not carrying a body.
+        private static bool IsTied(NetworkIdentity player) => player.TryGetComponent(out ITieable tie) && tie.IsTied;
+
+        // Not staggered (unless tied), not locked, not carried, not carrying a body.
         private static bool IsFree(NetworkIdentity player)
         {
-            if (player.GetComponent<PlayerStagger>().IsStaggered || player.GetComponent<PlayerController>().IsLocked) return false;
+            if ((player.GetComponent<PlayerStagger>().IsStaggered && !IsTied(player)) || player.GetComponent<PlayerController>().IsLocked)
+                return false;
             if (player.TryGetComponent(out Grabbable self) && self.IsHeld) return false;
 
             foreach (NetworkIdentity other in NetworkServer.spawned.Values)
@@ -241,7 +251,8 @@ namespace FriendSloppy.Features.MagicStones
             body.Teleport(position, true);
             player.transform.position = position;
             if (player.TryGetComponent(out NetworkTransformBase sync)) sync.ServerTeleport(position, body.rotation);
-            TargetMove(player.connectionToClient, player, position, crouched);
+            // A tied body is simulated here, its owner only follows.
+            if (!player.GetComponent<PlayerStagger>().IsStaggered) TargetMove(player.connectionToClient, player, position, crouched);
         }
 
         [TargetRpc]

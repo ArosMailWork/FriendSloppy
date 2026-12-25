@@ -176,6 +176,8 @@ namespace FriendSloppy.Features.Grab
         {
             if (!carryWithInteract || !enabled || !AimAtGrabbable(out Grabbable prop, out RaycastHit hit)) return;
             if (hit.distance > carryRange || prop.IsHeld || !prop.TryGetComponent(out IStaggerable _)) return;
+            ICarryVeto veto = _context.Get<ICarryVeto>();
+            if (veto != null && veto.BlocksCarry(prop.gameObject)) return;
             Request(prop, hit, carry: true);
         }
 

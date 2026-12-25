@@ -2,7 +2,7 @@
     "name": "FriendSloppy.Features.MagicStones.Tests",
     "rootNamespace": "FriendSloppy.Features.MagicStones.Tests",
     "references": [
-        "FriendSloppy.Features.MagicStones",
+        "FriendSloppy.Features.MagicStones", "FriendSloppy.Features.HandItems",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

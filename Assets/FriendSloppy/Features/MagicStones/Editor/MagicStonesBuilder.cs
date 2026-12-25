@@ -1,5 +1,7 @@
 // MagicStones feature: builds the stone prefabs and materials (primitives, toon shader), the StoneCatalog, the stone stand and
 // the scanner gates of the open scene. Extend: add a look + an AddX method and list the prefab in BuildCatalog.
+using FriendSloppy.Features.HandItems;
+using System.Linq;
 using System.Collections.Generic;
 using System.IO;
 using Mirror;
@@ -31,9 +33,9 @@ namespace FriendSloppy.Features.MagicStones.Editor
 
         /// <summary>The prefabs the server can spawn at runtime (starting gift, stand, scene change). Every build that should
         /// have them calls this once.</summary>
-        public static StoneCatalog BuildCatalog()
+        public static StoneCatalog BuildCatalog(params Item[] extra)
         {
-            MagicStone[] stones =
+            var items = new List<Item>
             {
                 SwapPrefab().GetComponent<MagicStone>(),
                 HypnosisPrefab().GetComponent<MagicStone>()
@@ -49,7 +51,10 @@ namespace FriendSloppy.Features.MagicStones.Editor
                 AssetDatabase.CreateAsset(catalog, path);
             }
 
-            catalog.stones = stones;
+            // Other modules' travelling items stay, whatever order the builders run in.
+            if (catalog.items != null) items.AddRange(catalog.items.Where(item => item && !(item is MagicStone)));
+            items.AddRange(extra);
+            catalog.items = items.Distinct().ToArray();
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssets();
             return catalog;
@@ -57,20 +62,27 @@ namespace FriendSloppy.Features.MagicStones.Editor
 
         /// <summary>A small counter on the floor point `position` with one display per stone, facing its local +Z. Needs a
         /// TeamShop in the scene. Scene ids are assigned by the caller.</summary>
-        public static GameObject AddStoneStand(Vector3 position, Quaternion rotation, Material wood, TMP_FontAsset font)
+        public static GameObject AddStoneStand(Vector3 position, Quaternion rotation, Material wood, TMP_FontAsset font,
+            params (Item prefab, string name, System.Action<Transform> look)[] extra)
         {
             StoneCatalog catalog = BuildCatalog();
             var root = new GameObject("StoneStand"); // no NetworkIdentity: the displays have their own
             root.transform.SetPositionAndRotation(position, rotation);
-            Shape(root.transform, "Counter", PrimitiveType.Cube, new Vector3(0f, 0.4f, 0f), new Vector3(1.2f, 0.8f, 0.45f), wood, Vector3.zero)
+            Shape(root.transform, "Counter", PrimitiveType.Cube, new Vector3(0f, 0.4f, 0f), new Vector3(1.2f + 0.45f * extra.Length, 0.8f, 0.45f), wood, Vector3.zero)
                 .gameObject.AddComponent<BoxCollider>();
 
-            Display(root.transform, -0.3f, catalog.stones[0], "Swap stone", SwapLook, wood, font);
-            Display(root.transform, 0.3f, catalog.stones[1], "Hypnosis stone", HypnosisLook, wood, font);
+            var goods = new List<(Item prefab, string name, System.Action<Transform> look)>
+            {
+                (catalog.items[0], "Swap stone", SwapLook),
+                (catalog.items[1], "Hypnosis stone", HypnosisLook)
+            };
+            goods.AddRange(extra);
+            for (int i = 0; i < goods.Count; i++)
+                Display(root.transform, (i - (goods.Count - 1) * 0.5f) * 0.5f, goods[i].prefab, goods[i].name, goods[i].look, wood, font);
             return root;
         }
 
-        private static void Display(Transform stand, float x, MagicStone stone, string name, System.Action<Transform> look,
+        private static void Display(Transform stand, float x, Item stone, string name, System.Action<Transform> look,
             Material wood, TMP_FontAsset font)
         {
             var go = new GameObject(name + " display");
@@ -99,7 +111,6 @@ namespace FriendSloppy.Features.MagicStones.Editor
             label.rectTransform.localRotation = Quaternion.Euler(0f, 180f, 0f); // readable from local +Z
 
             var serialized = new SerializedObject(go.AddComponent<StoneDisplay>());
-            serialized.FindProperty("settings").objectReferenceValue = Settings();
             serialized.FindProperty("stone").objectReferenceValue = stone;
             serialized.FindProperty("stoneName").stringValue = name;
             serialized.FindProperty("label").objectReferenceValue = label;

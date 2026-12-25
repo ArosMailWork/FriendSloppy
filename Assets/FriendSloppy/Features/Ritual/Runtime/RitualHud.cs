@@ -32,8 +32,19 @@ namespace FriendSloppy.Features.Ritual
             bool running = manager && manager.Running;
             panel.SetActive(running);
             bool ready = running && manager.Ready;
-            readyText.gameObject.SetActive(ready);
-            if (ready)
+            bool sacrifice = running && manager.Stage == RitualStage.Sacrifice;
+            readyText.gameObject.SetActive(ready || sacrifice);
+            if (sacrifice)
+            {
+                int left = manager.SacrificesLeft;
+                string text = $"Bring {left} living {(left == 1 ? "being" : "beings")} to the circle";
+                float self = SacrificablePlayer.LocalProgress;
+                if (self > 0f) text += $"\nSacrificing yourself... {Mathf.RoundToInt(self * 100f)}%";
+                else if (SacrificablePlayer.LocalCanOffer) text += "\nHold [E] to sacrifice yourself";
+                readyText.text = text;
+                readyText.color = manager.Settings.sacrificeColor;
+            }
+            else if (ready)
             {
                 float held = ManaCircleFinish.LocalProgress;
                 string action = held > 0f ? $"Finishing... {Mathf.RoundToInt(held * 100f)}%" : "Ready! Hold [E] at the mana circle to finish";
@@ -48,7 +59,7 @@ namespace FriendSloppy.Features.Ritual
                 timerText.text = RitualRules.FormatTime(left);
                 timerText.color = left <= settings.warningSeconds ? settings.warningColor : settings.timerColor;
                 manaText.text = $"Mana {manager.Mana} / {manager.ManaQuota}";
-                sidesText.text = $"Side circles {manager.SideCirclesDone} / {manager.SideCirclesTotal}";
+                sidesText.text = $"Side circles {manager.SideCirclesDone} / {manager.SideCirclesTotal}\nSacrifices needed: {manager.SacrificesLeft}";
             }
             else if (_wasRunning && manager)
             {

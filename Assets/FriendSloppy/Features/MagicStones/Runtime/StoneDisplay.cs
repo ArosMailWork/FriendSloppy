@@ -15,12 +15,11 @@ namespace FriendSloppy.Features.MagicStones
         private const float DropAhead = 0.7f;   // a stone without a slot drops this far in front of the buyer (m)
         private const float DropHeight = 0.4f;
 
-        [SerializeField] private MagicSettings settings;
-        [SerializeField] private MagicStone stone;  // the prefab sold here
+        [SerializeField] private Item stone;  // the prefab sold here (an ITravellingItem)
         [SerializeField] private string stoneName;
         [SerializeField] private TMP_Text label;
 
-        private int Price => stone is SwapStone ? MagicSettings.Or(settings).swapPrice : MagicSettings.Or(settings).hypnosisPrice;
+        private int Price => stone is ITravellingItem item ? item.ShopPrice : 0;
 
         public override bool ClicksOnPress => true;
 
@@ -49,7 +48,7 @@ namespace FriendSloppy.Features.MagicStones
             int slot = inventory.EmptySlot;
             Transform buyer = inventory.transform;
             Vector3 front = buyer.position + buyer.forward * DropAhead + Vector3.up * DropHeight;
-            MagicStone bought = StonePersistence.ServerSpawn(catalog.KindOf(stone), slot >= 0 ? buyer.position : front);
+            Item bought = StonePersistence.ServerSpawn(catalog.KindOf(stone), slot >= 0 ? buyer.position : front);
             if (bought && slot >= 0) bought.ServerGiveTo(inventory, slot);
         }
 

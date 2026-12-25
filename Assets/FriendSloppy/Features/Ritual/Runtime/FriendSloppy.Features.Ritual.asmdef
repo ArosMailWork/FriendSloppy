@@ -3,6 +3,7 @@
     "rootNamespace": "FriendSloppy.Features.Ritual",
     "references": [
         "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Input",
         "FriendSloppy.Audio",
         "FriendSloppy.Features.Interact",
         "FriendSloppy.Features.HandItems",

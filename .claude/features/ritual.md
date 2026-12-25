@@ -5,7 +5,10 @@ Uses Interact, HandItems, Grab, PlayerFeatures. Rules of one round only: no map,
 
 ## Rules
 - Server `RitualManager.ServerBegin(manaQuota, sideCircleCount)`: picks 1..3 (and at most the spots present) `SideCircle`s at random, 300 s clock.
-- Mana >= quota AND all chosen circles complete = **ready to finish**; the round goes on so players can collect more. Hold E 2 s on the main circle = success. Time out = failure, ready or not. Spending mana below the quota removes "ready". `ServerFinished(bool)` once per round.
+- Order: mana >= quota AND all chosen circles complete -> **sacrifice stage** -> all living sacrifices given = **ready to finish**; the round goes on so players can collect more. Hold E 2 s on the main circle = success. Time out = failure, ready or not. Spending mana below the quota pauses the stage (sacrifices given stay counted). `ServerFinished(bool)` once per round.
+- **Living sacrifices:** 1..3 per round (`sacrificesMin/Max`), synced, on the HUD from the start. Only in the sacrifice stage the circle (tinted `sacrificeColor`) takes an `ISacrificable` that lies knocked out or tied inside, held by nobody, for 1 s: wanderer (+15 mana, burns and disappears) or player (+25 mana, `ServerPlayerSacrificed`, nothing else happens to the player). Never the hunter or dummies.
+- **Self-sacrifice:** a free player standing in the circle during the stage holds E 3 s (not while carrying, aiming at a body or at anything usable; a key already held does not count).
+- **Lost** also when no connected player can act (`PlayerActivity.CanAct`: cuffed or sacrificed; tied does not count). If the last one who can act is the last sacrifice needed, the round succeeds at once.
 - `ManaCircle` burns unheld `Grabbable`s inside its box/radius, only while a round runs. Hand items (`Item`, so also chalk and candles) are never burnt, nor players or staggered bodies/dummies; each object once. Mana = `ManaValue.Current`, else round(mass x 2) clamped 1..100.
 - Impacts (server): a hit faster than `impactMinSpeed` (3.5 m/s, along the contact normal) takes `impactLossPerSpeed` (6 %) of the start value per extra m/s, at least 1; never below 20 % of the start value (rounded up, at least 1). `impactCooldown` 0.5 s, nothing in the first `impactQuietSeconds` (3 s) after spawn. The hit sound is the prop's `PropImpactSound`.
 - Surplus = mana - quota. On success it is worth `moneyPerSurplusMana` (5) team money each; Ritual only reports it (`SurplusMoney`), the map pays.
@@ -16,13 +19,14 @@ Uses Interact, HandItems, Grab, PlayerFeatures. Rules of one round only: no map,
 ## Public API
 | Type | Members |
 |---|---|
-| `RitualManager` | `[Server] ServerBegin(int, int)`, `[Server] ServerAddMana(int)`, `[Server] bool ServerTrySpendMana(int)` (false: no round or not enough), `[Server] bool ServerTryFinish()`, `[Server] ServerFail()` (lose the running round at once; see [handcuffs.md](handcuffs.md)), `static event Action<bool> ServerFinished`, `static Instance`, `Mana`, `ManaQuota`, `Ready`, `Surplus`, `SurplusMoney`, `EndTime` (NetworkTime.time), `TimeLeft`, `Running`, `Succeeded`, `SideCirclesDone`, `SideCirclesTotal`, `Settings` |
+| `RitualManager` | `[Server] ServerBegin(int, int)`, `[Server] ServerAddMana(int)`, `[Server] bool ServerTrySpendMana(int)` (false: no round or not enough), `[Server] bool ServerTryFinish()`, `[Server] ServerFail()` (lose the running round at once), `[Server] bool ServerTrySacrifice(ISacrificable)`, `Stage`, `SacrificesNeeded`, `SacrificesLeft`, `static event Action<bool> ServerFinished`, `static Instance`, `Mana`, `ManaQuota`, `Ready`, `Surplus`, `SurplusMoney`, `EndTime` (NetworkTime.time), `TimeLeft`, `Running`, `Succeeded`, `SideCirclesDone`, `SideCirclesTotal`, `Settings` |
 | `ManaValue : NetworkBehaviour` | `mana` (start value), `Current`, `LastLoss`, `LastLossTime` |
+| `SacrificablePlayer` (player prefab) | `static event Action<NetworkIdentity> ServerPlayerSacrificed`, `IsSacrificed`, `[Server] ServerRestore()` (also called for everybody by `ServerBegin`) |
 | `SideCircle : InteractableBase` | `IsActive`, `DrawProgress`, `IsDrawn`, `CandleCount`, `IsComplete`, `[Server] ServerSetActive(bool)` |
 | `RitualBuilder` (editor) | `AddManaCircle(pos, parent, network)`, `AddSideCircle(pos, parent, network)`, `AddChalk(pos, network)`, `AddCandle(pos, network)`, `AddManager(parent, network)`, `AddHud(canvas)` (optional args may be left out) |
 
 ## Files (`Runtime`)
-`RitualManager` (round), `RitualRules` (pure, tested), `RitualSettings` (all defaults), `ManaCircle` + `ManaValue` + `BurnEffect` (sound = `GameSfx.RitualBurn`, `ritual_burn.wav` from `make_sfx.py`), `ManaCircleFinish` (interactable on the main circle; its trigger collider is on only while ready), `SideCircle`, `RitualItem` -> `Chalk`, `Candle`, `RitualHud`, `ManaPropHud` (English text, no localisation).
+`RitualManager` (round), `RitualRules` (pure, tested), `RitualSettings` (all defaults), `ManaCircle` + `ManaValue` + `BurnEffect` (sound = `GameSfx.RitualBurn`, `ritual_burn.wav` from `make_sfx.py`), `ManaCircleFinish` (interactable on the main circle; its trigger collider is on only while ready), `SideCircle`, `SacrificablePlayer`, `RitualItem` -> `Chalk`, `Candle`, `RitualHud`, `ManaPropHud` (English text, no localisation).
 
 ## Wiring
 1. Editor builder calls `RitualBuilder.Add*` (asmdef reference to `FriendSloppy.Features.Ritual.Editor`). Prefabs, materials and `RitualSettings.asset` go to `Features/Ritual/Generated/`; prefabs are added to the scene's `NetworkManager.spawnPrefabs` (call after the NetworkManager exists). Save the scene afterwards (Mirror scene ids).

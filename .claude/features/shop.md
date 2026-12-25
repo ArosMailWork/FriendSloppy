@@ -41,3 +41,6 @@ With pedestals (batch mode, LAN): grab, drop and tap throw into the basket, buy;
 Delete the folder and the `ShopBuilder.Build` call + asmdef ref in the FPS test builder, rebuild.
 
 - Scene changes: wallet and unlocks of the running session are kept in statics (also with test money or `saveProgress` off) until the next host start.
+
+## Stand goods
+The stone stand also sells the rope (100). It sells any `ITravellingItem` prefab; extra goods are passed to `MagicStonesBuilder.AddStoneStand` (see [rope.md](rope.md)).

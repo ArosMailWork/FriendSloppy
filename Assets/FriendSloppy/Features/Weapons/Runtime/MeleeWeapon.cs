@@ -33,7 +33,7 @@ namespace FriendSloppy.Features.Weapons
         public float playerImpulse = 9f;
         [Tooltip("Extra upward velocity change for a staggerable target (m/s).")]
         public float upwardBias = 3f;
-        [Tooltip("How long the target tumbles (s). 0 = the target's own default.")]
+        [Tooltip("How long a target without its own knock-out time (IBatVictim) tumbles (s). 0 = the target's own default.")]
         public float staggerDuration = 2f;
         [Tooltip("Impulse (N*s) on a loose rigidbody: its new speed = impulse / mass, so heavy props move less. Keep below 35 or hit props can stagger players.")]
         public float propImpulse = 20f;
@@ -185,7 +185,9 @@ namespace FriendSloppy.Features.Weapons
                 if (staggerable != null)
                 {
                     if (!_hitTargets.Add(staggerable)) continue; // once per swing, however many colliders it has
-                    staggerable.ServerStagger(pushDir * playerImpulse + Vector3.up * upwardBias, staggerDuration);
+                    var victim = staggerable as IBatVictim;
+                    staggerable.ServerStagger(pushDir * playerImpulse + Vector3.up * upwardBias, victim?.KnockoutSeconds ?? staggerDuration);
+                    victim?.ServerHitBy(swinger.transform);
                     hitPlayer = true;
                 }
                 else

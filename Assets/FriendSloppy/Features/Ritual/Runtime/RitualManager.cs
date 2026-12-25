@@ -2,6 +2,8 @@
 // Extend: subscribe to ServerFinished for what happens after a round; goals live in RitualRules.Evaluate.
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using FriendSloppy.PlayerFeatures;
 using Mirror;
 using UnityEngine;
 
@@ -19,6 +21,11 @@ namespace FriendSloppy.Features.Ritual
         [SyncVar] private bool _succeeded;
         [SyncVar] private int _sidesDone;
         [SyncVar] private int _sidesTotal;
+        [SyncVar] private int _sacrificesNeeded;
+        [SyncVar] private int _sacrificesGiven;
+
+        private const float ActCheckInterval = 0.5f; // server: "is anybody left who can act?"
+        private float _nextActCheck;
 
         private readonly List<SideCircle> _sides = new List<SideCircle>(); // server: the circles of this round
 
@@ -38,7 +45,11 @@ namespace FriendSloppy.Features.Ritual
         public bool Succeeded => _succeeded;
         public int SideCirclesDone => _sidesDone;
         public int SideCirclesTotal => _sidesTotal;
-        /// <summary>The round can be finished now (quota reached, all circles complete).</summary>
+        public int SacrificesNeeded => _sacrificesNeeded;
+        public int SacrificesLeft => Math.Max(0, _sacrificesNeeded - _sacrificesGiven);
+        public RitualStage Stage =>
+            RitualRules.Stage(_mana, _manaQuota, _sidesDone, _sidesTotal, _sacrificesGiven, _sacrificesNeeded);
+        /// <summary>The round can be finished now (quota, circles and sacrifices done).</summary>
         public bool Ready => _running && _ready;
         public int Surplus => Math.Max(0, _mana - _manaQuota);
         /// <summary>Team money the surplus is worth; paid by whoever listens to ServerFinished.</summary>
@@ -87,6 +98,10 @@ namespace FriendSloppy.Features.Ritual
             _manaQuota = Mathf.Max(0, manaQuota);
             _sidesDone = 0;
             _sidesTotal = count;
+            _sacrificesGiven = 0;
+            _sacrificesNeeded = RitualRules.PickSacrifices(Settings.sacrificesMin, Settings.sacrificesMax, new System.Random());
+            foreach (NetworkConnectionToClient connection in NetworkServer.connections.Values)
+                if (connection.identity && connection.identity.TryGetComponent(out SacrificablePlayer player)) player.ServerRestore();
             _endTime = NetworkTime.time + Settings.durationSeconds;
             _succeeded = false;
             _ready = false;
@@ -108,6 +123,24 @@ namespace FriendSloppy.Features.Ritual
 
             _mana -= amount;
             RefreshReady();
+            return true;
+        }
+
+        /// <summary>Server: give a living being to the ritual (the caller checks that it may be taken). False = not the
+        /// sacrifice stage. If that left nobody able to press finish, the round succeeds at once.</summary>
+        [Server]
+        public bool ServerTrySacrifice(ISacrificable target)
+        {
+            if (!_running) return false;
+
+            RefreshReady();
+            if (Stage != RitualStage.Sacrifice) return false;
+
+            _sacrificesGiven++;
+            _mana += target.SacrificeMana;
+            target.ServerSacrifice();
+            RefreshReady();
+            if (_ready && !AnyoneCanAct()) End(true);
             return true;
         }
 
@@ -138,7 +171,15 @@ namespace FriendSloppy.Features.Ritual
 
             RefreshReady();
             if (RitualRules.Evaluate(_ready, false, _endTime - NetworkTime.time) == RitualOutcome.Failure) End(false);
+            else if (Time.time >= _nextActCheck)
+            {
+                _nextActCheck = Time.time + ActCheckInterval;
+                if (!AnyoneCanAct()) ServerFail();
+            }
         }
+
+        private static bool AnyoneCanAct() => RitualRules.AnyCanAct(NetworkServer.connections.Values.Select(c =>
+            !c.identity || PlayerActivity.CanAct(c.identity.gameObject)));
 
         // Server only.
         private void RefreshReady()
@@ -147,7 +188,7 @@ namespace FriendSloppy.Features.Ritual
             foreach (SideCircle side in _sides)
                 if (side && side.IsComplete) done++;
             _sidesDone = done;
-            _ready = RitualRules.IsReady(_mana, _manaQuota, done, _sidesTotal);
+            _ready = Stage == RitualStage.Ready;
         }
 
         private void End(bool success)

@@ -1,6 +1,7 @@
 // Ritual feature: hold E on the main circle to finish a ready round. Its trigger collider exists for the aim ray only while the
 // round is ready, so it never blocks props or aiming otherwise. Put next to ManaCircle (RitualBuilder.AddManaCircle does).
 using FriendSloppy.Features.Interact;
+using FriendSloppy.PlayerFeatures;
 using Mirror;
 using UnityEngine;
 
@@ -37,7 +38,8 @@ namespace FriendSloppy.Features.Ritual
         [Server]
         public override void ServerOnInteract(PlayerInteract playerInteract)
         {
-            if (RitualManager.Instance && IsPlayerInRange(playerInteract, transform.position, Settings.finishDistance))
+            if (RitualManager.Instance && IsPlayerInRange(playerInteract, transform.position, Settings.finishDistance)
+                && PlayerActivity.CanAct(playerInteract.gameObject))
                 RitualManager.Instance.ServerTryFinish();
         }
     }

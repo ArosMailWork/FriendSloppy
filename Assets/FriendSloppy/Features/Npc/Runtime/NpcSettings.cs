@@ -22,6 +22,12 @@ namespace FriendSloppy.Features.Npc
         public float acceleration = 20f;
         [Tooltip("Turning speed (degrees per second).")]
         public float turnSpeed = 360f;
+        [Tooltip("Seconds a bat hit knocks a wanderer out.")]
+        public float wandererKnockSeconds = 10f;
+        [Tooltip("Seconds a bat hit knocks the hunter out.")]
+        public float hunterKnockSeconds = 3f;
+        [Tooltip("Mana a sacrificed wanderer gives.")]
+        public int wandererSacrificeMana = 15;
         [Tooltip("Seconds staggered when the hit gives no duration.")]
         public float staggerSeconds = 3.5f;
         [Tooltip("Wait after the last grabber lets go before getting up.")]

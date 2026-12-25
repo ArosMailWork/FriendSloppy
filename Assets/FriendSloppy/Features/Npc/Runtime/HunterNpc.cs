@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace FriendSloppy.Features.Npc
 {
-    public class HunterNpc : NpcBody
+    public class HunterNpc : NpcBody, ITieRefuser
     {
         private const float ChaseNoiseInterval = 1f;
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
@@ -40,6 +40,8 @@ namespace FriendSloppy.Features.Npc
             base.OnStartClient();
             Glow();
         }
+
+        private Transform _attacker; // server
 
         protected override void Think()
         {
@@ -170,12 +172,12 @@ namespace FriendSloppy.Features.Npc
             return best;
         }
 
-        // Handcuffed players are left alone.
+        // Players who are out of the game (cuffed, sacrificed) are left alone.
         private static bool TryPlayer(NetworkConnectionToClient connection, out PlayerFeatureHost player)
         {
             player = null;
             return connection.identity && connection.identity.TryGetComponent(out player)
-                && !(player.TryGetComponent(out ICuffable cuffs) && cuffs.IsCuffed);
+                && PlayerActivity.CanAct(player.gameObject);
         }
 
         // Walls, furniture and props block the view; bodies (players, NPCs) do not.
@@ -214,8 +216,23 @@ namespace FriendSloppy.Features.Npc
             _heard = true;
         }
 
+        public override float KnockoutSeconds => settings.hunterKnockSeconds;
+        public string TieRefusal => "He cannot be tied";
+
+        public override void ServerHitBy(Transform attacker) => _attacker = attacker;
+
         protected override void OnGotUp()
         {
+            if (_attacker) // go for whoever hit him
+            {
+                _target = _attacker.position;
+                _attacker = null;
+                _lastSeen = Time.time;
+                _restUntil = 0f;
+                Enter(HunterState.Chase);
+                return;
+            }
+
             if (_state == HunterState.Rest) return;
             _target = transform.position;
             Enter(HunterState.Search);

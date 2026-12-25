@@ -95,5 +95,31 @@ namespace FriendSloppy.Features.Ritual.Tests
         [TestCase(0.1d, "00:01")]
         [TestCase(-3d, "00:00")]
         public void FormatTime(double seconds, string expected) => Assert.AreEqual(expected, RitualRules.FormatTime(seconds));
+
+        [Test]
+        public void SacrificeStageComesBetweenGatheringAndReady()
+        {
+            Assert.AreEqual(RitualStage.Gathering, RitualRules.Stage(9, 10, 1, 1, 0, 2), "no quota");
+            Assert.AreEqual(RitualStage.Gathering, RitualRules.Stage(10, 10, 0, 1, 0, 2), "circle open");
+            Assert.AreEqual(RitualStage.Sacrifice, RitualRules.Stage(10, 10, 1, 1, 1, 2));
+            Assert.AreEqual(RitualStage.Ready, RitualRules.Stage(10, 10, 1, 1, 2, 2));
+            Assert.AreEqual(RitualStage.Gathering, RitualRules.Stage(9, 10, 1, 1, 2, 2), "spent mana pauses the round");
+        }
+
+        [Test]
+        public void SacrificeCountStaysInRange()
+        {
+            var random = new System.Random(1);
+            for (int i = 0; i < 50; i++) Assert.That(RitualRules.PickSacrifices(1, 3, random), Is.InRange(1, 3));
+            Assert.AreEqual(2, RitualRules.PickSacrifices(2, 2, random));
+        }
+
+        [Test]
+        public void LostOnlyWhenNobodyCanAct()
+        {
+            Assert.IsTrue(RitualRules.AnyCanAct(new[] { false, true }));
+            Assert.IsFalse(RitualRules.AnyCanAct(new[] { false, false }));
+            Assert.IsTrue(RitualRules.AnyCanAct(new bool[0]), "nobody connected");
+        }
     }
 }

@@ -237,6 +237,7 @@ namespace FriendSloppy.Player
             // Free: look exactly where the input says (no physics lag). Ragdoll/locked: the view rides with the body.
             // Getting up: the difference between the old view and the look direction fades out, the mouse stays live.
             if (State == PlayerState.Free) ViewPoint.rotation = _gettingUp ? LookRotation * Quaternion.Slerp(_getUpViewOffset, Quaternion.identity, GetUpProgress(Time.time)) : LookRotation;
+            else if (TryGetComponent(out ITieable tie) && tie.IsTied) ViewPoint.rotation = LookRotation; // tied: free to look around
             else ViewPoint.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
 
             Camera cam = _host.Context.ViewCamera;

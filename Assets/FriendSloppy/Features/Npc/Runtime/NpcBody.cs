@@ -11,7 +11,7 @@ using UnityEngine.AI;
 namespace FriendSloppy.Features.Npc
 {
     [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider), typeof(NavMeshAgent))]
-    public abstract class NpcBody : NetworkBehaviour, IStaggerable, IGrabGate, ISwapTarget
+    public abstract class NpcBody : NetworkBehaviour, IStaggerable, IGrabGate, ISwapTarget, IBatVictim
     {
         private const float PassRadius = 2.5f; // things closer than this are checked for pass-through
 
@@ -20,6 +20,8 @@ namespace FriendSloppy.Features.Npc
         [SyncVar(hook = nameof(OnStaggeredChanged))] private bool _staggered;
 
         public bool IsStaggered => _staggered;
+        /// <summary>Server: somebody carries or drags the body.</summary>
+        protected bool IsHeld => _held;
         public bool CanBeGrabbed => _staggered;
         /// <summary>Server: standing on the NavMesh (not down, not getting up).</summary>
         public bool CanTeleport => !_staggered && !_righting && _agent && _agent.enabled && _agent.isOnNavMesh;
@@ -28,6 +30,7 @@ namespace FriendSloppy.Features.Npc
         private Rigidbody _rb;
         private CapsuleCollider _collider;
         private bool _held, _righting;
+        private ITieable _tie; // null = this kind cannot be tied
         private Quaternion _upright;
         private float _endTime, _lastHeldTime = float.NegativeInfinity, _nextThink;
         private Vector3 _lastGood; // last NavMesh point stood on
@@ -40,6 +43,7 @@ namespace FriendSloppy.Features.Npc
             _agent = GetComponent<NavMeshAgent>();
             _rb = GetComponent<Rigidbody>();
             _collider = GetComponent<CapsuleCollider>();
+            _tie = GetComponent<ITieable>();
         }
 
         public override void OnStartServer()
@@ -102,10 +106,27 @@ namespace FriendSloppy.Features.Npc
             return NpcNavMesh.Instance && NpcNavMesh.Instance.TryRandomPoint(_lastGood, away, minDistance, out point);
         }
 
-        // Swap stone (ISwapTarget): positions are the floor point under the capsule; the pivot is its lower sphere centre.
-        public bool CanSwap => CanTeleport;
-        public Vector3 SwapPosition => transform.position + Vector3.down * _collider.radius;
-        public void ServerSwapTo(Vector3 position) => ServerTeleport(position);
+        // Swap stone (ISwapTarget): positions are the floor point under the body. Standing, or lying tied.
+        public bool CanSwap => CanTeleport || (_tie != null && _tie.IsTied && !_held);
+        public Vector3 SwapPosition => new Vector3(transform.position.x, _collider.bounds.min.y, transform.position.z);
+
+        public void ServerSwapTo(Vector3 position)
+        {
+            if (!_staggered)
+            {
+                ServerTeleport(position);
+                return;
+            }
+
+            // A tied body stays down: move it as it lies.
+            Vector3 pivot = position + Vector3.up * (transform.position.y - _collider.bounds.min.y);
+            _rb.position = pivot;
+            transform.position = pivot;
+            _rb.linearVelocity = _rb.angularVelocity = Vector3.zero;
+            _lastGood = position;
+            _ground.Reset();
+            GetComponent<NetworkTransformBase>().ServerTeleport(pivot, transform.rotation);
+        }
 
         [Server]
         public void ServerTeleport(Vector3 position)
@@ -139,6 +160,10 @@ namespace FriendSloppy.Features.Npc
         }
 
         // ---- stagger ----
+
+        public virtual float KnockoutSeconds => settings.wandererKnockSeconds;
+
+        public virtual void ServerHitBy(Transform attacker) { }
 
         [Server]
         public void ServerStagger(Vector3 impulse, float duration)
@@ -189,6 +214,7 @@ namespace FriendSloppy.Features.Npc
             if (_staggered)
             {
                 if (_held) _lastHeldTime = Time.time;
+                if (_tie != null && _tie.IsTied) return;
                 if (!StaggerRecovery.CanGetUp(Time.time, _endTime, _held, _lastHeldTime, settings.releaseDelay, _ground.Seconds)) return;
 
                 _staggered = false; // grab gate closes now
@@ -217,6 +243,7 @@ namespace FriendSloppy.Features.Npc
 
             if (transform.position.y < settings.fallLimitY)
             {
+                _tie?.ServerUntie();
                 _staggered = _righting = false;
                 ApplyStaggered(false);
                 transform.SetPositionAndRotation(_lastGood + Vector3.up, Quaternion.identity);

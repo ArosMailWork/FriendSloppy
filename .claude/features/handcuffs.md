@@ -27,3 +27,6 @@ reject when `player.GetComponent<PlayerFeatureHost>().Context.IsActionBlocked`.
 
 ## Remove
 Delete the folder, the builder line + asmdef entry and `CuffsFailRitual` objects.
+
+## Out of action
+`PlayerHandcuffs` implements `IOutOfAction`; the ritual loses the round when nobody can act (see [ritual.md](ritual.md)). `ServerAllCuffed` and the `Handcuffs/Glue` asmdef were removed. Rope is independent of cuffs ([rope.md](rope.md)).

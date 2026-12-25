@@ -109,3 +109,6 @@ are baked (lamps become Mixed + Shadowmask), the light stays realtime; rebuildin
 
 ## Hall floor
 Planks cover the ground floor and every `Slab` of a `Panelled` room (the gallery floors).
+
+## Bats
+Markers `Bat_1..3` (Hall beside the start, EastGallery, Ballroom): the FPS test bat (`FPSTestSceneBuilder.BuildBat`). Bats do not travel between maps. Wanderer prefabs get `Tieable` here (`RopeBuilder.AddTieableToPrefabOf`).

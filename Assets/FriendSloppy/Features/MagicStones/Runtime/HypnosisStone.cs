@@ -17,9 +17,11 @@ namespace FriendSloppy.Features.MagicStones
 
         protected override NetworkIdentity LocalAim() => MagicAim.Find(Holder.Context, Settings.hypnosisRange);
 
-        public override void ServerSave(ref SavedStone saved) => saved.readyAt = _readyAt;
+        public override int ShopPrice => Settings.hypnosisPrice;
 
-        public override void ServerLoad(SavedStone saved) => _readyAt = saved.readyAt;
+        public override void ServerSave(ref SavedItem saved) => saved.readyAt = _readyAt;
+
+        public override void ServerLoad(SavedItem saved) => _readyAt = saved.readyAt;
 
         public override string HudText
         {

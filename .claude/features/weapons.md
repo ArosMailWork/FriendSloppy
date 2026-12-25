@@ -63,3 +63,6 @@ Delete `Features/Weapons/`, the `Bat` object (`BuildBat` + `_batMat` in `FPSTest
 - Tested 2026-12-23 (host, device input, horizontal sweep): bat tip x range 2.09 m vs y 0.65 m, bat crosses the centre at 0.21 s, hand scale stays 0.12, rest pose identical after. Dummy hit once (9.4 m/s, reacts 0.235 s after press), 5 kg box moves 0.23 m. Remote hits tested over LAN (Editor + build), both directions; the remote swing animation was not judged by eye.
 
 - Tested 2026-12-24 (two Windows builds over LAN on one PC, scripted): swing and both hit sounds started on host and client; 1 / 5 / 20 / 120 kg props left at about 11 / 4-5 / 1.5 / 0 m/s (a swing can add the held-item nudge on top). Sounds were checked by their start events (speakers muted), not by ear.
+
+## Knock-out time per target
+`MeleeWeapon` asks the target (`IBatVictim`): player 5 s (`PlayerStagger.batKnockoutSeconds`), wanderer 10 s, hunter 3 s (`NpcSettings`); `staggerDuration` is only for targets without it (dummies). A new hit while down restarts the time.

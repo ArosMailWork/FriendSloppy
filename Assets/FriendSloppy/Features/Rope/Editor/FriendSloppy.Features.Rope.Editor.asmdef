@@ -1,0 +1,17 @@
+{
+    "name": "FriendSloppy.Features.Rope.Editor",
+    "rootNamespace": "FriendSloppy.Features.Rope.Editor",
+    "references": [
+        "FriendSloppy.Features.Rope", "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.MagicStones",
+        "FriendSloppy.Features.MagicStones.Editor",
+        "FriendSloppy.Features.HandItems",
+        "FriendSloppy.Features.Interact",
+        "Mirror",
+        "Mirror.Components"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

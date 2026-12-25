@@ -301,6 +301,16 @@ namespace FriendSloppy.Features.Ritual.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        /// <summary>Player prefab being built: the player can be a living sacrifice.</summary>
+        public static void AddToPlayer(GameObject root) => Set(root.AddComponent<SacrificablePlayer>(), "settings", Settings());
+
+        private static void Set(Object target, string field, Object value)
+        {
+            var serialized = new SerializedObject(target);
+            serialized.FindProperty(field).objectReferenceValue = value;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static RitualSettings Settings()
         {
             EnsureFolder();

@@ -1,11 +1,12 @@
 // Npc feature: the harmless wanderer. Walks or sometimes sprints to far random points with short pauses; panics and flees from hard
-// impacts, staggers and the hunter's chases nearby.
+// impacts, staggers and the hunter's chases nearby, and always after getting up. Can be given to the ritual while down.
+using FriendSloppy.PlayerFeatures;
 using Mirror;
 using UnityEngine;
 
 namespace FriendSloppy.Features.Npc
 {
-    public class WandererNpc : NpcBody
+    public class WandererNpc : NpcBody, ISacrificable
     {
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"); // URP Lit
         private static readonly int ColorId = Shader.PropertyToID("_Color");         // toon / built-in
@@ -65,8 +66,21 @@ namespace FriendSloppy.Features.Npc
             _pauseUntil = 0f;
         }
 
+        public bool CanBeSacrificed => IsStaggered && !IsHeld;
+        public int SacrificeMana => settings.wandererSacrificeMana;
+
+        [Server]
+        public void ServerSacrifice()
+        {
+            // Let go of pending throw votes before the object disappears.
+            foreach (IRoomResettable resettable in GetComponents<IRoomResettable>()) resettable.ServerOnRoomReset();
+            NetworkServer.Destroy(gameObject);
+        }
+
         protected override void OnGotUp()
         {
+            _panicUntil = Time.time + settings.panicSeconds;
+            _threat = transform.position;
             _walking = false;
             _pauseUntil = 0f;
         }

@@ -60,3 +60,6 @@ Delete the folder, `MansionMagic.cs`, its call, the two builder calls in `FPSTes
 - While the thrown stone's slot is selected the hands stay claimed: select the other (empty) slot to grab props.
 - Other clients see the flight from server time, so it can look slightly ahead or behind where it really sticks.
 - A staggered player carried through a gate by a friend is not stopped.
+
+## Travelling items
+The store carries every `ITravellingItem` (HandItems), not only stones: `SavedItem`, `ItemStore`, `StoneCatalog.items` (stones + rope). The starting gift is still a stone only. A new travelling item: implement the interface and pass its prefab to `MagicStonesBuilder.BuildCatalog(extra)`.

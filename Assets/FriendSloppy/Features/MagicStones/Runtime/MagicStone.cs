@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace FriendSloppy.Features.MagicStones
 {
-    public abstract class MagicStone : Item, IItemHudExtra
+    public abstract class MagicStone : Item, IItemHudExtra, ITravellingItem
     {
         [SerializeField] private MagicSettings settings;
 
@@ -17,6 +17,7 @@ namespace FriendSloppy.Features.MagicStones
 
         protected MagicSettings Settings => MagicSettings.Or(settings);
 
+        public abstract int ShopPrice { get; }
         public virtual Texture HudPicture => null;
         public virtual string HudText => null;
 
@@ -31,11 +32,11 @@ namespace FriendSloppy.Features.MagicStones
         protected abstract void ServerCast(PlayerInventory user, NetworkIdentity aimed, Vector3 look);
 
         /// <summary>Server: write what has to survive a scene change.</summary>
-        public virtual void ServerSave(ref SavedStone saved)
+        public virtual void ServerSave(ref SavedItem saved)
         {
         }
 
-        public virtual void ServerLoad(SavedStone saved)
+        public virtual void ServerLoad(SavedItem saved)
         {
         }
 

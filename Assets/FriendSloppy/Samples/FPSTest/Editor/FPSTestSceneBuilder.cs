@@ -682,7 +682,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             BuildThrowChargeHud(canvasGo);
             BuildEmoteWheel(canvasGo);
             BuildPingHud(canvasGo);
-            InventoryHudBuilder.Build(canvasGo);
+            if (_modules.inventoryHud) InventoryHudBuilder.Build(canvasGo);
         }
 
         /// <summary>Under the target label: "Too heavy" hint while carrying (Grab module).</summary>

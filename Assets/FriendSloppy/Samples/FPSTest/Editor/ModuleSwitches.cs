@@ -32,6 +32,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         [Tooltip("Wardrobe, mirror and paint tub in room 1.")] public bool wardrobeAndPaint = true;
         [Tooltip("Emote wheel (hold G).")] public bool emotes = true;
         [Tooltip("Ping markers (middle mouse).")] public bool ping = true;
+        [Tooltip("Bar showing the hand item and the pockets.")] public bool inventoryHud = true;
 
         /// <summary>The asset with the owner's ticks; created (everything on) only when missing.</summary>
         public static ModuleSwitches LoadOrCreate()

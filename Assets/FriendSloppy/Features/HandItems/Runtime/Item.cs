@@ -75,6 +75,9 @@ namespace FriendSloppy.Features.HandItems
 
         public float Mass { get; private set; }
 
+        /// <summary>Scale of the Model as authored (the live one is tweened from zero when the item appears).</summary>
+        public Vector3 AuthoredModelScale => _modelScale;
+
         /// <summary>Pick-up items do not trigger the "press a button" hand animation.</summary>
         public override bool PlaysPressAnimation => false;
 

@@ -55,9 +55,12 @@ namespace FriendSloppy.Player
         private float _endTime, _lastHeldTime = float.NegativeInfinity;
         private readonly GroundContact _ground = new GroundContact(); // server
 
+        private IFallRespawn _fallRespawn;
+
         private void Awake()
         {
             _rb = GetComponent<Rigidbody>();
+            _fallRespawn = GetComponent<IFallRespawn>();
             _controller = GetComponent<PlayerController>();
             _host = GetComponent<PlayerFeatureHost>();
             _ps = Resources.Load<PlayerSettings>("PlayerSettings");
@@ -117,7 +120,7 @@ namespace FriendSloppy.Player
             if (!isServer || !_staggered) return;
             _ground.Step(Time.fixedDeltaTime);
             _rb.WakeUp(); // a sleeping body reports no contacts
-            if (_rb.position.y < fallLimitY) ServerReturnToStart();
+            if (_rb.position.y < fallLimitY && _fallRespawn?.IsActive != true) ServerReturnToStart(); // else it waits its 10 s
             // The owner's controller applies gravity for itself (host); for a remote owner the server body needs it here.
             if (!isLocalPlayer && _ps != null) _rb.AddForce(Vector3.down * _ps.gravity, ForceMode.Acceleration);
         }

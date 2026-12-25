@@ -1,0 +1,24 @@
+{
+    "name": "FriendSloppy.Features.RoomReset.Tests",
+    "rootNamespace": "FriendSloppy.Features.RoomReset.Tests",
+    "references": [
+        "FriendSloppy.Features.RoomReset",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

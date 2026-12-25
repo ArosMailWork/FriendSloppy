@@ -1,0 +1,11 @@
+{
+    "name": "FriendSloppy.Features.FallRespawn",
+    "rootNamespace": "FriendSloppy.Features.FallRespawn",
+    "references": [
+        "FriendSloppy.Core",
+        "FriendSloppy.PlayerFeatures",
+        "Mirror",
+        "Mirror.Components"
+    ],
+    "autoReferenced": true
+}

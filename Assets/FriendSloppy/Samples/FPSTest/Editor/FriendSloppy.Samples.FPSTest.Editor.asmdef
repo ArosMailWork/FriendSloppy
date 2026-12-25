@@ -19,6 +19,8 @@
         "FriendSloppy.Features.Weapons",
         "FriendSloppy.Features.ThrowChargeHud",
         "FriendSloppy.Features.SlamStagger",
+        "FriendSloppy.Features.RoomReset",
+        "FriendSloppy.Features.FallRespawn",
         "ProximityVoice.Icons",
         "ProximityVoice",
         "FMODUnity",

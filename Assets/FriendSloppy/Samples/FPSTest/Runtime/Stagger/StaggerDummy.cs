@@ -8,7 +8,7 @@ using UnityEngine;
 namespace FriendSloppy.Samples.FPSTest
 {
     [RequireComponent(typeof(Rigidbody))]
-    public class StaggerDummy : NetworkBehaviour, IStaggerable, IGrabGate
+    public class StaggerDummy : NetworkBehaviour, IStaggerable, IGrabGate, IRoomResettable
     {
         [Tooltip("Seconds staggered when ServerStagger is called with duration 0.")]
         [SerializeField] private float defaultDuration = 3f;
@@ -45,6 +45,14 @@ namespace FriendSloppy.Samples.FPSTest
             _rb.constraints = RigidbodyConstraints.None;
             _rb.AddForce(impulse, ForceMode.VelocityChange);
             _rb.AddTorque(Vector3.Cross(Vector3.up, impulse) * 0.5f + Random.onUnitSphere * tumbleSpin, ForceMode.VelocityChange);
+        }
+
+        /// <summary>A room reset ends the stagger at once, so the dummy is put back standing.</summary>
+        public void ServerOnRoomReset()
+        {
+            _staggered = _righting = false;
+            _endTime = 0f;
+            _rb.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
         }
 
         public void ServerHeldChanged(bool held)

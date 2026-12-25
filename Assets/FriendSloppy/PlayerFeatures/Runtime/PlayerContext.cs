@@ -12,6 +12,7 @@ namespace FriendSloppy.PlayerFeatures
         private readonly HashSet<object> _blockers = new HashSet<object>();
         private readonly Dictionary<object, float> _speedMultipliers = new Dictionary<object, float>();
         private readonly HashSet<object> _lookBlockers = new HashSet<object>();
+        private readonly Dictionary<object, (Vector3 center, float radius)> _leashes = new Dictionary<object, (Vector3, float)>();
         private Camera _viewCamera;
 
         public GameObject Root { get; }
@@ -104,6 +105,26 @@ namespace FriendSloppy.PlayerFeatures
             float total = 1f;
             foreach (float value in _speedMultipliers.Values) total *= value;
             SpeedMultiplier = total;
+        }
+
+        public bool HasLeash => _leashes.Count > 0;
+
+        /// <summary>Keeps the player within radius meters (horizontal) of center until <see cref="ClearLeash"/>. Local player only matters.</summary>
+        public void SetLeash(object source, Vector3 center, float radius)
+        {
+            if (source != null) _leashes[source] = (center, radius);
+        }
+
+        public void ClearLeash(object source)
+        {
+            if (source != null) _leashes.Remove(source);
+        }
+
+        /// <summary>The velocity with every part that would break a leash removed.</summary>
+        public Vector3 LimitByLeashes(Vector3 position, Vector3 velocity)
+        {
+            foreach ((Vector3 center, float radius) in _leashes.Values) velocity = MoveLeash.Limit(position, velocity, center, radius);
+            return velocity;
         }
 
         /// <summary>Called on the server after a knockback or on entering stagger.</summary>

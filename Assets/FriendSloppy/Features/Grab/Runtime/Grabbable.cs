@@ -12,7 +12,7 @@ using UnityEngine;
 namespace FriendSloppy.Features.Grab
 {
     [RequireComponent(typeof(Rigidbody))]
-    public class Grabbable : NetworkBehaviour, IHandledProp
+    public class Grabbable : NetworkBehaviour, IHandledProp, IRoomResettable
     {
         /// <summary>One holder: the player's netId and where on the prop (local space) the ray hit.</summary>
         public struct Holder
@@ -46,6 +46,18 @@ namespace FriendSloppy.Features.Grab
         [SerializeField] private float maxAngularSpeed = 8f;
         [Tooltip("Spin damping per second while held (0 = none, 5 = strong).")]
         [SerializeField] private float angularDamping = 4f;
+
+        [Header("Too heavy (server)")]
+        [Tooltip("On: a prop too heavy for its holders does not move at all and they cannot walk away while holding. Off: it drags/sags.")]
+        [SerializeField] private bool pinWhenTooHeavy = true;
+
+        [Header("Carried body (server, only staggered players/dummies)")]
+        [Tooltip("On: a held body swings and spins less (the two values below replace the ones above).")]
+        [SerializeField] private bool calmHeldBody = true;
+        [Tooltip("Spin limit (rad/s) of a held body.")]
+        [SerializeField] private float bodyMaxAngularSpeed = 2.5f;
+        [Tooltip("Spin damping per second of a held body.")]
+        [SerializeField] private float bodyAngularDamping = 10f;
 
         [Header("Release (server)")]
         [Tooltip("A holder lets go automatically when the grab point is this far (meters) from its target (stuck behind a wall).")]
@@ -85,7 +97,10 @@ namespace FriendSloppy.Features.Grab
         public float LiftCapacity => holders.Count * playerStrength * strengthMultiplier;
         /// <summary>Server release distance, also used by the beam to show stretching.</summary>
         public float BreakDistance => breakDistance;
-        public bool IsTooHeavy => holders.Count > 0 && Body.mass > LiftCapacity;
+        public bool IsTooHeavy => CarryRules.IsTooHeavy(Body.mass, holders.Count, HolderStrength);
+        /// <summary>Kg one holder can lift.</summary>
+        public float HolderStrength => playerStrength * strengthMultiplier;
+        public bool PinsWhenTooHeavy => pinWhenTooHeavy;
         /// <summary>How long a joint throw waits for the other holders.</summary>
         public float ThrowWindow => throwWindow;
 
@@ -128,11 +143,14 @@ namespace FriendSloppy.Features.Grab
         private Collider[] _colliders;
         private bool _appliedHeld;
         private IGrabGate _gate;
+        private bool _isBody;      // a player/dummy (something that can be staggered)
+        private uint _carrierId;   // server: who carries this body with E (0 = nobody)
 
         private void Awake()
         {
             Body = GetComponent<Rigidbody>();
             _gate = GetComponent<IGrabGate>();
+            _isBody = TryGetComponent(out IStaggerable _);
             _colliders = GetComponentsInChildren<Collider>();
         }
 
@@ -197,7 +215,16 @@ namespace FriendSloppy.Features.Grab
             float effectiveMass = Body.mass / n;
             float k = effectiveMass * spring;                                   // N/m
             float c = 2f * dampingRatio * effectiveMass * Mathf.Sqrt(spring);   // N*s/m
-            float maxSpringForce = playerStrength * strengthMultiplier * Gravity;
+            float maxSpringForce = HolderStrength * Gravity;
+
+            if (pinWhenTooHeavy && IsTooHeavy)
+            {
+                // No pull, no slide: only gravity. The break distance starts over once enough players hold it.
+                foreach (ServerHold hold in _serverHolds.Values) hold.startTime = Time.time;
+                Body.linearVelocity = new Vector3(0f, Mathf.Min(Body.linearVelocity.y, 0f), 0f);
+                ServerDampSpin();
+                return;
+            }
 
             _toRemove.Clear();
             for (int i = 0; i < n; i++)
@@ -219,10 +246,24 @@ namespace FriendSloppy.Features.Grab
                 Body.AddForceAtPosition(springForce + damping, anchor, ForceMode.Force);
             }
 
-            Vector3 spin = Body.angularVelocity * Mathf.Clamp01(1f - angularDamping * Time.fixedDeltaTime);
-            Body.angularVelocity = Vector3.ClampMagnitude(spin, maxAngularSpeed);
+            ServerDampSpin();
 
             foreach (uint id in _toRemove) ServerRemoveHolder(id);
+        }
+
+        private void ServerDampSpin()
+        {
+            bool calm = calmHeldBody && _isBody;
+            Vector3 spin = Body.angularVelocity * Mathf.Clamp01(1f - (calm ? bodyAngularDamping : angularDamping) * Time.fixedDeltaTime);
+            Body.angularVelocity = Vector3.ClampMagnitude(spin, calm ? bodyMaxAngularSpeed : maxAngularSpeed);
+        }
+
+        /// <summary>Server only: everybody lets go (room reset).</summary>
+        [Server]
+        public void ServerOnRoomReset()
+        {
+            while (holders.Count > 0) ServerRemoveHolder(holders[holders.Count - 1].playerNetId);
+            _vote.Clear();
         }
 
         [Server]
@@ -236,6 +277,7 @@ namespace FriendSloppy.Features.Grab
                 break;
             }
             _serverHolds.Remove(playerNetId);
+            if (_carrierId == playerNetId) _carrierId = 0;
             _vote.Remove(playerNetId);
             if (holders.Count == 0) _gate?.ServerHeldChanged(false);
         }
@@ -245,6 +287,17 @@ namespace FriendSloppy.Features.Grab
         /// <summary>Ask to hold the prop at a point of its surface (anchor in the prop's local space).</summary>
         [Command(requiresAuthority = false)]
         public void CmdRequestGrab(Vector3 anchorLocal, NetworkConnectionToClient sender = null)
+            => ServerTryHold(anchorLocal, false, sender);
+
+        /// <summary>Ask to pick up a staggered player/dummy like an item: the only holder until released.</summary>
+        [Command(requiresAuthority = false)]
+        public void CmdRequestCarry(Vector3 anchorLocal, NetworkConnectionToClient sender = null)
+        {
+            if (_isBody) ServerTryHold(anchorLocal, true, sender);
+        }
+
+        [Server]
+        private void ServerTryHold(Vector3 anchorLocal, bool carry, NetworkConnectionToClient sender)
         {
             if (!CanBeGrabbed || sender == null || sender.identity == null || !IsFinite(anchorLocal)) return;
             NetworkIdentity player = sender.identity;
@@ -253,7 +306,7 @@ namespace FriendSloppy.Features.Grab
 
             // Pressed again before the pending throw resolved: keep the hold instead of dropping it then.
             if (_serverHolds.TryGetValue(id, out ServerHold current)) current.released = false;
-            if (holders.Count >= maxHolders || IsHeldBy(id)) return;
+            if (!CarryRules.CanJoin(holders.Count, maxHolders, _carrierId != 0, carry) || IsHeldBy(id)) return;
             if (_lastRequests.TryGetValue(id, out float last) && Time.time - last < MinRequestInterval) return;
             _lastRequests[id] = Time.time;
             if (ServerIsHoldingAny(id)) return; // one prop per player
@@ -268,6 +321,7 @@ namespace FriendSloppy.Features.Grab
                 target = anchorWorld, startTime = Time.time, lastUpdate = Time.time, lastCommand = Time.time,
                 player = player.GetComponent<IOwnerVelocity>(),
             };
+            if (carry) _carrierId = id;
             if (holders.Count == 1) _gate?.ServerHeldChanged(true);
             Body.WakeUp();
         }

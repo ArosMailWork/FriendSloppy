@@ -3,6 +3,7 @@
     "rootNamespace": "FriendSloppy.Features.Grab.Tests",
     "references": [
         "FriendSloppy.Features.Grab",
+        "FriendSloppy.PlayerFeatures",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

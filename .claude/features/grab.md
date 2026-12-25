@@ -4,9 +4,20 @@ Standalone feature, folder `Assets/FriendSloppy/Features/Grab/Runtime/`, asmdef 
 References: `FriendSloppy.PlayerFeatures`, `FriendSloppy.Input`, `Mirror`, `Mirror.Components`, `Unity.TextMeshPro`, `UnityEngine.UI` (HUD). Nothing references it. It does NOT reference Hands: the beam starts at an offset from the holder's `ViewPoint`.
 
 ## What it does
-HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the crosshair wins, else a 0.25 m spherecast, so a dropped item lying just below the line of sight does not swallow the grab) = carry it, release = drop. While carrying: scroll = nearer/farther, HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw; weight and number of holders decide whether it flies, see Throwing). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength cannot be lifted (it drags/sags) and the HUD shows "Too heavy".
+HOLD right mouse on a prop (aim from `ViewPoint`: the prop exactly under the crosshair wins, else a 0.25 m spherecast, so a dropped item lying just below the line of sight does not swallow the grab) = carry it, release = drop. While carrying: scroll = nearer/farther, HOLD Q = charge the throw (0..1 over `chargeTime`), release Q = throw (a tap = small throw; weight and number of holders decide whether it flies, see Throwing). Several players can hold the SAME prop; each lifts up to `playerStrength` kg, so a 120 kg block needs 3 players (45 kg each). A prop heavier than the holders' total strength does not move (see Weight) and the HUD shows "Too heavy".
+
+## Weight (heavy props)
+- Slowdown (`PlayerGrabber`, holder's machine, `slowByLoad`): share = mass / holders. Up to `freeLoadKg` (5) no slowdown; at the holder strength (45 kg x `strengthMultiplier`) speed x `speedAtFullLoad` (0.35), smoothstep between (`CarryRules.SpeedMultiplier`). Recomputed every frame, so joining/leaving helpers count at once. Cleared in `EndHold` (release, stagger, UI layer, disconnect, disable). A carried body (strength 360) gets only a few percent.
+- Too heavy (`Grabbable.pinWhenTooHeavy`): the server applies no pull, zeroes horizontal velocity (gravity stays), skips the break distance (it restarts its grace once liftable). The holder is leashed (`PlayerContext.SetLeash`): no walking farther from the grab point than where they stood (at least the hold distance); letting go frees them.
+
+## Carry with E (staggered players/dummies)
+`PlayerGrabber.carryWithInteract`: Interact on a body within `carryRange` (3 m) sends `CmdRequestCarry`; it is held at `carryOffset` (0.45, -0.35, 1.1 from the eyes, yaw only) with no button held. E again = put down, hold/release Q = throw. RMB is ignored meanwhile. Exclusive (`CarryRules.CanJoin`): refused while anybody holds the body, and nobody can join. Same server simulation, get-up and release rules as a grab.
+
+## Room reset
+`Grabbable` implements `IRoomResettable`: `ServerOnRoomReset()` releases every holder.
 
 ## Files
+- `CarryRules.cs`: pure weight/carry rules, tests in `Tests/Editor/CarryRulesTests.cs`.
 - `Grabbable.cs` (NetworkBehaviour on the prop; also `IHandledProp` so a carried or just-released prop never staggers its carrier, see [stagger.md](stagger.md)): holders SyncList, server simulation (spring forces), validation, throw, beams, ignore-collision with holders. Tunables below. C# events `Grabbed` / `Released` (all copies, held by anyone / by nobody).
 - `ThrowVote.cs`: pure logic of the joint throw (window, strength check, averaging); tests in `Features/Grab/Tests/Editor/ThrowVoteTests.cs` (asmdef `FriendSloppy.Features.Grab.Tests`).
 - `PlayerGrabber.cs` (MonoBehaviour, `IPlayerFeature`): local input, aiming, state machine Idle/Pending/Holding, sends the hold target, charge + throw. `PlayerGrabber.Local` = local instance (HUD reads it).
@@ -49,7 +60,7 @@ Throw speed = `Lerp(throwMinSpeed, throwMaxSpeed, charge)` along the direction. 
 Project Settings > Editor > Enter Play Mode Options disables domain reload (fast Play, keep it), so C# statics survive into the next Play session while `Time.time` restarts near 0 and netIds repeat. A static rate-limit table once made the server silently reject every grab in the second session. `Grabbable` therefore keeps NO static server state: the request rate limit is per prop instance, and "one prop per player" scans `NetworkServer.spawned`. Keep it that way; a static that is truly needed must be reset with `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]`.
 
 ## Tunables (defaults)
-`Grabbable` (per prop): `canBeGrabbed` true, `maxGrabRange` 6 m, `maxHolders` 4, `holdDistanceOverride` 0, `playerStrength` 45 kg, `strengthMultiplier` 1, `spring` 80, `dampingRatio` 1, `maxAngularSpeed` 8, `angularDamping` 4, `breakDistance` 3.5 m, `breakGraceTime` 0.75 s, `throwMinSpeed` 3, `throwMaxSpeed` 16, `throwWindow` 0.5 s, `beam` (`GrabBeam.Style`): see Beam.
+`Grabbable` (per prop): `canBeGrabbed` true, `maxGrabRange` 6 m, `maxHolders` 4, `holdDistanceOverride` 0, `playerStrength` 45 kg, `strengthMultiplier` 1, `spring` 80, `dampingRatio` 1, `maxAngularSpeed` 8, `angularDamping` 4, `pinWhenTooHeavy` true, `calmHeldBody` true (players/dummies: `bodyMaxAngularSpeed` 2.5, `bodyAngularDamping` 10), `breakDistance` 3.5 m, `breakGraceTime` 0.75 s, `throwMinSpeed` 3, `throwMaxSpeed` 16, `throwWindow` 0.5 s, `beam` (`GrabBeam.Style`): see Beam.
 `PlayerGrabber`: `grabRange` 4, `grabRadius` 0.25, `aimMask`, hold distance 1..3.5 m, `scrollStep` 0.35, `sendRate` 20 Hz, `chargeTime` 1.2 s, `regrabCooldown` 0.25, `requestTimeout` 2.
 
 ## Beam (`GrabBeam`)

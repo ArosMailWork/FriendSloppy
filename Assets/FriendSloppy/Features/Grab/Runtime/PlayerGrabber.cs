@@ -1,5 +1,7 @@
 // Grab feature - player side. IPlayerFeature on the player prefab: HOLD right mouse (Grab action) = carry, release = drop,
 // HOLD Throw key while carrying = charge, release = throw (tap = small throw), scroll = distance.
+// E (Interact) on a staggered player/dummy = pick them up and carry them hands-free of the mouse; E again = put down.
+// Weight slows the holder; something too heavy to move keeps the holder next to it (PlayerContext leash).
 // Too heavy = no charge. With several holders a release is only a vote: we stay holding until the server resolves it.
 // Local player only: it aims, asks the server (CmdRequestGrab), then streams the hold target (CmdUpdateHold). The server simulates the prop.
 using FriendSloppy.Input;
@@ -30,6 +32,22 @@ namespace FriendSloppy.Features.Grab
         [SerializeField] private float bodyLift = 0.5f;
         [Tooltip("Closest a body is carried, so it does not fill the view.")]
         [SerializeField] private float bodyMinDistance = 1.5f;
+
+        [Header("Carry with E (staggered players/dummies)")]
+        [Tooltip("On: Interact on a staggered body picks it up without holding any button.")]
+        [SerializeField] private bool carryWithInteract = true;
+        [Tooltip("How far (meters) from the camera a body can be picked up with Interact.")]
+        [SerializeField] private float carryRange = 3f;
+        [Tooltip("Where the carried body is held, from the eyes: x = right, y = up, z = forward (turns with the body, not with pitch).")]
+        [SerializeField] private Vector3 carryOffset = new Vector3(0.45f, -0.35f, 1.1f);
+
+        [Header("Weight")]
+        [Tooltip("On: the heavier the share of one holder, the slower that holder moves.")]
+        [SerializeField] private bool slowByLoad = true;
+        [Tooltip("Up to this many kg per holder there is no slowdown.")]
+        [SerializeField] private float freeLoadKg = 5f;
+        [Tooltip("Speed multiplier when one holder's share equals its full strength.")]
+        [SerializeField, Range(0.05f, 1f)] private float speedAtFullLoad = 0.35f;
 
         [Header("Network + throw")]
         [Tooltip("How many times per second the hold target is sent to the server.")]
@@ -62,6 +80,9 @@ namespace FriendSloppy.Features.Grab
         private float _stateStartTime;
         private float _cooldownUntil;
         private float _pendingHitDistance;
+        private bool _carrying;            // picked up with E: no button held
+        private Vector3 _anchorLocal;
+        private float _leashRadius;        // > 0 while tethered to something too heavy
         private bool _targetIsBody;       // a staggered player/dummy: held by the middle, above the aim point
         private float _nextSend;
         private bool _charging;
@@ -82,6 +103,7 @@ namespace FriendSloppy.Features.Grab
             InputEvents.OnGrabEvent += OnGrab;
             InputEvents.OnThrowItemEvent += OnThrow;
             InputEvents.OnScrollEvent += OnScroll;
+            InputEvents.OnInteractEvent += OnInteract;
             context.HandsChanged += OnHandsChanged;
             context.BlockedChanged += OnBlockedChanged;
         }
@@ -95,6 +117,7 @@ namespace FriendSloppy.Features.Grab
                 InputEvents.OnGrabEvent -= OnGrab;
                 InputEvents.OnThrowItemEvent -= OnThrow;
                 InputEvents.OnScrollEvent -= OnScroll;
+                InputEvents.OnInteractEvent -= OnInteract;
                 _context.HandsChanged -= OnHandsChanged;
                 _context.BlockedChanged -= OnBlockedChanged;
                 if (_state != State.Idle) Drop();
@@ -109,7 +132,14 @@ namespace FriendSloppy.Features.Grab
         private void OnGrab(bool pressed)
         {
             if (pressed) TryGrab();
-            else if (_state != State.Idle) Drop(keepVote: true); // Holding: let go. Pending: give up, a late grant is released by the safety net in Update
+            else if (_state != State.Idle && !_carrying) Drop(keepVote: true); // Holding: let go. Pending: give up, a late grant is released by the safety net in Update
+        }
+
+        private void OnInteract(bool pressed)
+        {
+            if (!pressed) return;
+            if (_state == State.Idle) TryCarry();
+            else if (_carrying) Drop();
         }
 
         // While grabbing, the throw key belongs to the grab (the inventory owns it only while an Item is in the hand: hands lock).
@@ -147,16 +177,33 @@ namespace FriendSloppy.Features.Grab
 
         private void TryGrab()
         {
-            if (_context == null || _state != State.Idle || Time.time < _cooldownUntil) return;
-            if (_context.HandsBusy || _context.IsActionBlocked || _context.ViewPoint == null) return;
-            if (InputEvents.ActiveLayer != InputLayer.Default) return;
+            if (AimAtGrabbable(out Grabbable prop, out RaycastHit hit)) Request(prop, hit, carry: false);
+        }
 
-            Transform view = _context.ViewPoint;
-            if (!AimAtProp(view, out RaycastHit hit)) return;
+        private void TryCarry()
+        {
+            if (!carryWithInteract || !enabled || !AimAtGrabbable(out Grabbable prop, out RaycastHit hit)) return;
+            if (hit.distance > carryRange || prop.IsHeld || !prop.TryGetComponent(out IStaggerable _)) return;
+            Request(prop, hit, carry: true);
+        }
 
-            Grabbable prop = hit.collider.GetComponentInParent<Grabbable>();
-            if (prop == null || !prop.CanBeGrabbed) return;
+        private bool AimAtGrabbable(out Grabbable prop, out RaycastHit hit)
+        {
+            prop = null;
+            hit = default;
+            if (_context == null || _state != State.Idle || Time.time < _cooldownUntil) return false;
+            if (_context.HandsBusy || _context.IsActionBlocked || _context.ViewPoint == null) return false;
+            if (InputEvents.ActiveLayer != InputLayer.Default) return false;
+            if (!AimAtProp(_context.ViewPoint, out hit)) return false;
+
+            prop = hit.collider.GetComponentInParent<Grabbable>();
+            return prop != null && prop.CanBeGrabbed;
+        }
+
+        private void Request(Grabbable prop, RaycastHit hit, bool carry)
+        {
             if (!_context.TryClaimHands(this)) return;
+            _carrying = carry;
 
             _state = State.Pending;
             _target = prop;
@@ -165,7 +212,9 @@ namespace FriendSloppy.Features.Grab
             _stateStartTime = Time.time;
             _pendingHitDistance = hit.distance;
             _targetIsBody = prop.TryGetComponent(out IStaggerable _);
-            prop.CmdRequestGrab(prop.transform.InverseTransformPoint(_targetIsBody ? prop.Body.worldCenterOfMass : hit.point));
+            _anchorLocal = prop.transform.InverseTransformPoint(_targetIsBody ? prop.Body.worldCenterOfMass : hit.point);
+            if (carry) prop.CmdRequestCarry(_anchorLocal);
+            else prop.CmdRequestGrab(_anchorLocal);
         }
 
         // The prop exactly under the crosshair wins; otherwise the fat aim sphere helps with near misses. Without the thin ray first,
@@ -220,6 +269,7 @@ namespace FriendSloppy.Features.Grab
                     {
                         if (_charging && _target.IsTooHeavy) _charging = false; // somebody let go: cancel without a throw
                         if (IsVoting && Time.time > _voteUntil) _voteUntil = 0f;
+                        ApplyWeight();
                         SendTarget();
                     }
                     break;
@@ -235,11 +285,40 @@ namespace FriendSloppy.Features.Grab
             _distance = Mathf.Clamp(preferred, _targetIsBody ? bodyMinDistance : minDistance, maxDistance);
         }
 
+        // Every frame while holding, so a helper joining or leaving counts at once. EndHold undoes all of it.
+        private void ApplyWeight()
+        {
+            float speed = slowByLoad
+                ? CarryRules.SpeedMultiplier(_target.Body.mass, _target.HolderCount, _target.HolderStrength, freeLoadKg, speedAtFullLoad)
+                : 1f;
+            _context.SetSpeedMultiplier(this, speed);
+
+            if (!_target.PinsWhenTooHeavy || !_target.IsTooHeavy)
+            {
+                _leashRadius = 0f;
+                _context.ClearLeash(this);
+                return;
+            }
+            Vector3 anchor = _target.transform.TransformPoint(_anchorLocal);
+            if (_leashRadius <= 0f) // as far as we stand now, at least the hold distance: nobody gets pulled in
+            {
+                Vector3 away = _context.Root.transform.position - anchor;
+                away.y = 0f;
+                _leashRadius = Mathf.Max(away.magnitude, _distance);
+            }
+            _context.SetLeash(this, anchor, _leashRadius);
+        }
+
         private void SendTarget()
         {
             if (Time.unscaledTime < _nextSend) return;
             _nextSend = Time.unscaledTime + 1f / Mathf.Max(sendRate, 1f);
             Transform view = _context.ViewPoint;
+            if (_carrying)
+            {
+                _target.CmdUpdateHold(view.position + Quaternion.Euler(0f, view.eulerAngles.y, 0f) * carryOffset);
+                return;
+            }
             Vector3 lift = _targetIsBody ? Vector3.up * bodyLift : Vector3.zero;
             _target.CmdUpdateHold(view.position + view.forward * _distance + lift);
         }
@@ -285,6 +364,10 @@ namespace FriendSloppy.Features.Grab
             _voteUntil = 0f;
             _state = State.Idle;
             _target = null;
+            _carrying = false;
+            _leashRadius = 0f;
+            _context?.SetSpeedMultiplier(this, 1f);
+            _context?.ClearLeash(this);
             _cooldownUntil = Time.time + regrabCooldown;
             _context?.ReleaseHands(this);
         }

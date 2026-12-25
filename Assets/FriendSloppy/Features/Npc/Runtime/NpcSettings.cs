@@ -95,6 +95,8 @@ namespace FriendSloppy.Features.Npc
         public float catchKnockUp = 0.35f;
         [Tooltip("Seconds the caught player stays down.")]
         public float catchStaggerSeconds = 2f;
+        [Tooltip("Seconds the hunter waits after the map starts, so players can spread out.")]
+        public float startDelaySeconds = 15f;
 
         [Header("Hunter cues")]
         [Tooltip("GameSfx name played when he spots somebody.")]

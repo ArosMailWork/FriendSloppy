@@ -28,9 +28,10 @@ namespace FriendSloppy.Features.Npc
 
         public override void OnStartServer()
         {
-            _state = HunterState.Patrol;
+            _state = HunterState.Rest; // head start for the players
             _heard = _going = _looking = false;
             _restUntil = 0f;
+            _stateEnd = Time.time + settings.startDelaySeconds;
             base.OnStartServer();
         }
 

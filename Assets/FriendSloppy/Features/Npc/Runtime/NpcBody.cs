@@ -11,7 +11,7 @@ using UnityEngine.AI;
 namespace FriendSloppy.Features.Npc
 {
     [RequireComponent(typeof(Rigidbody), typeof(CapsuleCollider), typeof(NavMeshAgent))]
-    public abstract class NpcBody : NetworkBehaviour, IStaggerable, IGrabGate
+    public abstract class NpcBody : NetworkBehaviour, IStaggerable, IGrabGate, ISwapTarget
     {
         private const float PassRadius = 2.5f; // things closer than this are checked for pass-through
 
@@ -101,6 +101,11 @@ namespace FriendSloppy.Features.Npc
             point = transform.position;
             return NpcNavMesh.Instance && NpcNavMesh.Instance.TryRandomPoint(_lastGood, away, minDistance, out point);
         }
+
+        // Swap stone (ISwapTarget): positions are the floor point under the capsule; the pivot is its lower sphere centre.
+        public bool CanSwap => CanTeleport;
+        public Vector3 SwapPosition => transform.position + Vector3.down * _collider.radius;
+        public void ServerSwapTo(Vector3 position) => ServerTeleport(position);
 
         [Server]
         public void ServerTeleport(Vector3 position)

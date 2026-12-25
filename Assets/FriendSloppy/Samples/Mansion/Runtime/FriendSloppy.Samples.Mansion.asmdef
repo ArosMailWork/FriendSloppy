@@ -5,6 +5,8 @@
         "FriendSloppy.Features.Ritual",
         "FriendSloppy.Features.Expedition",
         "FriendSloppy.Features.Shop",
+        "FriendSloppy.Features.MagicStones",
+        "FriendSloppy.Features.Npc",
         "Mirror"
     ],
     "autoReferenced": true

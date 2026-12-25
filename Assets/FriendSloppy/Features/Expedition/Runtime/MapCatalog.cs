@@ -23,7 +23,7 @@ namespace FriendSloppy.Features.Expedition
             new Entry
             {
                 id = "Mansion", displayName = "Mansion", description = "An old mansion full of mana. Bring it home.",
-                scene = "Assets/FriendSloppy/Samples/Mansion/Generated/Mansion.unity", baseQuota = 60
+                scene = "Assets/FriendSloppy/Samples/Mansion/Generated/Mansion.unity", baseQuota = 105
             }
         };
     }

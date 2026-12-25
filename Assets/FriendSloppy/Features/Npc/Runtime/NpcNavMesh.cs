@@ -20,9 +20,13 @@ namespace FriendSloppy.Features.Npc
         private NavMeshDataInstance _instance;
         private NavMeshTriangulation _mesh;
         private float[] _areaSums;
-        private readonly NavMeshPath _path = new NavMeshPath();
+        private NavMeshPath _path; // Unity does not allow creating it in a field initializer
 
-        private void OnEnable() => Instance = this;
+        private void OnEnable()
+        {
+            _path ??= new NavMeshPath();
+            Instance = this;
+        }
 
         private void OnDisable()
         {

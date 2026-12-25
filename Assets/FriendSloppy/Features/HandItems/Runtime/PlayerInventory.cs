@@ -22,10 +22,10 @@ namespace FriendSloppy.Features.HandItems
         public event Action<float> OnThrowChargeChanged;
         public event Action OnLocalInventoryUpdated;
 
-        [Header("References")]
         /// <summary>Server: an inventory started (also after a scene change, players are spawned again).</summary>
         public static event Action<PlayerInventory> ServerStarted;
 
+        [Header("References")]
         public Transform handTransform;
         public Transform pocketTransform;
         public Transform throwPosition;
@@ -404,7 +404,7 @@ namespace FriendSloppy.Features.HandItems
         {
             // The client decides these numbers, so the server only accepts values the settings allow.
             if (!IsFinite(velocity) || !IsFinite(direction) || !IsFinite(force) || !IsFinite(torque)) return;
-            if (direction.sqrMagnitude < 0.0001f) return;
+            if (direction.sqrMagnitude < 0.0001f || IsBlockedOnServer) return;
 
             velocity = Vector3.ClampMagnitude(velocity, _ps.maxInheritedVelocity);
             force = Mathf.Clamp(force, _ps.minForce, _ps.maxForce);

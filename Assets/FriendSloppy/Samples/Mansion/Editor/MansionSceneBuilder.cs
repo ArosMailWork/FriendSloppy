@@ -1,5 +1,7 @@
 // Builds Generated/Mansion.unity from the data tables (menu or -executeMethod). The player, network, voice and UI come
 // from FPSTestSceneBuilder.BuildPlayableScene; this file adds the house: rooms, stairs, lights, spawns, markers.
+using FriendSloppy.Features.Npc.Editor;
+using FriendSloppy.Features.Handcuffs;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -80,6 +82,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             RitualBuilder.AddManager();
             RitualBuilder.AddHud();
             MansionMagic.Build(); // stones and scanner gates, needs the NetworkManager
+            BuildNpcs();
             MapCatalog.Entry map = ExpeditionBuilder.Catalog().maps.Find(e => e.scene == ScenePath);
             var glue = new GameObject("MansionRitual").AddComponent<MansionRitual>();
             if (map == null) return;
@@ -87,6 +90,21 @@ namespace FriendSloppy.Samples.Mansion.Editor
             var serialized = new SerializedObject(glue);
             serialized.FindProperty("defaultQuota").intValue = map.baseQuota;
             serialized.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // NPCs on the markers, their NavMesh (draggable props are left out) and "everybody cuffed = round lost".
+        private static void BuildNpcs()
+        {
+            NpcBuilder.AddNavMesh(new[] { "House", "Stairs", "Railings", "Furniture", "Decor" }.Select(GameObject.Find).ToArray());
+            foreach (Marker marker in MansionProps.Markers)
+            {
+                Vector3 at = GameObject.Find("Markers").transform.Find(marker.Name).position;
+                if (marker.Name.StartsWith("HunterSpawn")) NpcBuilder.AddHunter(at);
+                else if (marker.Name.StartsWith("NpcSpawn")) NpcBuilder.AddWanderer(at);
+                else if (marker.Name.StartsWith("Patrol")) NpcBuilder.AddPatrolPoint(at);
+            }
+
+            new GameObject("CuffsFailRitual").AddComponent<CuffsFailRitual>();
         }
 
         private static void BuildRooms()

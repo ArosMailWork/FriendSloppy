@@ -1,6 +1,8 @@
 // Glue of the mansion map: starts the ritual round once the map is loaded, pays the surplus mana into the team wallet and hands
-// the result to the expedition, so these modules do not know each other. Server only; one per scene, placed by MansionSceneBuilder.
+// the result to the expedition; NPCs hear magic stones. So these modules do not know each other. Server only; one per scene, placed by MansionSceneBuilder.
 using FriendSloppy.Features.Expedition;
+using FriendSloppy.Features.MagicStones;
+using FriendSloppy.Features.Npc;
 using FriendSloppy.Features.Ritual;
 using FriendSloppy.Features.Shop;
 using Mirror;
@@ -11,7 +13,7 @@ namespace FriendSloppy.Samples.Mansion
     public class MansionRitual : MonoBehaviour
     {
         [Tooltip("Mana quota when the map is opened without an expedition.")]
-        [SerializeField] private int defaultQuota = 60;
+        [SerializeField] private int defaultQuota = 105;
         [SerializeField] private int minSideCircles = 1;
         [SerializeField] private int maxSideCircles = 3;
 
@@ -19,9 +21,19 @@ namespace FriendSloppy.Samples.Mansion
 
         private bool _begun;
 
-        private void OnEnable() => RitualManager.ServerFinished += OnFinished;
+        private void OnEnable()
+        {
+            RitualManager.ServerFinished += OnFinished;
+            MagicStone.ServerUsed += OnStoneUsed;
+        }
 
-        private void OnDisable() => RitualManager.ServerFinished -= OnFinished;
+        private void OnDisable()
+        {
+            RitualManager.ServerFinished -= OnFinished;
+            MagicStone.ServerUsed -= OnStoneUsed;
+        }
+
+        private static void OnStoneUsed(Vector3 position) => NpcNoise.ServerEmit(position, NoiseKind.Stone);
 
         private static void OnFinished(bool success)
         {

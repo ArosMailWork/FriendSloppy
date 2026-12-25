@@ -21,6 +21,7 @@
         "FriendSloppy.Features.ThrowChargeHud",
         "FriendSloppy.Features.InventoryHud",
         "FriendSloppy.Features.SlamStagger",
+        "FriendSloppy.Features.Handcuffs",
         "FriendSloppy.Features.Handcuffs.Editor",
         "FriendSloppy.Features.RoomReset",
         "FriendSloppy.Features.FallRespawn",

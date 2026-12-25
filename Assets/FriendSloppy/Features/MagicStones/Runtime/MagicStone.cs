@@ -63,12 +63,21 @@ namespace FriendSloppy.Features.MagicStones
             Vector3.Distance(user.Context.ViewPoint.position, target.transform.position) <= range + Settings.rangeSlack
             && MagicAim.CanSee(user.Context, target);
 
+        /// <summary>Server: a stone effect happens here (something for listeners such as NPC hearing).</summary>
+        public static event System.Action<Vector3> ServerUsed;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => ServerUsed = null; // domain reload is off in Play mode
+
         /// <summary>Server: last step before the effect. False (with a message to the user) costs nothing.</summary>
         [Server]
         protected bool ServerPay(bool allowed, string refusal)
         {
             if (MagicRules.TrySpend(allowed, Settings.manaCost, Practice, cost => RitualManager.Instance.ServerTrySpendMana(cost)))
+            {
+                ServerUsed?.Invoke(Holder.transform.position);
                 return true;
+            }
 
             ServerTell(allowed ? $"Not enough mana ({Settings.manaCost})" : refusal);
             return false;

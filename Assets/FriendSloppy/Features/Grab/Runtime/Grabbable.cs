@@ -302,6 +302,7 @@ namespace FriendSloppy.Features.Grab
             if (!CanBeGrabbed || sender == null || sender.identity == null || !IsFinite(anchorLocal)) return;
             NetworkIdentity player = sender.identity;
             if (player == netIdentity || IsKnockedDown(player)) return; // nobody grabs themselves or while staggered
+            if (player.TryGetComponent(out PlayerFeatureHost host) && host.Context.IsActionBlocked) return; // e.g. handcuffed
             uint id = player.netId;
 
             // Pressed again before the pending throw resolved: keep the hold instead of dropping it then.

@@ -1,0 +1,18 @@
+{
+    "name": "FriendSloppy.Features.Ritual.Editor",
+    "rootNamespace": "FriendSloppy.Features.Ritual.Editor",
+    "references": [
+        "FriendSloppy.Features.Ritual",
+        "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.Features.Interact",
+        "FriendSloppy.Features.HandItems",
+        "Mirror",
+        "Mirror.Components",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

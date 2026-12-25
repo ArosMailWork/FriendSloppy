@@ -577,6 +577,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             SetObject(binder, "viewCamera", cam);
 
             ApplyGrabSwitches();
+            DetachItems();
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssignSceneIds();
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -1163,6 +1164,14 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         }
 
         // ------------------------------------------------------------------ helpers
+
+        // Items leave their parent when picked up, and Mirror spawns a late joiner with the local pose: an item built
+        // under a prop (bottles under the bar) would appear offset by that parent. So every item starts at the scene root.
+        private static void DetachItems()
+        {
+            foreach (Item item in UnityEngine.Object.FindObjectsByType<Item>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                item.transform.SetParent(null, true);
+        }
 
         /// <summary>Mirror gives scene objects their sceneId in NetworkIdentity.OnValidate (editor only); force it after the scene has a path.</summary>
         private static void AssignSceneIds()

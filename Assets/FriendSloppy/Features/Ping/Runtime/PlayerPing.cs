@@ -154,7 +154,7 @@ namespace FriendSloppy.Features.Ping
             if (!_pressed) return;
 
             // Menu or another input layer took over while the button is down.
-            if (InputEvents.ActiveLayer != InputLayer.Default)
+            if (InputEvents.ActiveLayer != InputLayer.Default || OutOfPlay.Is(this))
             {
                 Cancel();
                 return;
@@ -173,7 +173,7 @@ namespace FriendSloppy.Features.Ping
 
         private void Press()
         {
-            if (!enabled || _ctx == null || InputEvents.ActiveLayer != InputLayer.Default) return;
+            if (!enabled || _ctx == null || InputEvents.ActiveLayer != InputLayer.Default || OutOfPlay.Is(this)) return;
 
             _pressed = true;
             _pressTime = Time.unscaledTime;
@@ -313,7 +313,7 @@ namespace FriendSloppy.Features.Ping
         [Command]
         private void CmdPing(byte typeId, Vector3 point, NetworkIdentity target)
         {
-            if (PingTypes.Get(typeId) == null || !IsFinite(point)) return;
+            if (PingTypes.Get(typeId) == null || !IsFinite(point) || OutOfPlay.Is(this)) return;
 
             float range = MaxRange + ServerRangeSlack;
             if ((point - transform.position).sqrMagnitude > range * range) return;

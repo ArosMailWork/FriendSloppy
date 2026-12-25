@@ -15,6 +15,7 @@ using FriendSloppy.Features.Wardrobe.Editor;
 using FriendSloppy.Features.Shop.Editor;
 using FriendSloppy.Features.MagicStones.Editor;
 using FriendSloppy.Features.Expedition.Editor;
+using FriendSloppy.Features.Ghost.Editor;
 using FriendSloppy.Features.Emotes;
 using FriendSloppy.Features.Emotes.Editor;
 using FriendSloppy.Features.Grab;
@@ -136,6 +137,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
         private static readonly Vector3 MirrorPosition = new Vector3(-19.75f, 1.07f, -13f); // centre of the glass
         private static readonly Vector2 MirrorSize = new Vector2(4f, 2f);
         private static readonly Vector3 WardrobePosition = new Vector3(-18.6f, 0f, -10.5f);
+        private static readonly Vector3 AltarPosition = new Vector3(12.5f, 0f, -16f); // revival altar, right of the car
         private static readonly Vector3 CarPosition = new Vector3(7.5f, 0f, -15f); // east of the spawn row
         private static readonly Vector3 MapBoardPosition = new Vector3(4.8f, 0f, -17.2f); // west of the car, not covering its ready sign
         private static readonly Vector3 ShopPosition = new Vector3(-13f, 0f, -17f); // counter, south of the stairs
@@ -454,6 +456,8 @@ namespace FriendSloppy.Samples.FPSTest.Editor
 
             SetLayerRecursive(root, _playerLayer);
             HandcuffsBuilder.AddToPlayer(root, handRig.LeftHand, handRig.RightHand); // after the layers: its aim trigger stays on Default
+            // Last component on purpose: the ghost state applies after every other feature has started.
+            if (_modules.ghostAndRevival) GhostBuilder.AddToPlayer(root, bodyVisual, bodyAnchor.gameObject, headAnchor.gameObject, hands);
             string path = GeneratedDir + "/Prefabs/FPSPlayer.prefab";
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
@@ -620,6 +624,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
                 ExpeditionBuilder.AddMapBoard(MapBoardPosition, Quaternion.Euler(0f, -90f, 0f), font);
                 Report.Add("Expedition: car + map board in room 1");
             }
+            if (_modules.ghostAndRevival) GhostBuilder.AddRevivalAltar(AltarPosition, Quaternion.identity, LoadFont("Rolade-Bold"));
 
             if (!_modules.roomReset) return;
 

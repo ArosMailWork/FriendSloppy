@@ -136,6 +136,9 @@ namespace FriendSloppy.Player
             _state = newState;
         }
 
+        /// <summary>Owner only: true = no walking, jumping, looking or camera placement (another feature drives the view).</summary>
+        public bool Suspended { get; set; }
+
         public bool IsLocked
         {
             get => _isLocked;
@@ -203,7 +206,7 @@ namespace FriendSloppy.Player
 
         private void FixedUpdate()
         {
-            if (!isLocalPlayer) return;
+            if (!isLocalPlayer || Suspended) return;
 
             UpdateCrouch();
             CheckGround();
@@ -232,7 +235,7 @@ namespace FriendSloppy.Player
 
         private void LateUpdate()
         {
-            if (!isLocalPlayer) return;
+            if (!isLocalPlayer || Suspended) return;
 
             // Free: look exactly where the input says (no physics lag). Ragdoll/locked: the view rides with the body.
             // Getting up: the difference between the old view and the look direction fades out, the mouse stays live.
@@ -274,7 +277,7 @@ namespace FriendSloppy.Player
 
         private void OnAim(Vector2 delta)
         {
-            if (IsLocked || _lookLocked || (_host && _host.Context.IsLookBlocked)) return;
+            if (Suspended || IsLocked || _lookLocked || (_host && _host.Context.IsLookBlocked)) return;
 
             float sensitivity = lookSensitivity * LookSettings.Sensitivity;
             float ySign = LookSettings.InvertY ? -1f : 1f;
@@ -559,7 +562,7 @@ namespace FriendSloppy.Player
 
         private void Jump()
         {
-            if (IsLocked || IsStaggered || _gettingUp)
+            if (Suspended || IsLocked || IsStaggered || _gettingUp)
             {
                 return;
             }

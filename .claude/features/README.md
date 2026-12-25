@@ -48,4 +48,5 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Ritual | [ritual.md](ritual.md) | `Features/Ritual`: ritual round (mana circle that burns items, 1-3 side circles with chalk and candles, 5 min timer, HUD), builder `RitualBuilder`. |
 | Mansion map | [mansion.md](mansion.md) | Editor builder `Tools/FriendSloppy/Build Mansion Scene` (`Samples/Mansion`): interior house from data tables (rooms, furniture, props, lights, markers) on the shared playable-scene shell. |
 | NPCs | [npc.md](npc.md) | `Features/Npc`: NavMesh built at run time, wanderers and the heretic hunter |
+| Ghost | [ghost.md](ghost.md) | `Features/Ghost`: dead players watch the living as ghosts (`PlayerGhost`), revival altar in the waiting room. |
 | Handcuffs | [handcuffs.md](handcuffs.md) | `Features/Handcuffs`: cuffed player is blocked, a friend frees them; all cuffed = round lost |

@@ -75,7 +75,7 @@ namespace FriendSloppy.Features.Handcuffs
         [Server]
         public void ServerCuff()
         {
-            if (_cuffed) return;
+            if (_cuffed || OutOfPlay.Is(this)) return;
             _cuffed = true;
             Apply(true);
             _holds.Clear();
@@ -115,7 +115,7 @@ namespace FriendSloppy.Features.Handcuffs
         [Server]
         private void ServerCheckAllCuffed()
         {
-            bool all = CuffRules.AllCuffed(NetworkServer.connections.Values.Select(c =>
+            bool all = CuffRules.AllCuffed(NetworkServer.connections.Values.Where(c => !OutOfPlay.Is(c.identity)).Select(c =>
                 c.identity && c.identity.TryGetComponent(out ICuffable player) && player.IsCuffed));
             if (all && !_allCuffedRaised) ServerAllCuffed?.Invoke();
             _allCuffedRaised = all;

@@ -1,0 +1,13 @@
+{
+    "name": "FriendSloppy.Features.Ghost.Editor",
+    "rootNamespace": "FriendSloppy.Features.Ghost.Editor",
+    "references": [
+        "FriendSloppy.Features.Ghost",
+        "FriendSloppy.Features.Interact",
+        "Mirror",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [ "Editor" ],
+    "autoReferenced": false
+}

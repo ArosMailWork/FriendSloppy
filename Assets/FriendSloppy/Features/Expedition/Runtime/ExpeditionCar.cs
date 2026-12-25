@@ -3,6 +3,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using FriendSloppy.Features.Interact;
+using FriendSloppy.PlayerFeatures;
 using Mirror;
 using TMPro;
 using UnityEngine;
@@ -59,9 +60,10 @@ namespace FriendSloppy.Features.Expedition
         private void ServerTick()
         {
             // Polling: players who left drop out, players still loading count as not ready.
+            // Players out of play (IOutOfPlay) are neither counted nor ready.
             _ready.RemoveWhere(id => !NetworkServer.connections.ContainsKey(id));
-            _playerCount = NetworkServer.connections.Count;
-            _readyCount = _ready.Count;
+            (_readyCount, _playerCount) = ExpeditionRules.Count(NetworkServer.connections.Keys,
+                id => OutOfPlay.Is(NetworkServer.connections[id].identity), _ready.Contains);
 
             bool allReady = ExpeditionRules.AllReady(_readyCount, _playerCount);
             _mapMissing = allReady && !ExpeditionSession.IsAvailable(ExpeditionSession.SelectedMap);

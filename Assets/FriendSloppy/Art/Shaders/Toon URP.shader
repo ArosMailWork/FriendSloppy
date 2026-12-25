@@ -94,6 +94,7 @@
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
+            #pragma multi_compile _ LIGHTMAP_ON
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -102,6 +103,9 @@
                 float4 vertex : POSITION;
                 float2 uv : TEXCOORD0;
                 float3 normal : NORMAL;
+            #if defined(LIGHTMAP_ON)
+                float2 lightmapUV : TEXCOORD1;
+            #endif
             };
 
             struct v2f
@@ -110,7 +114,27 @@
                 float2 uv : TEXCOORD0;
                 float3 worldNormal : TEXCOORD1;
                 float3 positionWS : TEXCOORD2;
+            #if defined(LIGHTMAP_ON)
+                float2 lightmapUV : TEXCOORD3;
+            #endif
             };
+
+            // Set to 1 by ToonBakedProbes while a scene with baked light probes is loaded. Without it SampleSH would
+            // return the ambient probe and brighten every unbaked scene.
+            float _ToonBakedProbes;
+
+            // Baked light is banded like the realtime light (one band per shadow step), but the band edges are soft and
+            // part of the smooth gradient is kept: hard bands turn lightmap noise and bounce light into blotches.
+            #define BAKED_BAND_EDGE 0.2     // half width of the blend between two bands, in bands (0 = hard edge)
+            #define BAKED_BAND_STRENGTH 0.7 // 0 = smooth baked light, 1 = fully banded
+
+            float3 ToonBaked(float3 light, float bandSize)
+            {
+                float level = max(max(light.r, max(light.g, light.b)), 0.0001);
+                float x = level / bandSize;
+                float banded = (floor(x) + smoothstep(0.5 - BAKED_BAND_EDGE, 0.5 + BAKED_BAND_EDGE, frac(x))) * bandSize;
+                return max(light, 0.0) * (lerp(level, banded, BAKED_BAND_STRENGTH) / level); // scaling keeps the hue
+            }
 
             v2f vert (appdata input)
             {
@@ -119,6 +143,9 @@
                 o.pos = TransformWorldToHClip(o.positionWS);
                 o.worldNormal = TransformObjectToWorldNormal(input.normal);
                 o.uv = TRANSFORM_TEX(input.uv, _MainTex);
+            #if defined(LIGHTMAP_ON)
+                OUTPUT_LIGHTMAP_UV(input.lightmapUV, unity_LightmapST, o.lightmapUV);
+            #endif
                 return o;
             }
 
@@ -225,7 +252,15 @@
 
                 ToonAlphaClip(_sample.a);
 
-                float4 Lights = AdditionalLight + Mainlight;
+                // Baked lamps and bounce light. Baked lamps are not in the realtime light list, so nothing counts twice.
+                float4 BakedLight = 0;
+                #if defined(LIGHTMAP_ON)
+                    BakedLight.xyz = ToonBaked(SampleLightmap(i.lightmapUV, normal), stepSize);
+                #else
+                    if (_ToonBakedProbes > 0.5) BakedLight.xyz = ToonBaked(SampleSH(normal), stepSize);
+                #endif
+
+                float4 Lights = AdditionalLight + Mainlight + BakedLight;
                 float4 LightToonEffect = Lights + (_AmbientColor + specular + rim);
                 float4 col = LightToonEffect * _Color * _sample;
                 float4 emission = emissionTex * _EmissionColor * _EmissionStrength;
@@ -274,6 +309,56 @@
             {
                 ToonAlphaClip(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a);
                 return input.positionCS.z;
+            }
+            ENDHLSL
+        }
+
+        // Meta Pass: tells the lightmapper the surface colour and emission
+        Pass
+        {
+            Name "Meta"
+            Tags { "LightMode" = "Meta" }
+
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex MetaVert
+            #pragma fragment MetaFrag
+
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/MetaInput.hlsl"
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float2 uv0 : TEXCOORD0;
+                float2 uv1 : TEXCOORD1;
+                float2 uv2 : TEXCOORD2;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            Varyings MetaVert(Attributes input)
+            {
+                Varyings output;
+                output.positionCS = UnityMetaVertexPosition(input.positionOS.xyz, input.uv1, input.uv2);
+                output.uv = TRANSFORM_TEX(input.uv0, _MainTex);
+                return output;
+            }
+
+            half4 MetaFrag(Varyings input) : SV_Target
+            {
+                float4 albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
+                ToonAlphaClip(albedo.a);
+
+                MetaInput meta = (MetaInput)0;
+                meta.Albedo = albedo.rgb * _Color.rgb;
+                meta.Emission = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, input.uv).rgb * _EmissionColor.rgb * _EmissionStrength;
+                return UnityMetaFragment(meta);
             }
             ENDHLSL
         }

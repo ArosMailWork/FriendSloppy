@@ -14,11 +14,17 @@ namespace FriendSloppy.Samples.Mansion
         [SerializeField] private int minSideCircles = 1;
         [SerializeField] private int maxSideCircles = 3;
 
+        private const float MaxQuotaShare = 0.75f; // of the mana lying in the map, so a grown quota stays reachable
+
         private bool _begun;
 
         private void OnEnable() => RitualManager.ServerFinished += ExpeditionSession.ReportResult;
 
         private void OnDisable() => RitualManager.ServerFinished -= ExpeditionSession.ReportResult;
+
+        /// <summary>The quota limited to a share of the mana in the map; a map without valued props is not limited.</summary>
+        public static int CapQuota(int quota, int availableMana) =>
+            availableMana > 0 ? Mathf.Min(quota, Mathf.FloorToInt(availableMana * MaxQuotaShare)) : quota;
 
         private void Update()
         {
@@ -29,7 +35,10 @@ namespace FriendSloppy.Samples.Mansion
 
             _begun = true;
             int quota = ExpeditionSession.OnExpedition ? ExpeditionSession.CurrentQuota : defaultQuota;
-            ritual.ServerBegin(quota, Random.Range(minSideCircles, maxSideCircles + 1));
+            int available = 0;
+            foreach (ManaValue value in FindObjectsByType<ManaValue>(FindObjectsSortMode.None)) available += value.mana;
+
+            ritual.ServerBegin(CapQuota(quota, available), Random.Range(minSideCircles, maxSideCircles + 1));
         }
     }
 }

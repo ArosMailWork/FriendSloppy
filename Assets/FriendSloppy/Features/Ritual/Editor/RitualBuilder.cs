@@ -47,7 +47,9 @@ namespace FriendSloppy.Features.Ritual.Editor
                 box.size = new Vector3(SideRadius * 2f, 0.2f, SideRadius * 2f);
 
                 var mark = Group(root.transform, "Mark");
-                Ring(mark, SideRadius, 0.006f, 0.02f, Mat("SideMark", new Color(0.4f, 0.38f, 0.45f)));
+                // Glowing dashed amber ring: seen from across a dark room, not mistaken for the solid white drawing.
+                List<Transform> dashes = Ring(mark, SideRadius, 0.006f, 0.07f, Mat("SideMark", new Color(0.95f, 0.45f, 0.08f), true));
+                for (int i = 1; i < dashes.Count; i += 2) Object.DestroyImmediate(dashes[i].gameObject);
 
                 var drawing = Group(root.transform, "Drawing");
                 Material chalk = Mat("ChalkLine", new Color(0.95f, 0.95f, 0.9f), true);
@@ -300,14 +302,15 @@ namespace FriendSloppy.Features.Ritual.Editor
             EnsureFolder();
             string path = Folder + "/" + name + ".mat";
             var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            // Same toon look as the other builders; glowing lines need URP Lit for emission.
+            Shader shader = (glow ? null : Shader.Find("Roystan/ToonURP")) ?? Shader.Find("Universal Render Pipeline/Lit");
             if (!material)
             {
-                // Same toon look as the other builders; glowing lines need URP Lit for emission.
-                Shader shader = (glow ? null : Shader.Find("Roystan/ToonURP")) ?? Shader.Find("Universal Render Pipeline/Lit");
                 material = new Material(shader);
                 AssetDatabase.CreateAsset(material, path);
             }
 
+            material.shader = shader;
             material.color = color;
             if (glow)
             {

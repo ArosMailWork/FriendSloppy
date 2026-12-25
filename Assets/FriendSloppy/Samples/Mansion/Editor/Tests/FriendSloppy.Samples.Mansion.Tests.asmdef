@@ -2,6 +2,7 @@
     "name": "FriendSloppy.Samples.Mansion.Tests",
     "rootNamespace": "FriendSloppy.Samples.Mansion.Editor.Tests",
     "references": [
+        "FriendSloppy.Samples.Mansion",
         "FriendSloppy.Samples.Mansion.Editor",
         "FriendSloppy.Features.Expedition",
         "UnityEngine.TestRunner",

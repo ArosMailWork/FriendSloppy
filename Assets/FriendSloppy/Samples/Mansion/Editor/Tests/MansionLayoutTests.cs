@@ -8,6 +8,14 @@ namespace FriendSloppy.Samples.Mansion.Editor.Tests
     public class MansionLayoutTests
     {
         [Test]
+        public void QuotaIsCappedToAShareOfTheMapMana()
+        {
+            Assert.AreEqual(60, Mansion.MansionRitual.CapQuota(60, 155));
+            Assert.AreEqual(116, Mansion.MansionRitual.CapQuota(183, 155));
+            Assert.AreEqual(183, Mansion.MansionRitual.CapQuota(183, 0));
+        }
+
+        [Test]
         public void MansionData_HasNoProblems() => Assert.That(MansionChecks.Run(), Is.Empty);
 
         [Test]

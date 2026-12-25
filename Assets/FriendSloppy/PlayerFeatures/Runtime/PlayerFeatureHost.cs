@@ -39,6 +39,9 @@ namespace FriendSloppy.PlayerFeatures
         public override void OnStopClient() => Shutdown();
         public override void OnStopServer() => Shutdown();
 
+        // A client's scene change destroys the player without OnStopClient; features must still drop static subscriptions.
+        private void OnDestroy() => Shutdown();
+
         /// <summary>The local camera of this player (also when the camera is replaced). Raises ViewCameraChanged.</summary>
         public void SetViewCamera(Camera camera) => Context.SetViewCamera(camera);
 

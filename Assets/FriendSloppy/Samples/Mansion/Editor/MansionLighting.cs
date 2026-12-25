@@ -17,7 +17,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
     public static class MansionLighting
     {
         public const float Brightness = 2.5f; // multiplies every lamp: the one knob when the house is too dark
-        public const string Ambient = "#3D3848"; // dim violet, so unlit corners stay readable
+        public const string Ambient = "#6E667E"; // dim violet, so unlit corners stay readable
 
         private const string Warm = "#FFC68A", Candle = "#FF9A4D", Moon = "#9FB4FF", Damp = "#B9C9A0";
 

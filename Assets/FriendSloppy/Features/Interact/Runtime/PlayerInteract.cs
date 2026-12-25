@@ -150,7 +150,8 @@ namespace FriendSloppy.Features.Interact
 
             if (TargetInteractable != null)
             {
-                TargetInteractable.OnHoverExit(this);
+                // The target can already be destroyed (scene change); it takes no commands then.
+                if (!(TargetInteractable is UnityEngine.Object target) || target) TargetInteractable.OnHoverExit(this);
                 TargetInteractable.OnInteractableChanged -= OnTargetInteractableDataChangedHandler;
             }
 

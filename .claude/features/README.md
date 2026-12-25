@@ -38,6 +38,7 @@ One file per feature/module. Read the matching file BEFORE changing code of that
 | Settings UI | [settings-ui.md](settings-ui.md) | `UI/Settings`: `EscapeMenu` (Resume/Settings/Leave/Quit) + `SettingsMenu` built at runtime from the settings registry (slider/toggle/choice/rebind rows, confirm dialog), `CrosshairBinding`. |
 | Team shop | [shop.md](shop.md) | Team wallet, buy and unlock outfits at a counter (throw goods into the basket, buy / refresh buttons). |
 | Radio | [radio.md](radio.md) | Hand item that plays a synced music loop (`Features/Radio`): `Radio : Item`, voice distance curve, builder `RadioBuilder.Create`. |
+| Module switches | [module-switches.md](module-switches.md) | One asset with a tick box per module for the FPS test scene (`Tools/FriendSloppy/Modules`). |
 | Room reset | [room-reset.md](room-reset.md) | `Features/RoomReset`: per-room box volume + button that puts the room's networked objects back at their start pose; `IRoomResettable` hook. |
 | Fall respawn | [fall-respawn.md](fall-respawn.md) | `Features/FallRespawn`: 10 s below the kill height -> back to a spawn point. |
 | Drunk | [drunk.md](drunk.md) | Bar bottles (`Features/Drunk`): smash or throw to break, everyone nearby gets a nausea screen and a drunk voice for 30 s; builder `BarBuilder.Build`. |

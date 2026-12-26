@@ -48,7 +48,8 @@ namespace FriendSloppy.Samples.Mansion.Editor
             BuildDecor();
         }
 
-        /// <summary>Merges the decor parts into one static mesh per colour under "Decor"; the scene file keeps the meshes.</summary>
+        /// <summary>Merges the decor parts into one static mesh per room and colour under "Decor" (a room has its own light
+        /// layers); the scene file keeps the meshes.</summary>
         private static void BuildDecor()
         {
             // The turned rails replace the plain cubes of the gallery railings; their colliders stay.
@@ -57,19 +58,19 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 for (int i = rail.childCount - 1; i >= 0; i--)
                     Object.DestroyImmediate(rail.GetChild(i).gameObject);
 
-            var meshes = new Dictionary<(string color, bool noShadow), (List<Vector3> vertices, List<int> triangles)>();
+            var meshes = new Dictionary<(string room, string color, bool noShadow), (List<Vector3> vertices, List<int> triangles)>();
             foreach (DecorPart part in MansionDecor.Parts())
             {
-                if (!meshes.TryGetValue((part.Color, part.NoShadow), out var data))
-                    meshes[(part.Color, part.NoShadow)] = data = (new List<Vector3>(), new List<int>());
+                var key = (part.Room, part.Color, part.NoShadow);
+                if (!meshes.TryGetValue(key, out var data)) meshes[key] = data = (new List<Vector3>(), new List<int>());
                 if (part.Profile == null) AddBox(data.vertices, data.triangles, part);
                 else AddTurned(data.vertices, data.triangles, part);
             }
 
             Transform parent = Group("Decor");
-            foreach (var ((color, noShadow), data) in meshes)
+            foreach (var ((room, color, noShadow), data) in meshes)
             {
-                var mesh = new Mesh { name = "Decor " + color + (noShadow ? " no shadow" : "") };
+                var mesh = new Mesh { name = "Decor " + room + " " + color + (noShadow ? " no shadow" : "") };
                 if (data.vertices.Count > 30000) mesh.indexFormat = IndexFormat.UInt32; // UV2 may split vertices
                 mesh.SetVertices(data.vertices);
                 mesh.SetTriangles(data.triangles, 0);

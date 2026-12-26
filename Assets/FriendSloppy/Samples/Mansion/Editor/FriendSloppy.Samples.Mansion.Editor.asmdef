@@ -13,6 +13,8 @@
         "FriendSloppy.Features.Expedition",
         "FriendSloppy.Features.Expedition.Editor",
         "Mirror",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Core.Runtime",
         "FriendSloppy.Networking"
     ],
     "includePlatforms": [

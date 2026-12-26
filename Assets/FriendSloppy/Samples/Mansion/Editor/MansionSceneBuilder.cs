@@ -13,6 +13,7 @@ using FriendSloppy.Samples.FPSTest.Editor;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 namespace FriendSloppy.Samples.Mansion.Editor
@@ -25,6 +26,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
         private const float ChalkLift = 0.05f;   // half the chalk's height, so it rests on the furniture
         private const float CandleLift = 0.14f;  // same for the candle
         private const float StepRise = 0.25f;    // visual step height; walking happens on the invisible ramp
+        private static readonly string[] SceneryRoots = { "House", "Stairs", "Railings", "Furniture", "Decor" }; // never move
 
         private static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
 
@@ -63,6 +65,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             BuildMarkers();
             BuildLamps();
             BuildSpawnPoints();
+            BuildRoomLights();
 
             return FPSTestSceneBuilder.BuildCamera(new Vector3(0f, 2f, MansionLayout.Spawns[0][1] - 1.5f), Color.black);
         }
@@ -95,7 +98,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
         // NPCs on the markers, their NavMesh (draggable props are left out), plus the bats.
         private static void BuildNpcs()
         {
-            NpcBuilder.AddNavMesh(new[] { "House", "Stairs", "Railings", "Furniture", "Decor" }.Select(GameObject.Find).ToArray());
+            NpcBuilder.AddNavMesh(SceneryRoots.Select(GameObject.Find).ToArray());
             var batWood = FPSTestSceneBuilder.SaveMaterial(GeneratedDir + "/Materials/Bat.mat", FPSTestSceneBuilder.LitShader(),
                 new Color(0.8f, 0.55f, 0.3f));
             foreach (Marker marker in MansionProps.Markers)
@@ -212,8 +215,10 @@ namespace FriendSloppy.Samples.Mansion.Editor
         private static void BuildLamps()
         {
             Transform parent = Group("Lights");
-            foreach (Lamp lamp in MansionLighting.Lamps)
+            uint[] masks = MansionGeometry.LampMasks(MansionLighting.Lamps);
+            for (int i = 0; i < MansionLighting.Lamps.Length; i++)
             {
+                Lamp lamp = MansionLighting.Lamps[i];
                 Transform t = Child(parent, lamp.Room + " light");
                 t.position = new Vector3(lamp.X, MansionLayout.Find(lamp.Room).BaseY + lamp.Lift, lamp.Z);
                 var light = t.gameObject.AddComponent<Light>();
@@ -222,7 +227,40 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 light.intensity = lamp.Intensity * MansionLighting.Brightness;
                 light.color = Parse(lamp.Color);
                 light.shadows = lamp.Shadows ? LightShadows.Soft : LightShadows.None;
+                light.GetUniversalAdditionalLightData().renderingLayers = masks[i]; // lights its room and open neighbours only
             }
+        }
+
+        /// <summary>Gives the scenery the light layers of its room and stores the rooms for RoomLights.</summary>
+        private static void BuildRoomLights()
+        {
+            uint[] lampMasks = MansionGeometry.LampMasks(MansionLighting.Lamps);
+            var areas = new RoomArea[MansionLayout.Rooms.Length];
+            for (int i = 0; i < areas.Length; i++)
+            {
+                Room room = MansionLayout.Rooms[i];
+                Box3 b = MansionGeometry.ShellOf(room);
+                var bounds = new Bounds();
+                bounds.SetMinMax(new Vector3(b.X0, b.Y0, b.Z0), new Vector3(b.X1, b.Y1, b.Z1));
+                areas[i] = new RoomArea
+                {
+                    bounds = bounds,
+                    mask = MansionGeometry.RoomMask(room.Name, MansionLighting.Lamps, lampMasks),
+                    neighbours = MansionLayout.Doors.Where(d => d.A == room.Name || d.B == room.Name)
+                        .Select(d => Array.FindIndex(MansionLayout.Rooms, r => r.Name == (d.A == room.Name ? d.B : d.A)))
+                        .Distinct().ToArray(),
+                };
+            }
+
+            Renderer[] scenery = SceneryRoots.SelectMany(name => GameObject.Find(name).GetComponentsInChildren<Renderer>(true)).ToArray();
+            foreach (Renderer renderer in scenery)
+            {
+                int room = RoomLights.RoomAt(areas, renderer.bounds.center);
+                if (room < 0) Debug.LogWarning("Mansion: " + renderer.name + " is outside every room, all lamps light it.");
+                renderer.renderingLayerMask = room < 0 ? uint.MaxValue : areas[room].mask;
+            }
+
+            new GameObject("RoomLights").AddComponent<RoomLights>().Configure(areas, scenery);
         }
 
         private static void BuildSpawnPoints()

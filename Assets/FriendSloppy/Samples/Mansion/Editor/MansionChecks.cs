@@ -1,6 +1,7 @@
 // Sanity checks on the mansion data (no scene needed). Returns one line per problem; empty = fine.
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace FriendSloppy.Samples.Mansion.Editor
 {
@@ -19,6 +20,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             CheckContents(errors);
             CheckCounts(errors);
             CheckDecor(errors);
+            CheckLightLayers(errors);
             MansionRouteChecks.Run(errors);
             return errors;
         }
@@ -50,6 +52,22 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
             foreach (Room r in rooms)
                 if (!reached.Contains(r.Name)) errors.Add(r.Name + " is not reachable from the hall");
+        }
+
+        private static void CheckLightLayers(List<string> errors)
+        {
+            uint used = 0;
+            int[] colours = MansionGeometry.LampColours(MansionLighting.Lamps);
+            foreach (uint mask in MansionGeometry.LampMasks(MansionLighting.Lamps)) used |= mask;
+            foreach (int colour in colours)
+                if (colour >= MansionGeometry.LampLayerBits)
+                {
+                    errors.Add("Not enough light layers: shorten lamp ranges, some walls would let light through");
+                    break;
+                }
+
+            if ((used & ~RenderingLayerMask.GetDefinedRenderingLayersCombinedMaskValue()) != 0)
+                errors.Add("Lamps use rendering layers without a name: add them in Project Settings > Tags and Layers");
         }
 
         private static Box3 Shell(Room r) => new Box3(r.X0, r.BaseY, r.Z0, r.X1, r.TopY, r.Z1);

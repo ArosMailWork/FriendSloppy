@@ -1,4 +1,5 @@
-// Pure maths shared by the builder and the layout checks: wall panels with door holes, resting heights.
+// Pure maths shared by the builder and the layout checks: wall panels with door holes, resting heights, which lamp
+// lights which room and the light layers that keep lamps from shining through walls.
 using System;
 using System.Collections.Generic;
 
@@ -26,6 +27,121 @@ namespace FriendSloppy.Samples.Mansion.Editor
     public static class MansionGeometry
     {
         private const float MaxRestHeight = 1.6f; // furniture higher than this above the floor is not a surface
+
+        /// <summary>Rendering layers 1..31 are for lamps. Layer 0 is on every mansion renderer, so lights with the
+        /// default mask (candles, effects) keep lighting everything.</summary>
+        public const int LampLayerBits = 31;
+        public const uint DefaultLayer = 1u;
+
+        public static float LampY(Lamp l) => MansionLayout.Find(l.Room).BaseY + l.Lift;
+
+        /// <summary>The room including its floor and ceiling slabs.</summary>
+        public static Box3 ShellOf(Room r) => new Box3(r.X0, r.BaseY - MansionLayout.SlabThickness, r.Z0,
+            r.X1, r.TopY + MansionLayout.SlabThickness, r.Z1);
+
+        /// <summary>The flat opening of a door.</summary>
+        public static Box3 DoorBox(Door d)
+        {
+            MansionLayout.SharedEdge(MansionLayout.Find(d.A), MansionLayout.Find(d.B), out bool alongX, out float line, out _, out _);
+            float sill = d.Level * MansionLayout.LevelHeight, top = sill + MansionLayout.DoorHeight;
+            return alongX ? new Box3(d.At - d.Width / 2, sill, line, d.At + d.Width / 2, top, line)
+                : new Box3(line, sill, d.At - d.Width / 2, line, top, d.At + d.Width / 2);
+        }
+
+        public static float Distance(float x, float y, float z, Box3 b)
+        {
+            float dx = Math.Max(0f, Math.Max(b.X0 - x, x - b.X1));
+            float dy = Math.Max(0f, Math.Max(b.Y0 - y, y - b.Y1));
+            float dz = Math.Max(0f, Math.Max(b.Z0 - z, z - b.Z1));
+            return (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
+        /// <summary>The lamp's own room plus the rooms behind a door that its range reaches. A floor or a wall without
+        /// a door always stops it.</summary>
+        public static HashSet<string> LitRooms(Lamp lamp)
+        {
+            var rooms = new HashSet<string> { lamp.Room };
+            foreach (Door d in MansionLayout.Doors)
+                if ((d.A == lamp.Room || d.B == lamp.Room) && Distance(lamp.X, LampY(lamp), lamp.Z, DoorBox(d)) < lamp.Range)
+                    rooms.Add(d.A == lamp.Room ? d.B : d.A);
+            return rooms;
+        }
+
+        /// <summary>A colour (0, 1, 2...) per lamp by graph colouring. Two lamps get different colours when one of them
+        /// lights a room that the other one reaches but must not light.</summary>
+        public static int[] LampColours(Lamp[] lamps)
+        {
+            var lit = new HashSet<string>[lamps.Length];
+            var conflicts = new HashSet<int>[lamps.Length];
+            for (int i = 0; i < lamps.Length; i++)
+            {
+                lit[i] = LitRooms(lamps[i]);
+                conflicts[i] = new HashSet<int>();
+            }
+
+            foreach (Room room in MansionLayout.Rooms)
+                for (int blocked = 0; blocked < lamps.Length; blocked++)
+                {
+                    Lamp lamp = lamps[blocked];
+                    if (lit[blocked].Contains(room.Name) || Distance(lamp.X, LampY(lamp), lamp.Z, ShellOf(room)) >= lamp.Range)
+                        continue;
+
+                    for (int i = 0; i < lamps.Length; i++)
+                        if (lit[i].Contains(room.Name))
+                        {
+                            conflicts[i].Add(blocked);
+                            conflicts[blocked].Add(i);
+                        }
+                }
+
+            var colours = new int[lamps.Length];
+            for (int i = 0; i < colours.Length; i++) colours[i] = -1;
+            var used = new HashSet<int>();
+            for (int done = 0; done < lamps.Length; done++)
+            {
+                // The lamp with the most differently coloured neighbours first (DSatur): needs few colours.
+                int next = -1, nextTaken = -1;
+                for (int i = 0; i < lamps.Length; i++)
+                {
+                    if (colours[i] >= 0) continue;
+                    used.Clear();
+                    foreach (int j in conflicts[i])
+                        if (colours[j] >= 0) used.Add(colours[j]);
+                    if (used.Count > nextTaken || used.Count == nextTaken && conflicts[i].Count > conflicts[next].Count)
+                    {
+                        next = i;
+                        nextTaken = used.Count;
+                    }
+                }
+
+                used.Clear();
+                foreach (int j in conflicts[next])
+                    if (colours[j] >= 0) used.Add(colours[j]);
+                int colour = 0;
+                while (used.Contains(colour)) colour++;
+                colours[next] = colour;
+            }
+
+            return colours;
+        }
+
+        /// <summary>Rendering layer mask per lamp. A colour beyond <see cref="LampLayerBits"/> gets 0 (checked by MansionChecks).</summary>
+        public static uint[] LampMasks(Lamp[] lamps)
+        {
+            int[] colours = LampColours(lamps);
+            var masks = new uint[lamps.Length];
+            for (int i = 0; i < masks.Length; i++) masks[i] = colours[i] < LampLayerBits ? 1u << (colours[i] + 1) : 0u;
+            return masks;
+        }
+
+        /// <summary>Rendering layer mask of everything standing in a room.</summary>
+        public static uint RoomMask(string room, Lamp[] lamps, uint[] lampMasks)
+        {
+            uint mask = DefaultLayer;
+            for (int i = 0; i < lamps.Length; i++)
+                if (LitRooms(lamps[i]).Contains(room)) mask |= lampMasks[i];
+            return mask;
+        }
 
         public static Box3 BoxOf(Piece p) => Box3.At(p.X, p.Bottom, p.Z, p.W, p.H, p.D);
 

@@ -85,6 +85,7 @@ The Hall is the unchanged centre.
 - A 0.4 m radius player can walk between all doors and stair ends of a floor, and reach the markers.
 - Slab edges above a drop have a rail (`MansionLayout.Rails` hall gallery, `LandingRails` elsewhere).
 - Every room has a lamp, at most 56 lamps; flights are z-direction only.
+- The long corridors have two extra shadowless lamps near their ends (one middle lamp left the ends black).
 - Props, markers, stones and furniture rest on the room's **base** floor: nothing can be placed on a balcony or landing.
 
 ## Markers (root `Markers`)
@@ -104,7 +105,8 @@ Look checked by screenshots and reachability by a capsule flood fill; stair feel
 Fall respawn's kill height is -5; the basement floor is -3.5.
 
 ## Baked lighting
-Optional step after building: menu `Tools/FriendSloppy/Bake Mansion Lighting` (`Editor/MansionBake.cs`). Only lamp shadows
+The mansion ships **unbaked** (all lamps realtime, no lamp shadows). Owner decision 2026-12-26: do not bake any more.
+Unused tool: menu `Tools/FriendSloppy/Bake Mansion Lighting` (`Editor/MansionBake.cs`). Only lamp shadows
 are baked (lamps become Mixed + Shadowmask), the light stays realtime; rebuilding the scene returns it to unbaked. Details: [toon-baking.md](toon-baking.md).
 
 ## Hall floor

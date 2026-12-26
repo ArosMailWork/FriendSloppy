@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 09e98ba0e508456fbfae789d9e58a884, type: 3}
   m_Name: StoneCatalog
   m_EditorClassIdentifier: FriendSloppy.Features.MagicStones::FriendSloppy.Features.MagicStones.StoneCatalog
-  stones:
+  items:
   - {fileID: 7371396369479897760, guid: a2017647aa39c224c9662f5338c0ce34, type: 3}
   - {fileID: 2537089013927783291, guid: ef5096021da521245bfb746fdf34ff86, type: 3}
+  - {fileID: 6979959484873560321, guid: 78038b8e67a9c2845a4b2ad49ca8e531, type: 3}

@@ -323,6 +323,7 @@ GameObject:
   - component: {fileID: 661861112056817353}
   - component: {fileID: 1635510745372308602}
   - component: {fileID: 9089448054841882938}
+  - component: {fileID: 6660922866225334837}
   m_Layer: 8
   m_Name: Wanderer
   m_TagString: Untagged
@@ -536,7 +537,17 @@ MonoBehaviour:
   dampingRatio: 1
   maxAngularSpeed: 8
   angularDamping: 4
-  pinWhenTooHeavy: 1
+  holderWalkSpeed: 5
+  liftFollowFactor: 2
+  dragCatchUp: 1.25
+  dragGain: 5
+  dragAcceleration: 8
+  dragTurnRate: 4
+  uprightGain: 6
+  dragLeanDegrees: 6
+  stepHeight: 0.2
+  stepLiftSpeed: 1.5
+  pushSpeed: 2
   calmHeldBody: 1
   bodyMaxAngularSpeed: 2.5
   bodyAngularDamping: 10
@@ -555,6 +566,22 @@ MonoBehaviour:
     objectLag: 0.16
     strainJitter: 0.05
     strainPulseBoost: 3
+--- !u!114 &6660922866225334837
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5425882306713120104}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11a13c4309e904b42abd8d154baf9984, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FriendSloppy.Features.Rope::FriendSloppy.Features.Rope.Tieable
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
+  settings: {fileID: 11400000, guid: 25f88022170eb7847b2b051f521b2412, type: 2}
 --- !u!1 &6070869772111480643
 GameObject:
   m_ObjectHideFlags: 0

@@ -19,7 +19,7 @@ clears the sacrifice flag, a new round never revives). A ghost is `IOutOfAction`
   `PlayerContext.SetBlocked` stops grab, items, E and emotes; `PlayerController.Suspended` stops walking and its camera.
 - Own view: camera behind a living player (never through level geometry), LMB / RMB = next / previous, watched one dies or
   leaves = next; nobody living = the camera stays, free look. FMOD ears move to the watched player (`GhostEars` object).
-  HUD: "You are dead" / "Watching: Name".
+  HUD (bottom centre, clear of the ritual panel): "You are dead" / "Watching: Name".
 - Others see a half-transparent figure in the player's colour beside the watched player. The voice plays from the figure
   (`VoicePlayer.AnchorOverride`). The speaking mic icon stays with the hidden body, so ghosts show none.
 - Scene change: the server store (key = connection, like the magic stones; reset per host session) spawns them as ghosts again,

@@ -69,6 +69,7 @@ namespace FriendSloppy.Settings
             {
                 Id = "graphics.lampShadows", Category = c, Label = "Lamp shadows", Tooltip = "How many nearby lamps cast shadows.",
                 Order = 5, Type = SettingType.Choice, Options = LampShadowNames, Default = high[4],
+                Apply = v => ApplyShadowAtlas((int)v),
             });
             // Registered last, first in the list. Never stored: it always shows what the rows below add up to.
             SettingsService.Register(new SettingDef
@@ -78,6 +79,15 @@ namespace FriendSloppy.Settings
                 SessionOnly = true, Load = () => QualityPresets.Match(SettingsService.Get),
                 Apply = v => QualityPresets.Apply((int)v, SettingsService.Get, (id, value) => SettingsService.Set(id, value, false)),
             });
+        }
+
+        // Each shadowed lamp is a point light: 6 maps of 512 px. A 2048 atlas holds 16 maps (2 lamps), 4096 holds 64.
+        private static void ApplyShadowAtlas(int option)
+        {
+            if (_copy == null) return;
+
+            int lamps = QualityPresets.LampShadowCounts[Mathf.Clamp(option, 0, QualityPresets.LampShadowCounts.Length - 1)];
+            _copy.additionalLightsShadowmapResolution = lamps > 2 ? 4096 : 2048;
         }
 
         private static void ApplyAntiAliasing()

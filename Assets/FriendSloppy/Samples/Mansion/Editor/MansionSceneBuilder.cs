@@ -226,8 +226,14 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 light.range = lamp.Range;
                 light.intensity = lamp.Intensity * MansionLighting.Brightness;
                 light.color = Parse(lamp.Color);
-                light.shadows = lamp.Shadows ? LightShadows.Soft : LightShadows.None;
-                light.GetUniversalAdditionalLightData().renderingLayers = masks[i]; // lights its room and open neighbours only
+                light.shadows = LightShadows.None; // NearLampShadows turns them on for the lamps near the player
+                UniversalAdditionalLightData data = light.GetUniversalAdditionalLightData();
+                data.renderingLayers = masks[i];   // lights its room and open neighbours only
+                data.softShadowQuality = SoftShadowQuality.Low; // the toon shader sharpens the edge anyway
+                var serialized = new SerializedObject(data); // the shadow resolution tier has no public setter
+                serialized.FindProperty("m_AdditionalLightsShadowResolutionTier").intValue =
+                    UniversalAdditionalLightData.AdditionalLightsShadowResolutionTierMedium; // 512 px per face
+                serialized.ApplyModifiedPropertiesWithoutUndo();
             }
         }
 
@@ -263,6 +269,9 @@ namespace FriendSloppy.Samples.Mansion.Editor
             var lights = new GameObject("RoomLights");
             lights.AddComponent<RoomLights>().Configure(areas, scenery);
             lights.AddComponent<LightFloor>().Configure(Parse(MansionLighting.LightFloor));
+            Light[] lamps = GameObject.Find("Lights").GetComponentsInChildren<Light>(); // in MansionLighting order
+            lights.AddComponent<NearLampShadows>().Configure(lamps,
+                MansionLighting.Lamps.Select(l => Array.FindIndex(MansionLayout.Rooms, r => r.Name == l.Room)).ToArray());
         }
 
         private static void BuildSpawnPoints()

@@ -170,6 +170,13 @@ namespace FriendSloppy.Networking
             SceneChangeStarted?.Invoke(newSceneName);
         }
 
+        public override void OnClientSceneChanged()
+        {
+            // Before Ready (sent by the base call): the server's spawns and Rpcs must find awake objects.
+            if (!NetworkServer.active) SceneObjectWaker.WakeLoaded();
+            base.OnClientSceneChanged();
+        }
+
         public override void OnServerSceneChanged(string sceneName)
         {
             base.OnServerSceneChanged(sceneName);

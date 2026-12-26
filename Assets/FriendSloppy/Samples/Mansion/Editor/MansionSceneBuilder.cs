@@ -306,6 +306,10 @@ namespace FriendSloppy.Samples.Mansion.Editor
             return go.transform;
         }
 
+        /// <summary>Never moves: batched and used for occlusion culling. No lighting is baked.</summary>
+        private static void MarkStatic(GameObject go) => GameObjectUtility.SetStaticEditorFlags(go,
+            StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
+
         /// <summary>A static box with a collider filling the given corners.</summary>
         private static GameObject Solid(Transform parent, string name, Box3 b, string color)
         {
@@ -315,7 +319,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             go.transform.position = new Vector3((b.X0 + b.X1) * 0.5f, (b.Y0 + b.Y1) * 0.5f, (b.Z0 + b.Z1) * 0.5f);
             go.transform.localScale = new Vector3(b.X1 - b.X0, b.Y1 - b.Y0, b.Z1 - b.Z0);
             go.GetComponent<MeshRenderer>().sharedMaterial = Mat(color);
-            go.isStatic = true;
+            MarkStatic(go);
             return go;
         }
 

@@ -250,10 +250,6 @@ namespace FriendSloppy.Samples.Mansion.Editor
             var rooms = new HashSet<string>();
             foreach (Marker m in MansionProps.Markers)
                 if (m.Name.StartsWith("SideCircle") && (m.Room == "Cellar" || !rooms.Add(m.Room))) errors.Add(m.Name + " needs its own non-cellar room");
-            int shadows = 0;
-            foreach (Lamp l in MansionLighting.Lamps)
-                if (l.Shadows) shadows++;
-            if (shadows > 4) errors.Add("More than 4 shadow lights");
         }
     }
 }

@@ -205,46 +205,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
         public static Box3 BoxOf(Piece p) => Box3.At(p.X, p.Bottom, p.Z, p.W, p.H, p.D);
 
-        private const int ShadowmaskChannels = 4; // Unity stores at most 4 overlapping baked shadows
         private const float RailThickness = 0.1f, RailSegment = 0.5f;
-
-        /// <summary>Lamp indices by shadow priority: the first lamp of every room, then the others in table order.</summary>
-        public static List<int> ShadowPriority(Lamp[] lamps)
-        {
-            var order = new List<int>();
-            var rooms = new HashSet<string>();
-            for (int i = 0; i < lamps.Length; i++)
-                if (rooms.Add(lamps[i].Room)) order.Add(i);
-            for (int i = 0; i < lamps.Length; i++)
-                if (!order.Contains(i)) order.Add(i);
-            return order;
-        }
-
-        /// <summary>Planned shadowmask channel per lamp, -1 = no baked shadow. Lamps whose ranges overlap need different
-        /// channels; without = lamps the bake had to give up.</summary>
-        public static int[] ShadowChannels(Lamp[] lamps, ICollection<int> without = null)
-        {
-            var channels = new int[lamps.Length];
-            for (int i = 0; i < channels.Length; i++) channels[i] = -1;
-            foreach (int i in ShadowPriority(lamps))
-                for (int channel = 0; channel < ShadowmaskChannels && channels[i] < 0; channel++)
-                {
-                    if (without != null && without.Contains(i)) break;
-                    bool free = true;
-                    for (int j = 0; j < lamps.Length; j++)
-                        free &= channels[j] != channel || !LampsOverlap(lamps[i], lamps[j]);
-                    if (free) channels[i] = channel;
-                }
-
-            return channels;
-        }
-
-        public static bool LampsOverlap(Lamp a, Lamp b)
-        {
-            float dx = a.X - b.X, dz = a.Z - b.Z, reach = a.Range + b.Range;
-            float dy = MansionLayout.Find(a.Room).BaseY + a.Lift - MansionLayout.Find(b.Room).BaseY - b.Lift;
-            return dx * dx + dy * dy + dz * dz < reach * reach;
-        }
 
         /// <summary>Invisible walls along both sides of a flight: short boxes that follow the slope.</summary>
         public static List<Box3> StairRails(Stair s)

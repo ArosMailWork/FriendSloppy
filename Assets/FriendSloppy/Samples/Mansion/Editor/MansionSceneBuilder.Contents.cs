@@ -3,7 +3,6 @@
 using System.Collections.Generic;
 using FriendSloppy.Features.Ritual;
 using FriendSloppy.Samples.FPSTest.Editor;
-using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -28,9 +27,9 @@ namespace FriendSloppy.Samples.Mansion.Editor
                     case PieceKind.Barrel:
                         Transform barrel = Child(parent, p.Name);
                         barrel.position = centre;
-                        Visual(barrel, PrimitiveType.Cylinder, Vector3.zero, new Vector3(p.W, p.H, p.D), p.Color).isStatic = true;
+                        MarkStatic(Visual(barrel, PrimitiveType.Cylinder, Vector3.zero, new Vector3(p.W, p.H, p.D), p.Color));
                         barrel.gameObject.AddComponent<BoxCollider>().size = new Vector3(p.W, p.H, p.D);
-                        barrel.gameObject.isStatic = true;
+                        MarkStatic(barrel.gameObject);
                         break;
                     case PieceKind.Shelf:
                         Solid(parent, p.Name, box, p.Color);
@@ -71,19 +70,18 @@ namespace FriendSloppy.Samples.Mansion.Editor
             foreach (var ((room, color, noShadow), data) in meshes)
             {
                 var mesh = new Mesh { name = "Decor " + room + " " + color + (noShadow ? " no shadow" : "") };
-                if (data.vertices.Count > 30000) mesh.indexFormat = IndexFormat.UInt32; // UV2 may split vertices
+                if (data.vertices.Count > ushort.MaxValue) mesh.indexFormat = IndexFormat.UInt32;
                 mesh.SetVertices(data.vertices);
                 mesh.SetTriangles(data.triangles, 0);
                 mesh.RecalculateNormals(); // no shared vertices between faces: flat shading
                 mesh.RecalculateBounds();
-                Unwrapping.GenerateSecondaryUVSet(mesh);
 
                 Transform t = Child(parent, mesh.name);
                 t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
                 var renderer = t.gameObject.AddComponent<MeshRenderer>();
                 renderer.sharedMaterial = Mat(color);
                 if (noShadow) renderer.shadowCastingMode = ShadowCastingMode.Off;
-                t.gameObject.isStatic = true;
+                MarkStatic(t.gameObject);
             }
         }
 
@@ -141,13 +139,13 @@ namespace FriendSloppy.Samples.Mansion.Editor
         {
             const float top = 0.1f, leg = 0.1f;
             table.position = centre;
-            table.gameObject.isStatic = true;
+            MarkStatic(table.gameObject);
             table.gameObject.AddComponent<BoxCollider>().size = new Vector3(p.W, p.H, p.D);
-            Visual(table, PrimitiveType.Cube, new Vector3(0f, (p.H - top) * 0.5f, 0f), new Vector3(p.W, top, p.D), p.Color).isStatic = true;
+            MarkStatic(Visual(table, PrimitiveType.Cube, new Vector3(0f, (p.H - top) * 0.5f, 0f), new Vector3(p.W, top, p.D), p.Color));
             for (int x = -1; x <= 1; x += 2)
             for (int z = -1; z <= 1; z += 2)
-                Visual(table, PrimitiveType.Cube, new Vector3(x * (p.W * 0.5f - leg), -top * 0.5f, z * (p.D * 0.5f - leg)),
-                    new Vector3(leg, p.H - top, leg), p.Color).isStatic = true;
+                MarkStatic(Visual(table, PrimitiveType.Cube, new Vector3(x * (p.W * 0.5f - leg), -top * 0.5f, z * (p.D * 0.5f - leg)),
+                    new Vector3(leg, p.H - top, leg), p.Color));
         }
 
         /// <summary>Rows of coloured spines just proud of both long faces (no colliders).</summary>
@@ -164,7 +162,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 float y = p.Bottom + 0.35f + row * 0.6f;
                 Vector3 at = alongX ? new Vector3(p.X + along, y, p.Z + across) : new Vector3(p.X + across, y, p.Z + along);
                 Vector3 size = alongX ? new Vector3(0.16f, 0.42f, 0.02f) : new Vector3(0.02f, 0.42f, 0.16f);
-                Visual(parent, PrimitiveType.Cube, at, size, BookColors[(i + row * 2) % BookColors.Length]).isStatic = true;
+                MarkStatic(Visual(parent, PrimitiveType.Cube, at, size, BookColors[(i + row * 2) % BookColors.Length]));
             }
         }
 

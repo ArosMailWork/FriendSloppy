@@ -62,6 +62,9 @@
             float _Smoothness;
         CBUFFER_END
 
+        // Global, not per material: the least light any surface gets (Mansion LightFloor). Black when nothing sets it.
+        float4 _ToonLightFloor;
+
         TEXTURE2D(_MainTex);     SAMPLER(sampler_MainTex);
         TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
 
@@ -261,7 +264,9 @@
                 Mainlight.xyz = max(Mainlight.xyz + specular, MAIN_LIGHT_FLOOR * mainLight.color);
 
                 float4 Lights = AdditionalLight + Mainlight;
-                float4 LightToonEffect = Lights + (_AmbientColor + rim);
+                float4 LightToonEffect = Lights + _AmbientColor;
+                LightToonEffect.rgb = max(LightToonEffect.rgb, _ToonLightFloor.rgb); // holds in shadow and far from lamps
+                LightToonEffect += rim;
                 float4 col = LightToonEffect * _Color * _sample;
                 float4 emission = emissionTex * _EmissionColor * _EmissionStrength;
 

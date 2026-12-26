@@ -41,6 +41,18 @@ namespace FriendSloppy.Samples.Mansion.Editor.Tests
         }
 
         [Test]
+        public void TheBrightnessEstimateDropsWhenARoomLosesItsLamps()
+        {
+            Room crypt = MansionLayout.Find("Crypt");
+            MansionGeometry.FloorLight(crypt, MansionLighting.Lamps, out float average, out float darkest);
+            MansionGeometry.FloorLight(crypt, System.Array.FindAll(MansionLighting.Lamps, l => l.Room != "Crypt"),
+                out float without, out _);
+            Assert.Greater(average, darkest);
+            Assert.Greater(darkest, 0f);
+            Assert.Less(without, average * 0.5f);
+        }
+
+        [Test]
         public void EveryPointOfARoomIsFoundInThatRoom()
         {
             var areas = new List<RoomArea>();

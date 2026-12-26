@@ -2,6 +2,7 @@
 // lights which room and the light layers that keep lamps from shining through walls.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace FriendSloppy.Samples.Mansion.Editor
 {
@@ -141,6 +142,65 @@ namespace FriendSloppy.Samples.Mansion.Editor
             for (int i = 0; i < lamps.Length; i++)
                 if (LitRooms(lamps[i]).Contains(room)) mask |= lampMasks[i];
             return mask;
+        }
+
+        private const float LightGrid = 1f, LightGridInset = 0.4f; // metres between floor samples, and from the walls
+        private const int ToonBands = 4;                             // _ShadowSteps of the toon shader
+
+        /// <summary>Estimated lamp light on the floor of a room, sampled on a grid (toon bands, no shadows): the average
+        /// and the darkest sample. Same falloff as URP point lights.</summary>
+        public static void FloorLight(Room room, Lamp[] lamps, out float average, out float darkest)
+        {
+            var lamped = lamps.Where(l => LitRooms(l).Contains(room.Name)).ToList();
+            float sum = 0f;
+            int count = 0;
+            darkest = float.MaxValue;
+            foreach (float x in Samples(room.X0, room.X1))
+            foreach (float z in Samples(room.Z0, room.Z1))
+            {
+                float y = room.BaseY, light = 0f;
+                foreach (Slab s in MansionLayout.Slabs) // solid landings: their top is the floor there
+                    if (s.Room == room.Name && x >= s.X0 && x <= s.X1 && z >= s.Z0 && z <= s.Z1
+                        && s.TopY - s.Thickness <= room.BaseY + 0.01f)
+                        y = Math.Max(y, s.TopY);
+
+                foreach (Lamp lamp in lamped)
+                {
+                    float dx = lamp.X - x, dy = LampY(lamp) - y, dz = lamp.Z - z;
+                    float d2 = dx * dx + dy * dy + dz * dz, range2 = lamp.Range * lamp.Range;
+                    if (dy <= 0f || d2 >= range2) continue;
+
+                    float fade = 1f - d2 / range2 * (d2 / range2);
+                    float band = Math.Min(ToonBands, (int)(dy / (float)Math.Sqrt(d2) * ToonBands) + 1) / (float)ToonBands;
+                    light += lamp.Intensity * MansionLighting.Brightness * Luminance(lamp.Color) * fade * fade * band / d2;
+                }
+
+                sum += light;
+                count++;
+                darkest = Math.Min(darkest, light);
+            }
+
+            average = sum / count;
+        }
+
+        private static IEnumerable<float> Samples(float from, float to)
+        {
+            from += LightGridInset;
+            to -= LightGridInset;
+            int count = Math.Max(2, (int)Math.Ceiling((to - from) / LightGrid) + 1);
+            for (int i = 0; i < count; i++) yield return from + (to - from) * i / (count - 1);
+        }
+
+        /// <summary>Perceived brightness of a "#RRGGBB" colour in linear space (0..1).</summary>
+        private static float Luminance(string hex)
+        {
+            float Linear(int at)
+            {
+                float c = Convert.ToInt32(hex.Substring(at, 2), 16) / 255f;
+                return c <= 0.04045f ? c / 12.92f : (float)Math.Pow((c + 0.055f) / 1.055f, 2.4);
+            }
+
+            return 0.2126f * Linear(1) + 0.7152f * Linear(3) + 0.0722f * Linear(5);
         }
 
         public static Box3 BoxOf(Piece p) => Box3.At(p.X, p.Bottom, p.Z, p.W, p.H, p.D);

@@ -10,6 +10,8 @@ namespace FriendSloppy.Samples.Mansion.Editor
         private const float MinDoorWidth = 1.4f, MinCorridor = 2f, MaxSlope = 40f;
         private static readonly float MinDoorHeight = 2.3f;
         private const float DoorApproach = 1f; // free floor needed on both sides of a doorway
+        private const float MinRoomLight = 0.18f; // average estimated lamp light on a room's floor (the hall has 0.36)
+        private const float MinSpotLight = 0.03f; // darkest floor sample: corners and the ends of long corridors
 
         public static List<string> Run()
         {
@@ -21,6 +23,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
             CheckCounts(errors);
             CheckDecor(errors);
             CheckLightLayers(errors);
+            CheckBrightness(errors);
             MansionRouteChecks.Run(errors);
             return errors;
         }
@@ -68,6 +71,16 @@ namespace FriendSloppy.Samples.Mansion.Editor
 
             if ((used & ~RenderingLayerMask.GetDefinedRenderingLayersCombinedMaskValue()) != 0)
                 errors.Add("Lamps use rendering layers without a name: add them in Project Settings > Tags and Layers");
+        }
+
+        private static void CheckBrightness(List<string> errors)
+        {
+            foreach (Room room in MansionLayout.Rooms)
+            {
+                MansionGeometry.FloorLight(room, MansionLighting.Lamps, out float average, out float darkest);
+                if (average < MinRoomLight || darkest < MinSpotLight)
+                    errors.Add($"{room.Name} is too dark (average {average:0.000}, darkest spot {darkest:0.000}): see MansionLighting");
+            }
         }
 
         private static Box3 Shell(Room r) => new Box3(r.X0, r.BaseY, r.Z0, r.X1, r.TopY, r.Z1);

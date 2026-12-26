@@ -260,7 +260,9 @@ namespace FriendSloppy.Samples.Mansion.Editor
                 renderer.renderingLayerMask = room < 0 ? uint.MaxValue : areas[room].mask;
             }
 
-            new GameObject("RoomLights").AddComponent<RoomLights>().Configure(areas, scenery);
+            var lights = new GameObject("RoomLights");
+            lights.AddComponent<RoomLights>().Configure(areas, scenery);
+            lights.AddComponent<LightFloor>().Configure(Parse(MansionLighting.LightFloor));
         }
 
         private static void BuildSpawnPoints()

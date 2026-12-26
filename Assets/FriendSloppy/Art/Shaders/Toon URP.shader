@@ -93,6 +93,8 @@
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            // Light layers: a lamp only lights renderers sharing a rendering layer with it (same as URP Lit)
+            #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
             // Shadows of the lamps baked in Shadowmask mode: a texture on static objects, probes on moving ones
             #pragma multi_compile _ LIGHTMAP_ON
@@ -158,6 +160,9 @@
             float3 ToonAdditionalLight(uint lightIndex, float3 positionWS, float3 normal, int steps, float stepSize, half4 shadowMask)
             {
                 Light light = GetAdditionalLight(lightIndex, positionWS, shadowMask);
+            #if defined(_LIGHT_LAYERS)
+                if (!IsMatchingLightLayer(light.layerMask, GetMeshRenderingLayer())) return 0;
+            #endif
                 float NdotL = dot(light.direction, normal);
                 float shadow = smoothstep(0.5 - BAKED_SHADOW_EDGE, 0.5 + BAKED_SHADOW_EDGE, light.shadowAttenuation);
                 return ToonSteps(NdotL, steps, stepSize) * light.color * light.distanceAttenuation * shadow;

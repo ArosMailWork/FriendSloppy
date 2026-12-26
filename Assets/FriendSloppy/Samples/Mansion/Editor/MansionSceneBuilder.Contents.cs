@@ -1,6 +1,7 @@
 // Turns the furniture and prop tables into objects. A new furniture kind or prop look is a data row plus, for
 // furniture kinds only, one case in BuildFurniture. Decor rows (MansionDecor) become one mesh per colour.
 using System.Collections.Generic;
+using System.Linq;
 using FriendSloppy.Features.Ritual;
 using FriendSloppy.Samples.FPSTest.Editor;
 using UnityEngine;
@@ -32,8 +33,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
                         MarkStatic(barrel.gameObject);
                         break;
                     case PieceKind.Shelf:
-                        Solid(parent, p.Name, box, p.Color);
-                        BuildBookSpines(parent, p);
+                        Solid(parent, p.Name, box, p.Color); // its books are added by BuildDecor
                         break;
                     case PieceKind.Decor:
                         Object.DestroyImmediate(Solid(parent, p.Name, box, p.Color).GetComponent<Collider>());
@@ -58,7 +58,7 @@ namespace FriendSloppy.Samples.Mansion.Editor
                     Object.DestroyImmediate(rail.GetChild(i).gameObject);
 
             var meshes = new Dictionary<(string room, string color, bool noShadow), (List<Vector3> vertices, List<int> triangles)>();
-            foreach (DecorPart part in MansionDecor.Parts())
+            foreach (DecorPart part in MansionDecor.Parts().Concat(BookSpines()))
             {
                 var key = (part.Room, part.Color, part.NoShadow);
                 if (!meshes.TryGetValue(key, out var data)) meshes[key] = data = (new List<Vector3>(), new List<int>());
@@ -148,21 +148,31 @@ namespace FriendSloppy.Samples.Mansion.Editor
                     new Vector3(leg, p.H - top, leg), p.Color));
         }
 
-        /// <summary>Rows of coloured spines just proud of both long faces (no colliders).</summary>
-        private static void BuildBookSpines(Transform parent, Piece p)
+        /// <summary>Rows of coloured spines just proud of both long faces of every shelf. Built as decor parts, so hundreds
+        /// of books end up in a few meshes per room.</summary>
+        private static IEnumerable<DecorPart> BookSpines()
         {
-            bool alongX = p.W > p.D;
-            float length = alongX ? p.W : p.D, depth = alongX ? p.D : p.W;
-            int count = Mathf.FloorToInt((length - 0.2f) / 0.2f);
-            for (int side = -1; side <= 1; side += 2)
-            for (int row = 0; row < 4; row++)
-            for (int i = 0; i < count; i++)
+            foreach (Piece p in MansionFurniture.Pieces)
             {
-                float along = -length * 0.5f + 0.2f + i * 0.2f, across = side * (depth * 0.5f + 0.01f);
-                float y = p.Bottom + 0.35f + row * 0.6f;
-                Vector3 at = alongX ? new Vector3(p.X + along, y, p.Z + across) : new Vector3(p.X + across, y, p.Z + along);
-                Vector3 size = alongX ? new Vector3(0.16f, 0.42f, 0.02f) : new Vector3(0.02f, 0.42f, 0.16f);
-                MarkStatic(Visual(parent, PrimitiveType.Cube, at, size, BookColors[(i + row * 2) % BookColors.Length]));
+                if (p.Kind != PieceKind.Shelf) continue;
+
+                bool alongX = p.W > p.D;
+                float length = alongX ? p.W : p.D, depth = alongX ? p.D : p.W;
+                int count = Mathf.FloorToInt((length - 0.2f) / 0.2f);
+                for (int side = -1; side <= 1; side += 2)
+                for (int row = 0; row < 4; row++)
+                for (int i = 0; i < count; i++)
+                {
+                    float along = -length * 0.5f + 0.2f + i * 0.2f, across = side * (depth * 0.5f + 0.01f);
+                    float x = alongX ? p.X + along : p.X + across, z = alongX ? p.Z + across : p.Z + along;
+                    yield return new DecorPart
+                    {
+                        Room = p.Room,
+                        Color = BookColors[(i + row * 2) % BookColors.Length],
+                        Box = Box3.At(x, p.Bottom + 0.35f + row * 0.6f - 0.21f, z, alongX ? 0.16f : 0.02f, 0.42f, alongX ? 0.02f : 0.16f),
+                        NoShadow = true, // 2 cm proud of the shelf: its shadow would not show
+                    };
+                }
             }
         }
 

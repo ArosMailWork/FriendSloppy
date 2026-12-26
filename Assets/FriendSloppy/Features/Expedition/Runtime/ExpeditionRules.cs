@@ -8,6 +8,9 @@ namespace FriendSloppy.Features.Expedition
     {
         public static int Quota(int baseQuota, int level, float growth) => (int)Math.Round(baseQuota * Math.Pow(growth, level));
 
+        /// <summary>Day shown on the HUD: 1 in a new session, +1 per won round (the quota level).</summary>
+        public static int Day(int quotaLevel) => quotaLevel + 1;
+
         public static int NextMap(int index, int count) => count > 0 ? (index + 1) % count : 0;
 
         public static bool AllReady(int ready, int players) => players > 0 && ready >= players;

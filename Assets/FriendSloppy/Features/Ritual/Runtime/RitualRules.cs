@@ -10,6 +10,26 @@ namespace FriendSloppy.Features.Ritual
     /// <summary>Order of a round: mana + side circles, then living sacrifices, then finishing.</summary>
     public enum RitualStage { Gathering, Sacrifice, Ready }
 
+    public enum ChecklistState { Hidden, Done, Current, Later }
+
+    /// <summary>One step of the HUD checklist.</summary>
+    public readonly struct ChecklistRow
+    {
+        public readonly string Label;
+        public readonly string Progress; // "1/2", empty for a step without a number
+        public readonly ChecklistState State;
+
+        public ChecklistRow(string label, int done, int total, RitualStage stage, RitualStage now, bool counted = true)
+        {
+            Label = label;
+            Progress = counted ? $"{done}/{total}" : "";
+            State = total <= 0 ? ChecklistState.Hidden
+                : done >= total ? ChecklistState.Done
+                : stage == now ? ChecklistState.Current
+                : ChecklistState.Later;
+        }
+    }
+
     public static class RitualRules
     {
         public const int MinSideCircles = 1;  // fewest side circles a round asks for
@@ -50,6 +70,19 @@ namespace FriendSloppy.Features.Ritual
         {
             if (!IsReady(mana, quota, sidesDone, sidesTotal)) return RitualStage.Gathering;
             return given < needed ? RitualStage.Sacrifice : RitualStage.Ready;
+        }
+
+        /// <summary>The steps in the order of the round (see RitualStage). A new step = a new line here.</summary>
+        public static ChecklistRow[] Checklist(int mana, int quota, int sidesDone, int sidesTotal, int given, int needed)
+        {
+            RitualStage now = Stage(mana, quota, sidesDone, sidesTotal, given, needed);
+            return new[]
+            {
+                new ChecklistRow("Fill the mana circle", mana, quota, RitualStage.Gathering, now),
+                new ChecklistRow("Complete the side circles", sidesDone, sidesTotal, RitualStage.Gathering, now),
+                new ChecklistRow("Sacrifice living beings", given, needed, RitualStage.Sacrifice, now),
+                new ChecklistRow("Finish the ritual", 0, 1, RitualStage.Ready, now, counted: false),
+            };
         }
 
         /// <summary>Living sacrifices of a round: random in min..max (both included).</summary>

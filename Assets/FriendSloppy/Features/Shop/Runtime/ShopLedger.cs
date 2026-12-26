@@ -14,6 +14,10 @@ namespace FriendSloppy.Features.Shop
         /// <summary>Wallet of a new host session. <paramref name="test"/> above 0 wins over everything (test money).</summary>
         public static int StartMoney(int test, int? saved, int normal) => test > 0 ? test : saved ?? normal;
 
+        /// <summary>What the team has now: the open shop's wallet, else the session's saved one, else what was paid
+        /// before the first shop.</summary>
+        public static int Wallet(int? shop, int? session, int pending) => shop ?? session ?? pending;
+
         public static bool Owned(string id, ShopSettings settings, ICollection<string> unlocked) =>
             settings.IsFree(id) || unlocked.Contains(id);
 

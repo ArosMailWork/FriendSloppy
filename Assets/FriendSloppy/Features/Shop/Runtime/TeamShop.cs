@@ -115,6 +115,19 @@ namespace FriendSloppy.Features.Shop
             Store();
         }
 
+        /// <summary>Server: the running session's money, also in a scene without a shop.</summary>
+        public static int ServerWallet
+        {
+            get
+            {
+                int session = FriendSloppyNetworkManager.ServerSession;
+                return ShopLedger.Wallet(
+                    Instance != null && Instance.isServer ? Instance._money : (int?)null,
+                    s_session == session ? s_sessionSave?.money : null,
+                    s_pendingSession == session ? s_pendingPay : 0);
+            }
+        }
+
         /// <summary>Server: add reward money to the running session, also in a scene without a shop.</summary>
         public static void ServerPay(int amount)
         {

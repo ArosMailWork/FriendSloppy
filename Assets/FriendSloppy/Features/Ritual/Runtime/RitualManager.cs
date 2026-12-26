@@ -49,6 +49,9 @@ namespace FriendSloppy.Features.Ritual
         public int SacrificesLeft => Math.Max(0, _sacrificesNeeded - _sacrificesGiven);
         public RitualStage Stage =>
             RitualRules.Stage(_mana, _manaQuota, _sidesDone, _sidesTotal, _sacrificesGiven, _sacrificesNeeded);
+        /// <summary>The steps of the round with their current state, for the HUD. Builds a new list: call on changes.</summary>
+        public ChecklistRow[] Checklist() =>
+            RitualRules.Checklist(_mana, _manaQuota, _sidesDone, _sidesTotal, _sacrificesGiven, _sacrificesNeeded);
         /// <summary>The round can be finished now (quota, circles and sacrifices done).</summary>
         public bool Ready => _running && _ready;
         public int Surplus => Math.Max(0, _mana - _manaQuota);

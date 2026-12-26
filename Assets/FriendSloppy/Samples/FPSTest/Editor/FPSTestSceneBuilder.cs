@@ -15,6 +15,7 @@ using FriendSloppy.Features.PaintTub.Editor;
 using FriendSloppy.Features.PlanarMirror.Editor;
 using FriendSloppy.Features.Wardrobe.Editor;
 using FriendSloppy.Features.Shop.Editor;
+using FriendSloppy.Features.TeamStatus.Editor;
 using FriendSloppy.Features.MagicStones.Editor;
 using FriendSloppy.Features.Expedition.Editor;
 using FriendSloppy.Features.Ghost.Editor;
@@ -597,6 +598,7 @@ namespace FriendSloppy.Samples.FPSTest.Editor
             Scene scene = SceneManager.GetActiveScene();
             BuildNetworkManager(playerPrefab);
             BuildSessionManagers();
+            TeamStatusBuilder.Build(); // team money + DAY HUD
             BuildVoice(cam);
             BuildInteractHud();
             BuildMenus();

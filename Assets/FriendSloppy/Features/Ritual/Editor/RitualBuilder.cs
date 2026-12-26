@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using FriendSloppy.UI.Settings;
 using Mirror;
 using TMPro;
 using UnityEditor;
@@ -126,29 +127,36 @@ namespace FriendSloppy.Features.Ritual.Editor
             {
                 canvas = new GameObject("RitualCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
                 canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-                var scaler = canvas.GetComponent<CanvasScaler>();
-                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                scaler.referenceResolution = new Vector2(1920f, 1080f);
-                scaler.matchWidthOrHeight = 0.5f;
+                UiKit.ScaleCanvas(canvas); // same scaling as the DAY text above the mana block
             }
 
-            var panel = new GameObject("RitualPanel", typeof(RectTransform), typeof(Image));
-            var rect = (RectTransform)panel.transform;
-            rect.SetParent(canvas.transform, false);
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 1f);
-            rect.sizeDelta = new Vector2(360f, 184f);
-            rect.anchoredPosition = new Vector2(0f, -24f);
-            var back = panel.GetComponent<Image>();
-            back.color = new Color(0.07f, 0.08f, 0.11f, 0.65f);
-            back.raycastTarget = false;
-
+            RitualSettings look = Settings();
+            var panel = UiKit.NewRect("RitualPanel", canvas.transform); // everything shown only while a round runs
+            UiKit.Stretch(panel);
             var hud = canvas.AddComponent<RitualHud>(); // on the canvas: the panel is toggled, the listener stays active
-            Assign(hud, "panel", panel);
-            Assign(hud, "timerText", Text(rect, "Timer", 56f, new Vector2(0f, 51f), new Vector2(340f, 64f)));
-            Assign(hud, "manaText", Text(rect, "Mana", 28f, new Vector2(0f, -1f), new Vector2(340f, 34f)));
-            Assign(hud, "sidesText", Text(rect, "Sides", 28f, new Vector2(0f, -52f), new Vector2(340f, 68f)));
-            TMP_Text ready = Text(canvas.transform, "RitualReady", 30f, new Vector2(0f, -258f), new Vector2(1200f, 80f));
-            ready.rectTransform.anchorMin = ready.rectTransform.anchorMax = new Vector2(0.5f, 1f); // below the panel
+            Assign(hud, "panel", panel.gameObject);
+
+            // Top centre: caption + countdown, readable without a panel.
+            var top = new Vector2(0.5f, 1f);
+            TMP_Text caption = Anchored(Text(panel, "Caption", 22f, Vector2.zero, new Vector2(600f, 28f)), top, new Vector2(0f, -24f));
+            caption.text = "RITUAL ENDS IN";
+            caption.color = look.captionColor;
+            HudText.AddShadow(caption);
+            TMP_Text timer = Anchored(Text(panel, "Timer", 60f, Vector2.zero, new Vector2(600f, 68f)), top, new Vector2(0f, -52f));
+            HudText.AddShadow(timer);
+            Assign(hud, "timerText", timer);
+
+            // Top right, under the DAY text (TeamStatus): mana, then the checklist.
+            TMP_Text mana = Anchored(Text(panel, "Mana", 76f, Vector2.zero, new Vector2(440f, 84f)), Vector2.one, new Vector2(-32f, -68f));
+            mana.alignment = TextAlignmentOptions.Right;
+            mana.textWrappingMode = TextWrappingModes.NoWrap;
+            HudText.AddShadow(mana);
+            Assign(hud, "manaText", mana);
+            Checklist(panel, hud, look);
+
+            // Below the countdown, narrow enough to stay clear of the checklist.
+            TMP_Text ready = Anchored(Text(canvas.transform, "RitualReady", 30f, Vector2.zero, new Vector2(900f, 80f)), top,
+                new Vector2(0f, -132f));
             Assign(hud, "readyText", ready);
             Assign(hud, "resultText", Text(canvas.transform, "RitualResult", 96f, Vector2.zero, new Vector2(1400f, 320f)));
 
@@ -156,6 +164,84 @@ namespace FriendSloppy.Features.Ritual.Editor
             Assign(propHud, "settings", Settings());
             Assign(propHud, "text", Text(canvas.transform, "ManaProp", 26f, new Vector2(0f, -170f), new Vector2(900f, 36f)));
             return hud;
+        }
+
+        // Outlined box with one template row; RitualHud copies it per step and slides the box open.
+        private static void Checklist(Transform panel, RitualHud hud, RitualSettings look)
+        {
+            const float width = 440f, rowHeight = 40f, padding = 10f;
+
+            RectTransform box = UiKit.NewRect("Checklist", panel);
+            box.anchorMin = box.anchorMax = box.pivot = Vector2.one;
+            box.sizeDelta = new Vector2(width, 0f);
+            box.anchoredPosition = new Vector2(-32f, -158f);
+            box.gameObject.AddComponent<RoundedBox>().Set(look.outlineColor, look.boxColor, 14f, 2f);
+            box.gameObject.AddComponent<RectMask2D>(); // hides the rows the box has not reached yet
+
+            RectTransform row = UiKit.NewRect("Row", box);
+            row.anchorMin = row.anchorMax = row.pivot = new Vector2(0.5f, 1f);
+            row.sizeDelta = new Vector2(width - 2f * padding, rowHeight);
+            row.anchoredPosition = new Vector2(0f, -padding);
+
+            RectTransform highlight = UiKit.NewRect("Highlight", row);
+            UiKit.Place(highlight, Vector2.zero, Vector2.one, new Vector2(0f, 2f), new Vector2(0f, -2f));
+            var bar = highlight.gameObject.AddComponent<RoundedBox>();
+            bar.Set(Color.clear, look.highlightColor, 8f, 0f);
+
+            var left = new Vector2(0f, 0.5f);
+            RectTransform tickBox = UiKit.NewRect("TickBox", row);
+            tickBox.anchorMin = tickBox.anchorMax = tickBox.pivot = left;
+            tickBox.sizeDelta = new Vector2(24f, 24f);
+            tickBox.anchoredPosition = new Vector2(8f, 0f);
+            var frame = tickBox.gameObject.AddComponent<RoundedBox>();
+            frame.Set(look.outlineColor, Color.clear, 5f, 2f);
+
+            RectTransform tick = UiKit.NewRect("Tick", tickBox); // two bars: the font may lack a check mark
+            UiKit.Stretch(tick);
+            TickBar(tick, new Vector2(-5f, -2f), 10f, -45f, look.successColor);
+            TickBar(tick, new Vector2(3f, 1f), 17f, 50f, look.successColor);
+
+            TMP_Text label = Text(row, "Label", 22f, Vector2.zero, Vector2.zero);
+            UiKit.Place(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(42f, 0f), new Vector2(-92f, 0f));
+            label.alignment = TextAlignmentOptions.Left;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.enableAutoSizing = true;
+            label.fontSizeMin = 16f;
+            label.fontSizeMax = 22f;
+
+            TMP_Text progress = Text(row, "Progress", 22f, Vector2.zero, Vector2.zero);
+            UiKit.Place(progress.rectTransform, new Vector2(1f, 0f), Vector2.one, new Vector2(-92f, 0f), new Vector2(-8f, 0f));
+            progress.alignment = TextAlignmentOptions.Right;
+            progress.textWrappingMode = TextWrappingModes.NoWrap;
+
+            var view = row.gameObject.AddComponent<RitualChecklistRow>();
+            Assign(view, "highlight", bar);
+            Assign(view, "frame", frame);
+            Assign(view, "tick", tick.gameObject);
+            Assign(view, "label", label);
+            Assign(view, "progress", progress);
+            row.gameObject.SetActive(false);
+
+            Assign(hud, "checklist", box);
+            Assign(hud, "rowTemplate", view);
+        }
+
+        private static void TickBar(Transform parent, Vector2 position, float length, float angle, Color color)
+        {
+            Image bar = UiKit.Box(parent, "Bar", color);
+            bar.raycastTarget = false;
+            UiKit.Center(bar.rectTransform, new Vector2(length, 4f));
+            bar.rectTransform.anchoredPosition = position;
+            bar.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
+        }
+
+        // Pins a text to a screen anchor, with the pivot on the same point.
+        private static TMP_Text Anchored(TMP_Text text, Vector2 anchor, Vector2 position)
+        {
+            RectTransform rect = text.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = anchor;
+            rect.anchoredPosition = position;
+            return text;
         }
 
         // ---- shared helpers ----

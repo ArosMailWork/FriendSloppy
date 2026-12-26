@@ -66,6 +66,16 @@ namespace FriendSloppy.Features.Expedition.Tests
         }
 
         [Test]
+        public void DayGrowsWithEveryWonRound()
+        {
+            var state = new ExpeditionState();
+            Assert.AreEqual(1, ExpeditionRules.Day(state.QuotaLevel));
+            state.Depart();
+            state.TryReport(true);
+            Assert.AreEqual(2, ExpeditionRules.Day(state.QuotaLevel));
+        }
+
+        [Test]
         public void ResultCountsOnceAndOnlyOnExpedition()
         {
             var state = new ExpeditionState();

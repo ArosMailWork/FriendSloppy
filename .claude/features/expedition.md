@@ -22,6 +22,7 @@ A scene missing from Build Settings: the board says so, the truck shows "Map not
 - `ExpeditionSession` (static, server): `SelectedMap`, `MapIndex`, `QuotaLevel`, `CurrentQuota` (= base * 1.25^level),
   `OnExpedition`, `ReportResult(bool)` (ignored twice, outside a map or while a scene loads). Reset by every new host session
   (`FriendSloppyNetworkManager.ServerSession`). Server only: clients see the quota on the board only.
+- Day on the HUD = `ExpeditionRules.Day(QuotaLevel)` (1 in a new session, +1 per won round), synced by [team-status.md](team-status.md).
 - `ExpeditionBuilder.AddCar(position, rotation, font = null)`, `AddMapBoard(position, rotation, font = null)`: root scene objects
   in the open scene; position is on the floor; the board reads from its local +Z side. No extra state object is needed.
 - Tunables: waits and growth at the top of `ExpeditionSession`, `departSeconds` on the truck, `baseQuota` in the catalog.

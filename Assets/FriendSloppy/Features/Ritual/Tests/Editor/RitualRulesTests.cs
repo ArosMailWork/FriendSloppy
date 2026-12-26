@@ -23,6 +23,25 @@ namespace FriendSloppy.Features.Ritual.Tests
         public void Evaluate(bool ready, bool finish, double left, RitualOutcome expected) =>
             Assert.AreEqual(expected, RitualRules.Evaluate(ready, finish, left));
 
+        // mana/10, sides/2, sacrifices/3 -> state of the four rows
+        [TestCase(0, 0, 0, "Current Current Later Later")]
+        [TestCase(10, 1, 0, "Done Current Later Later")]
+        [TestCase(12, 2, 1, "Done Done Current Later")]
+        [TestCase(10, 2, 3, "Done Done Done Current")]
+        [TestCase(8, 2, 3, "Current Done Done Later")] // mana spent again: the tick comes off
+        public void ChecklistStates(int mana, int sides, int given, string expected) => Assert.AreEqual(expected,
+            string.Join(" ", RitualRules.Checklist(mana, 10, sides, 2, given, 3).Select(row => row.State)));
+
+        [Test]
+        public void ChecklistProgressAndEmptySteps()
+        {
+            ChecklistRow[] rows = RitualRules.Checklist(45, 105, 1, 2, 0, 0);
+            Assert.AreEqual("45/105", rows[0].Progress);
+            Assert.AreEqual("1/2", rows[1].Progress);
+            Assert.AreEqual(ChecklistState.Hidden, rows[2].State);
+            Assert.AreEqual("", rows[3].Progress);
+        }
+
         [TestCase(10, 10, true)]
         [TestCase(10, 0, true)]
         [TestCase(9, 10, false)]

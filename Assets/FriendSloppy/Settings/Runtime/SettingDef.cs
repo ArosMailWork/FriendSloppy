@@ -25,6 +25,8 @@ namespace FriendSloppy.Settings
         /// <summary>Choice only; the provider wins if set.</summary>
         public string[] Options;
         public Func<string[]> OptionsProvider;
+        /// <summary>Choice only: the last option only describes a state ("Custom"), the arrows never step onto it.</summary>
+        public bool LastOptionIsStatus;
         /// <summary>Optional text for a slider value (e.g. "75%").</summary>
         public Func<float, string> Format;
         /// <summary>Pushes the value into the game.</summary>

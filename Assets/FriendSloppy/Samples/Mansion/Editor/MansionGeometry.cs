@@ -1,6 +1,8 @@
-// Pure maths shared by the builder and the layout checks: wall panels with door holes, resting heights.
+// Pure maths shared by the builder and the layout checks: wall panels with door holes, resting heights, which lamp
+// lights which room and the light layers that keep lamps from shining through walls.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace FriendSloppy.Samples.Mansion.Editor
 {
@@ -27,48 +29,183 @@ namespace FriendSloppy.Samples.Mansion.Editor
     {
         private const float MaxRestHeight = 1.6f; // furniture higher than this above the floor is not a surface
 
-        public static Box3 BoxOf(Piece p) => Box3.At(p.X, p.Bottom, p.Z, p.W, p.H, p.D);
+        /// <summary>Rendering layers 1..31 are for lamps. Layer 0 is on every mansion renderer, so lights with the
+        /// default mask (candles, effects) keep lighting everything.</summary>
+        public const int LampLayerBits = 31;
+        public const uint DefaultLayer = 1u;
 
-        private const int ShadowmaskChannels = 4; // Unity stores at most 4 overlapping baked shadows
-        private const float RailThickness = 0.1f, RailSegment = 0.5f;
+        public static float LampY(Lamp l) => MansionLayout.Find(l.Room).BaseY + l.Lift;
 
-        /// <summary>Lamp indices by shadow priority: the first lamp of every room, then the others in table order.</summary>
-        public static List<int> ShadowPriority(Lamp[] lamps)
+        /// <summary>The room including its floor and ceiling slabs.</summary>
+        public static Box3 ShellOf(Room r) => new Box3(r.X0, r.BaseY - MansionLayout.SlabThickness, r.Z0,
+            r.X1, r.TopY + MansionLayout.SlabThickness, r.Z1);
+
+        /// <summary>The flat opening of a door.</summary>
+        public static Box3 DoorBox(Door d)
         {
-            var order = new List<int>();
-            var rooms = new HashSet<string>();
-            for (int i = 0; i < lamps.Length; i++)
-                if (rooms.Add(lamps[i].Room)) order.Add(i);
-            for (int i = 0; i < lamps.Length; i++)
-                if (!order.Contains(i)) order.Add(i);
-            return order;
+            MansionLayout.SharedEdge(MansionLayout.Find(d.A), MansionLayout.Find(d.B), out bool alongX, out float line, out _, out _);
+            float sill = d.Level * MansionLayout.LevelHeight, top = sill + MansionLayout.DoorHeight;
+            return alongX ? new Box3(d.At - d.Width / 2, sill, line, d.At + d.Width / 2, top, line)
+                : new Box3(line, sill, d.At - d.Width / 2, line, top, d.At + d.Width / 2);
         }
 
-        /// <summary>Planned shadowmask channel per lamp, -1 = no baked shadow. Lamps whose ranges overlap need different
-        /// channels; without = lamps the bake had to give up.</summary>
-        public static int[] ShadowChannels(Lamp[] lamps, ICollection<int> without = null)
+        public static float Distance(float x, float y, float z, Box3 b)
         {
-            var channels = new int[lamps.Length];
-            for (int i = 0; i < channels.Length; i++) channels[i] = -1;
-            foreach (int i in ShadowPriority(lamps))
-                for (int channel = 0; channel < ShadowmaskChannels && channels[i] < 0; channel++)
+            float dx = Math.Max(0f, Math.Max(b.X0 - x, x - b.X1));
+            float dy = Math.Max(0f, Math.Max(b.Y0 - y, y - b.Y1));
+            float dz = Math.Max(0f, Math.Max(b.Z0 - z, z - b.Z1));
+            return (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+        }
+
+        /// <summary>The lamp's own room plus the rooms behind a door that its range reaches. A floor or a wall without
+        /// a door always stops it.</summary>
+        public static HashSet<string> LitRooms(Lamp lamp)
+        {
+            var rooms = new HashSet<string> { lamp.Room };
+            foreach (Door d in MansionLayout.Doors)
+                if ((d.A == lamp.Room || d.B == lamp.Room) && Distance(lamp.X, LampY(lamp), lamp.Z, DoorBox(d)) < lamp.Range)
+                    rooms.Add(d.A == lamp.Room ? d.B : d.A);
+            return rooms;
+        }
+
+        /// <summary>A colour (0, 1, 2...) per lamp by graph colouring. Two lamps get different colours when one of them
+        /// lights a room that the other one reaches but must not light.</summary>
+        public static int[] LampColours(Lamp[] lamps)
+        {
+            var lit = new HashSet<string>[lamps.Length];
+            var conflicts = new HashSet<int>[lamps.Length];
+            for (int i = 0; i < lamps.Length; i++)
+            {
+                lit[i] = LitRooms(lamps[i]);
+                conflicts[i] = new HashSet<int>();
+            }
+
+            foreach (Room room in MansionLayout.Rooms)
+                for (int blocked = 0; blocked < lamps.Length; blocked++)
                 {
-                    if (without != null && without.Contains(i)) break;
-                    bool free = true;
-                    for (int j = 0; j < lamps.Length; j++)
-                        free &= channels[j] != channel || !LampsOverlap(lamps[i], lamps[j]);
-                    if (free) channels[i] = channel;
+                    Lamp lamp = lamps[blocked];
+                    if (lit[blocked].Contains(room.Name) || Distance(lamp.X, LampY(lamp), lamp.Z, ShellOf(room)) >= lamp.Range)
+                        continue;
+
+                    for (int i = 0; i < lamps.Length; i++)
+                        if (lit[i].Contains(room.Name))
+                        {
+                            conflicts[i].Add(blocked);
+                            conflicts[blocked].Add(i);
+                        }
                 }
 
-            return channels;
+            var colours = new int[lamps.Length];
+            for (int i = 0; i < colours.Length; i++) colours[i] = -1;
+            var used = new HashSet<int>();
+            for (int done = 0; done < lamps.Length; done++)
+            {
+                // The lamp with the most differently coloured neighbours first (DSatur): needs few colours.
+                int next = -1, nextTaken = -1;
+                for (int i = 0; i < lamps.Length; i++)
+                {
+                    if (colours[i] >= 0) continue;
+                    used.Clear();
+                    foreach (int j in conflicts[i])
+                        if (colours[j] >= 0) used.Add(colours[j]);
+                    if (used.Count > nextTaken || used.Count == nextTaken && conflicts[i].Count > conflicts[next].Count)
+                    {
+                        next = i;
+                        nextTaken = used.Count;
+                    }
+                }
+
+                used.Clear();
+                foreach (int j in conflicts[next])
+                    if (colours[j] >= 0) used.Add(colours[j]);
+                int colour = 0;
+                while (used.Contains(colour)) colour++;
+                colours[next] = colour;
+            }
+
+            return colours;
         }
 
-        public static bool LampsOverlap(Lamp a, Lamp b)
+        /// <summary>Rendering layer mask per lamp. A colour beyond <see cref="LampLayerBits"/> gets 0 (checked by MansionChecks).</summary>
+        public static uint[] LampMasks(Lamp[] lamps)
         {
-            float dx = a.X - b.X, dz = a.Z - b.Z, reach = a.Range + b.Range;
-            float dy = MansionLayout.Find(a.Room).BaseY + a.Lift - MansionLayout.Find(b.Room).BaseY - b.Lift;
-            return dx * dx + dy * dy + dz * dz < reach * reach;
+            int[] colours = LampColours(lamps);
+            var masks = new uint[lamps.Length];
+            for (int i = 0; i < masks.Length; i++) masks[i] = colours[i] < LampLayerBits ? 1u << (colours[i] + 1) : 0u;
+            return masks;
         }
+
+        /// <summary>Rendering layer mask of everything standing in a room.</summary>
+        public static uint RoomMask(string room, Lamp[] lamps, uint[] lampMasks)
+        {
+            uint mask = DefaultLayer;
+            for (int i = 0; i < lamps.Length; i++)
+                if (LitRooms(lamps[i]).Contains(room)) mask |= lampMasks[i];
+            return mask;
+        }
+
+        private const float LightGrid = 1f, LightGridInset = 0.4f; // metres between floor samples, and from the walls
+        private const int ToonBands = 4;                             // _ShadowSteps of the toon shader
+
+        /// <summary>Estimated lamp light on the floor of a room, sampled on a grid (toon bands, no shadows): the average
+        /// and the darkest sample. Same falloff as URP point lights.</summary>
+        public static void FloorLight(Room room, Lamp[] lamps, out float average, out float darkest)
+        {
+            var lamped = lamps.Where(l => LitRooms(l).Contains(room.Name)).ToList();
+            float sum = 0f;
+            int count = 0;
+            darkest = float.MaxValue;
+            foreach (float x in Samples(room.X0, room.X1))
+            foreach (float z in Samples(room.Z0, room.Z1))
+            {
+                float y = room.BaseY, light = 0f;
+                foreach (Slab s in MansionLayout.Slabs) // solid landings: their top is the floor there
+                    if (s.Room == room.Name && x >= s.X0 && x <= s.X1 && z >= s.Z0 && z <= s.Z1
+                        && s.TopY - s.Thickness <= room.BaseY + 0.01f)
+                        y = Math.Max(y, s.TopY);
+
+                foreach (Lamp lamp in lamped)
+                {
+                    float dx = lamp.X - x, dy = LampY(lamp) - y, dz = lamp.Z - z;
+                    float d2 = dx * dx + dy * dy + dz * dz, range2 = lamp.Range * lamp.Range;
+                    if (dy <= 0f || d2 >= range2) continue;
+
+                    float fade = 1f - d2 / range2 * (d2 / range2);
+                    float band = Math.Min(ToonBands, (int)(dy / (float)Math.Sqrt(d2) * ToonBands) + 1) / (float)ToonBands;
+                    light += lamp.Intensity * MansionLighting.Brightness * Luminance(lamp.Color) * fade * fade * band / d2;
+                }
+
+                sum += light;
+                count++;
+                darkest = Math.Min(darkest, light);
+            }
+
+            average = sum / count;
+        }
+
+        private static IEnumerable<float> Samples(float from, float to)
+        {
+            from += LightGridInset;
+            to -= LightGridInset;
+            int count = Math.Max(2, (int)Math.Ceiling((to - from) / LightGrid) + 1);
+            for (int i = 0; i < count; i++) yield return from + (to - from) * i / (count - 1);
+        }
+
+        /// <summary>Perceived brightness of a "#RRGGBB" colour in linear space (0..1).</summary>
+        private static float Luminance(string hex)
+        {
+            float Linear(int at)
+            {
+                float c = Convert.ToInt32(hex.Substring(at, 2), 16) / 255f;
+                return c <= 0.04045f ? c / 12.92f : (float)Math.Pow((c + 0.055f) / 1.055f, 2.4);
+            }
+
+            return 0.2126f * Linear(1) + 0.7152f * Linear(3) + 0.0722f * Linear(5);
+        }
+
+        public static Box3 BoxOf(Piece p) => Box3.At(p.X, p.Bottom, p.Z, p.W, p.H, p.D);
+
+        private const float RailThickness = 0.1f, RailSegment = 0.5f;
 
         /// <summary>Invisible walls along both sides of a flight: short boxes that follow the slope.</summary>
         public static List<Box3> StairRails(Stair s)

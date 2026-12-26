@@ -19,13 +19,13 @@ It is the only place where Ritual and Expedition meet.
 
 ## Files (all in `Editor/`)
 `MansionLayout` rooms, doors, stairs, gallery, rails, spawns | `MansionFurniture` static pieces | `MansionDecor` decor | `MansionProps` prop
-looks, props, markers | `MansionLighting` lamps (`Brightness` = global knob) | `MansionGeometry` + `MansionChecks` + `MansionRouteChecks`
+looks, props, markers | `MansionLighting` lamps (`Brightness`, `LightFloor`) | `MansionGeometry` + `MansionChecks` + `MansionRouteChecks`
 pure maths and data checks (also `Tests/MansionLayoutTests`) | `MansionSceneBuilder(.Contents)` turns data into objects.
 
 ## Decor (sample: Hall only)
 `MansionDecor` holds data rows and expands them into boxes / turned shapes (pure maths, no colliders);
-`MansionSceneBuilder.BuildDecor` (called at the end of `BuildFurniture`) merges them into one static mesh per colour
-with lightmap UVs under the root `Decor` (meshes are stored inside the scene), and replaces the look of the gallery
+`MansionSceneBuilder.BuildDecor` (called at the end of `BuildFurniture`) merges them (and the books on every shelf) into one static mesh per room
+and colour under the root `Decor` (meshes are stored inside the scene), and replaces the look of the gallery
 railings (their colliders stay).
 - Another room: add its name to `Panelled` (planks, skirting, wainscot, door frames, ceiling beams, stair rails) and add
   `WallItem` (window, painting, sconce, frame), `Rugs`, `Chandeliers` rows. A sconce's light is a `Lamp` row.
@@ -34,7 +34,7 @@ railings (their colliders stay).
   nothing at all on the main circle).
 
 ## Floor plan (level height 3.5 m; x east, z north; exact numbers in `MansionLayout`)
-31 rooms, 60 doors, 10 flights, 54 lamps, ~2660 m2 of floor. Maps are not to scale; `[S]` = stairs.
+31 rooms, 60 doors, 10 flights, 55 lamps, ~2660 m2 of floor. Maps are not to scale; `[S]` = stairs.
 
 Level -1 (cellar; down by the two `[S]` stairwells from Corridor and Kitchen)
 ```
@@ -85,7 +85,8 @@ The Hall is the unchanged centre.
 - A 0.4 m radius player can walk between all doors and stair ends of a floor, and reach the markers.
 - Slab edges above a drop have a rail (`MansionLayout.Rails` hall gallery, `LandingRails` elsewhere).
 - Every room has a lamp, at most 56 lamps; flights are z-direction only.
-- The long corridors have two extra shadowless lamps near their ends (one middle lamp left the ends black).
+- Every room has enough lamp light for its size and the light layers suffice ([toon-lighting.md](toon-lighting.md)).
+- The long corridors have two extra lamps near their ends (one middle lamp left the ends black).
 - Props, markers, stones and furniture rest on the room's **base** floor: nothing can be placed on a balcony or landing.
 
 ## Markers (root `Markers`)
@@ -104,10 +105,10 @@ Circles and NPC points sit at floor height; chalk and candles at the top of the 
 Look checked by screenshots and reachability by a capsule flood fill; stair feel and carrying through the stairwells need a play test.
 Fall respawn's kill height is -5; the basement floor is -3.5.
 
-## Baked lighting
-The mansion ships **unbaked** (all lamps realtime, no lamp shadows). Owner decision 2026-12-26: do not bake any more.
-Unused tool: menu `Tools/FriendSloppy/Bake Mansion Lighting` (`Editor/MansionBake.cs`). Only lamp shadows
-are baked (lamps become Mixed + Shadowmask), the light stays realtime; rebuilding the scene returns it to unbaked. Details: [toon-baking.md](toon-baking.md).
+## Lighting
+No baking. All lamps are realtime; `RoomLights` keeps them out of other rooms, `LightFloor` guarantees a minimum
+brightness and `NearLampShadows` gives the nearest lamps shadows. Scenery is static for batching and occlusion only.
+Details: [toon-lighting.md](toon-lighting.md).
 
 ## Hall floor
 Planks cover the ground floor and every `Slab` of a `Panelled` room (the gallery floors).

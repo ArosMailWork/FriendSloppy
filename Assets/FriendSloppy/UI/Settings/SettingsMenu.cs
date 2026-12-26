@@ -33,6 +33,7 @@ namespace FriendSloppy.UI.Settings
         private readonly Dictionary<object, GameObject> _rows = new Dictionary<object, GameObject>(); // by SettingDef, or section name
         private readonly List<object> _wanted = new List<object>();
         private readonly List<Action> _keyRefreshers = new List<Action>(); // re-evaluate conflicts after any rebind
+        private readonly List<Action> _valueRefreshers = new List<Action>(); // re-read the shown values
 
         public bool IsOpen => _overlay != null && _overlay.Shown;
         public bool IsRebinding => _rebinding;
@@ -47,15 +48,22 @@ namespace FriendSloppy.UI.Settings
         private void OnEnable()
         {
             SettingsService.Registered += MarkDirty; // e.g. audio buses arrive late
+            SettingsService.Changed += RefreshValues; // one row can change others (graphics "Quality")
         }
 
         private void OnDisable()
         {
             SettingsService.Registered -= MarkDirty;
+            SettingsService.Changed -= RefreshValues;
             if (IsOpen) ResetLiveChecks(); // scene left while the menu was open
         }
 
         private void MarkDirty() => _dirty = true;
+
+        private void RefreshValues(SettingDef _)
+        {
+            foreach (Action refresh in _valueRefreshers) refresh();
+        }
 
         private void LateUpdate()
         {
@@ -147,6 +155,7 @@ namespace FriendSloppy.UI.Settings
         {
             _dirty = false;
             _keyRefreshers.Clear();
+            _valueRefreshers.Clear();
             _rows.Clear();
             Clear(_content);
             RefreshTabs();
@@ -296,11 +305,14 @@ namespace FriendSloppy.UI.Settings
 
             void Show(float v)
             {
+                if (slider == null) return; // its row was replaced
+
                 slider.SetValueWithoutNotify(v);
                 value.text = def.Format != null ? def.Format(v) : v.ToString("0.##");
             }
 
             Show(SettingsService.Get(def.Id));
+            _valueRefreshers.Add(() => Show(SettingsService.Get(def.Id)));
             slider.onValueChanged.AddListener(v =>
             {
                 Change(def, v);
@@ -315,6 +327,10 @@ namespace FriendSloppy.UI.Settings
             UiKit.Size(toggle, 44f, 44f);
             toggle.SetIsOnWithoutNotify(SettingsService.Get(def.Id) >= 0.5f);
             toggle.onValueChanged.AddListener(on => Change(def, on ? 1f : 0f));
+            _valueRefreshers.Add(() =>
+            {
+                if (toggle != null) toggle.SetIsOnWithoutNotify(SettingsService.Get(def.Id) >= 0.5f);
+            });
         }
 
         private void BuildChoice(Transform row, SettingDef def)
@@ -331,12 +347,22 @@ namespace FriendSloppy.UI.Settings
             value.fontSizeMax = 26f;
             UiKit.Size(right, 48f, 48f);
 
-            void Show() => value.text = options.Length == 0 ? "-" : options[Mathf.Clamp(Mathf.RoundToInt(SettingsService.Get(def.Id)), 0, options.Length - 1)];
+            void Show()
+            {
+                if (value == null) return; // its row was replaced
+
+                value.text = options.Length == 0 ? "-" : options[Mathf.Clamp(Mathf.RoundToInt(SettingsService.Get(def.Id)), 0, options.Length - 1)];
+            }
+
             void Step(int dir)
             {
                 if (options.Length == 0) return;
 
-                int index = (Mathf.RoundToInt(SettingsService.Get(def.Id)) + dir + options.Length) % options.Length;
+                int count = def.LastOptionIsStatus ? options.Length - 1 : options.Length;
+                int current = Mathf.RoundToInt(SettingsService.Get(def.Id));
+                // From the status option: right starts at the first, left at the last real one.
+                if (current >= count) current = dir > 0 ? -1 : count;
+                int index = (current + dir + count) % count;
                 Change(def, index);
                 Show();
             }
@@ -344,6 +370,7 @@ namespace FriendSloppy.UI.Settings
             left.onClick.AddListener(() => Step(-1));
             right.onClick.AddListener(() => Step(1));
             Show();
+            _valueRefreshers.Add(Show);
         }
 
         private void BuildKeyBind(Transform row, SettingDef def)

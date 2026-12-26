@@ -15,12 +15,25 @@ Code: `Assets/FriendSloppy/Settings/Runtime/` (asmdef `FriendSloppy.Settings`, n
 |---|---|
 | `ControlsSettingsGroup` | `controls.sensitivity` (x0.1-3), `controls.invertY`, `controls.fov` (50-110, default 70 - overrides the camera FOV), `controls.key.<Action>.<bindingIndex>` KeyBind rows (Keyboard&Mouse bindings of map `Player`; composite parts like Move Up/Down/Left/Right included; hidden: Aim, Scroll, Console, EscapeMenu, F1-F4, SkipUI = `HiddenActions`) |
 | `ScreenSettingsGroup` | `screen.resolution`, `screen.mode` (both `NeedsConfirm`; not applied in the Editor), `screen.vsync`, `screen.fpsCap` |
-| `GraphicsSettingsGroup` | `graphics.renderScale`, `graphics.aa` (Off/FXAA/SMAA on all Game cameras, re-applied on scene load), `graphics.msaa`, `graphics.shadowDistance`. Works on a runtime COPY of the active URP asset assigned to `QualitySettings.renderPipeline`; original restored on quit. |
+| `GraphicsSettingsGroup` | `graphics.quality` (first row, see below), `graphics.renderScale`, `graphics.aa` (Off/FXAA/SMAA on all Game cameras, re-applied on scene load), `graphics.msaa`, `graphics.shadowDistance`, `graphics.lampShadows` (0/1/2/4 lamps, read through `GraphicsSettingsGroup.LampShadows`; sets the shadow atlas size). Works on a runtime COPY of the active URP asset assigned to `QualitySettings.renderPipeline`; original restored on quit. |
 | `PostProcessingSettingsGroup` | `post.bloom/motionBlur/vignette/filmGrain/depthOfField/chromaticAberration` toggles, `post.brightness` (postExposure offset). Persistent global Volume (priority 1000): effect off = override forced to 0 (override active), on = override inactive (scene values apply). |
 | `AudioSettingsGroup` | `audio.bus.<name>` per FMOD bus discovered at runtime (Master first), `audio.muteUnfocused`. Re-applied after `DynamicAudioManager.BusesDiscovered`. |
 | `VoiceSettingsGroup` | `voice.talkMode` (Hold to talk = default / Toggle / Open mic; old `voice.pushToTalk` migrated), `voice.microphone` (saved by NAME in PlayerPrefs `voice.microphoneName`, resolved through `SettingDef.Load`; unplugged = shows Default, name kept), `voice.micMeter` (Meter), `voice.hearMyVoice` (toggle under Mic test; `SessionOnly` + `ResetOnClose`), `voice.openMicSensitivity` (0..100 %, default 70 % = threshold ~0.3, open mic only), `voice.inputGain`, `voice.volume`. Writes `VoiceChatManager.Current`, feeds `OnPushToTalkEvent` into `PushToTalkHeld`.. Also `voice.noiseSuppression`, `voice.echoCancellation` and `voice.autoVolume` (all on by default); `voice.inputGain` is a trim after auto volume. Gain and voice volume saved before auto volume are reset once (`MigrateLevels`, pref `settings.voice.autoVolumeMigrated`). |
 | `VoicePlayersSettingsGroup` | `voice.player.<peerId>` (SessionOnly, section "Players"): volume 0-200 % + mute per other player; polled 4x/s. Name from `PlayerNames.Of` (PlayerFeatures), else "Player <peerId+1>". |
 | `GameplaySettingsGroup` | `gameplay.crosshair`, `gameplay.language` (only when Localization is initialised and has locales) |
+
+## Quality presets (`QualityPresets.cs`, one table)
+| Quality | Render scale | MSAA | AA | Shadow distance | Lamp shadows |
+|---|---|---|---|---|---|
+| Low | 75 % | Off | FXAA | 40 m | 0 |
+| Medium | 100 % | Off | FXAA | 60 m | 1 |
+| High (default) | 100 % | 2x | SMAA | 90 m | 2 |
+| Ultra | 100 % | 4x | SMAA | 120 m | 4 |
+
+`graphics.quality` is never stored: it shows the preset the five rows match, else "Custom" (also for players with older
+saved values, which are never overwritten). Picking a preset writes only the rows that differ. The arrows skip "Custom"
+(`SettingDef.LastOptionIsStatus`), and the menu re-reads its rows on `SettingsService.Changed`. Presets only change
+shadows in a way that makes a lower level brighter, never darker.
 
 `SettingsRunner` (internal) = hidden persistent MonoBehaviour giving groups a `Tick` (polling "is X ready?") and `FocusChanged`.
 

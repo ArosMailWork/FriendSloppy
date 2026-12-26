@@ -62,6 +62,9 @@
             float _Smoothness;
         CBUFFER_END
 
+        // Global, not per material: the least light any surface gets (Mansion LightFloor). Black when nothing sets it.
+        float4 _ToonLightFloor;
+
         TEXTURE2D(_MainTex);     SAMPLER(sampler_MainTex);
         TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
 
@@ -93,10 +96,11 @@
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            // Light layers: a lamp only lights renderers sharing a rendering layer with it (same as URP Lit)
+            #pragma multi_compile _ _LIGHT_LAYERS
             #pragma multi_compile_fragment _ _LIGHT_COOKIES
-            // Shadows of the lamps baked in Shadowmask mode: a texture on static objects, probes on moving ones
-            #pragma multi_compile _ LIGHTMAP_ON
-            #pragma multi_compile _ SHADOWS_SHADOWMASK
+            // Realtime shadows of point and spot lights (which lamps cast them: NearLampShadows)
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -105,9 +109,6 @@
                 float4 vertex : POSITION;
                 float2 uv : TEXCOORD0;
                 float3 normal : NORMAL;
-            #if defined(LIGHTMAP_ON)
-                float2 lightmapUV : TEXCOORD1;
-            #endif
             };
 
             struct v2f
@@ -116,13 +117,10 @@
                 float2 uv : TEXCOORD0;
                 float3 worldNormal : TEXCOORD1;
                 float3 positionWS : TEXCOORD2;
-            #if defined(LIGHTMAP_ON)
-                float2 lightmapUV : TEXCOORD3;
-            #endif
             };
 
-            // Half width of the blend at a baked shadow edge, in shadow amount: small = crisp toon edge.
-            #define BAKED_SHADOW_EDGE 0.1
+            // Half width of the blend at a lamp shadow edge, in shadow amount: small = crisp toon edge.
+            #define LAMP_SHADOW_EDGE 0.1
             // Same for the main light's realtime shadow: a wide blend shows as a smear across the bands of curved bodies.
             #define MAIN_SHADOW_EDGE 0.1
             // Lowest share of the main light any surface gets (cast shadow and dark side). Raise = lighter shadows.
@@ -136,9 +134,6 @@
                 o.pos = TransformWorldToHClip(o.positionWS);
                 o.worldNormal = TransformObjectToWorldNormal(input.normal);
                 o.uv = TRANSFORM_TEX(input.uv, _MainTex);
-            #if defined(LIGHTMAP_ON)
-                OUTPUT_LIGHTMAP_UV(input.lightmapUV, unity_LightmapST, o.lightmapUV);
-            #endif
                 return o;
             }
 
@@ -154,12 +149,39 @@
                 return intensity;
             }
 
-            // The light itself is always computed here; only its shadow may come from the bake (1 for other lamps).
-            float3 ToonAdditionalLight(uint lightIndex, float3 positionWS, float3 normal, int steps, float stepSize, half4 shadowMask)
+            // Lamp shadow with a crisp edge. The light's shadow strength (the fade in and out of NearLampShadows) is
+            // applied after sharpening, else a half faded shadow would snap on and off.
+            float ToonLampShadow(int lightIndex, float3 positionWS, half3 direction)
             {
-                Light light = GetAdditionalLight(lightIndex, positionWS, shadowMask);
+            #if defined(ADDITIONAL_LIGHT_CALCULATE_SHADOWS)
+                half4 shadowParams = GetAdditionalLightShadowParams(lightIndex);
+                half strength = shadowParams.x;
+                shadowParams.x = 1.0;
+                float shadow = AdditionalLightRealtimeShadow(lightIndex, positionWS, direction, shadowParams,
+                    GetAdditionalLightShadowSamplingData(lightIndex));
+                shadow = smoothstep(0.5 - LAMP_SHADOW_EDGE, 0.5 + LAMP_SHADOW_EDGE, shadow);
+                return lerp(1.0, shadow, strength * (1.0 - GetAdditionalLightShadowFade(positionWS)));
+            #else
+                return 1.0;
+            #endif
+            }
+
+            float3 ToonAdditionalLight(uint loopIndex, float3 positionWS, float3 normal, int steps, float stepSize)
+            {
+            #if USE_CLUSTER_LIGHT_LOOP
+                int lightIndex = loopIndex;
+            #else
+                int lightIndex = GetPerObjectLightIndex(loopIndex);
+            #endif
+                Light light = GetAdditionalPerObjectLight(lightIndex, positionWS);
+            #if defined(_LIGHT_LAYERS)
+                if (!IsMatchingLightLayer(light.layerMask, GetMeshRenderingLayer())) return 0;
+            #endif
+            #if defined(_LIGHT_COOKIES)
+                light.color *= SampleAdditionalLightCookie(lightIndex, positionWS);
+            #endif
                 float NdotL = dot(light.direction, normal);
-                float shadow = smoothstep(0.5 - BAKED_SHADOW_EDGE, 0.5 + BAKED_SHADOW_EDGE, light.shadowAttenuation);
+                float shadow = ToonLampShadow(lightIndex, positionWS, light.direction);
                 return ToonSteps(NdotL, steps, stepSize) * light.color * light.distanceAttenuation * shadow;
             }
 
@@ -209,11 +231,6 @@
                 Mainlight.xyz = lightIntensity * mainLight.color * shadow;
 
                 float4 AdditionalLight = 0;
-            #if defined(LIGHTMAP_ON)
-                half4 shadowMask = SAMPLE_SHADOWMASK(i.lightmapUV);
-            #else
-                half4 shadowMask = unity_ProbesOcclusion;
-            #endif
                 // Forward+ (cluster loop) needs InputData for the light iterator macro
                 InputData inputData = (InputData)0;
                 inputData.positionWS = i.positionWS;
@@ -222,13 +239,13 @@
                 #if USE_CLUSTER_LIGHT_LOOP
                 for (uint dirIndex = 0; dirIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); dirIndex++)
                 {
-                    AdditionalLight.xyz += ToonAdditionalLight(dirIndex, i.positionWS, normal, steps, stepSize, shadowMask);
+                    AdditionalLight.xyz += ToonAdditionalLight(dirIndex, i.positionWS, normal, steps, stepSize);
                 }
                 #endif
 
                 uint additionalLightsCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(additionalLightsCount)
-                    AdditionalLight.xyz += ToonAdditionalLight(lightIndex, i.positionWS, normal, steps, stepSize, shadowMask);
+                    AdditionalLight.xyz += ToonAdditionalLight(lightIndex, i.positionWS, normal, steps, stepSize);
                 LIGHT_LOOP_END
 
                 float3 halfVector = normalize(mainLight.direction + viewDir);
@@ -256,7 +273,9 @@
                 Mainlight.xyz = max(Mainlight.xyz + specular, MAIN_LIGHT_FLOOR * mainLight.color);
 
                 float4 Lights = AdditionalLight + Mainlight;
-                float4 LightToonEffect = Lights + (_AmbientColor + rim);
+                float4 LightToonEffect = Lights + _AmbientColor;
+                LightToonEffect.rgb = max(LightToonEffect.rgb, _ToonLightFloor.rgb); // holds in shadow and far from lamps
+                LightToonEffect += rim;
                 float4 col = LightToonEffect * _Color * _sample;
                 float4 emission = emissionTex * _EmissionColor * _EmissionStrength;
 

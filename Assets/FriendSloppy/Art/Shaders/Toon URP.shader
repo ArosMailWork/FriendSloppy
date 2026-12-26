@@ -154,10 +154,10 @@
             float ToonLampShadow(int lightIndex, float3 positionWS, half3 direction)
             {
             #if defined(ADDITIONAL_LIGHT_CALCULATE_SHADOWS)
-                half4 params = GetAdditionalLightShadowParams(lightIndex);
-                half strength = params.x;
-                params.x = 1.0;
-                float shadow = AdditionalLightRealtimeShadow(lightIndex, positionWS, direction, params,
+                half4 shadowParams = GetAdditionalLightShadowParams(lightIndex);
+                half strength = shadowParams.x;
+                shadowParams.x = 1.0;
+                float shadow = AdditionalLightRealtimeShadow(lightIndex, positionWS, direction, shadowParams,
                     GetAdditionalLightShadowSamplingData(lightIndex));
                 shadow = smoothstep(0.5 - LAMP_SHADOW_EDGE, 0.5 + LAMP_SHADOW_EDGE, shadow);
                 return lerp(1.0, shadow, strength * (1.0 - GetAdditionalLightShadowFade(positionWS)));

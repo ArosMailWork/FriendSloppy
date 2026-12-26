@@ -1,0 +1,10 @@
+{
+    "name": "FriendSloppy.Features.TeamStatus",
+    "rootNamespace": "FriendSloppy.Features.TeamStatus",
+    "references": [
+        "FriendSloppy.Features.Expedition",
+        "FriendSloppy.Features.Shop",
+        "Mirror",
+        "Unity.TextMeshPro"
+    ]
+}

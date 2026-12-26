@@ -9,6 +9,15 @@ namespace FriendSloppy.Features.Shop.Tests
         private readonly List<string> _unlocked = new List<string> { "hat.top" };
 
         [Test]
+        public void WalletPrefersShopThenSessionThenPendingPay()
+        {
+            Assert.AreEqual(70, ShopLedger.Wallet(70, 500, 30));
+            Assert.AreEqual(500, ShopLedger.Wallet(null, 500, 30));
+            Assert.AreEqual(30, ShopLedger.Wallet(null, null, 30));
+            Assert.AreEqual(0, ShopLedger.Wallet(0, 500, 30));
+        }
+
+        [Test]
         public void TotalSkipsFreeOwnedAndDoubles() => Assert.AreEqual(400, ShopLedger.Total(
             new[] { "hat.cap", "hat.top", "hat.crown", "hat.crown", "shoes.boots" }, _settings, _unlocked));
 

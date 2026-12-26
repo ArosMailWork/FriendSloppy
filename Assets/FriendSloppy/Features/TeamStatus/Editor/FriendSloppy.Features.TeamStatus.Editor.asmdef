@@ -1,0 +1,14 @@
+{
+    "name": "FriendSloppy.Features.TeamStatus.Editor",
+    "rootNamespace": "FriendSloppy.Features.TeamStatus.Editor",
+    "references": [
+        "FriendSloppy.Features.TeamStatus",
+        "FriendSloppy.UI.Settings",
+        "Mirror",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

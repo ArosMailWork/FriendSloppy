@@ -40,6 +40,7 @@
         "FriendSloppy.Features.PlanarMirror.Editor",
         "FriendSloppy.Features.Wardrobe.Editor",
         "FriendSloppy.Features.Shop.Editor",
+        "FriendSloppy.Features.TeamStatus.Editor",
         "FriendSloppy.Features.MagicStones",
         "FriendSloppy.Features.MagicStones.Editor",
         "FriendSloppy.Features.Expedition.Editor",

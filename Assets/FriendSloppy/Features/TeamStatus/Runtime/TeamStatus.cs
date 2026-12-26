@@ -19,7 +19,13 @@ namespace FriendSloppy.Features.TeamStatus
 
         private int _shownMoney = -1, _shownDay = -1;
 
-        public override void OnStartServer() => ServerRead();
+        // The day is read once per scene: a won round raises it while the result is still shown, and the HUD should
+        // only change when the team is back in the waiting room (which spawns its own TeamStatus).
+        public override void OnStartServer()
+        {
+            _day = ExpeditionRules.Day(ExpeditionSession.QuotaLevel);
+            ServerRead();
+        }
 
         private void Update()
         {
@@ -30,7 +36,6 @@ namespace FriendSloppy.Features.TeamStatus
         private void ServerRead()
         {
             _money = TeamShop.ServerWallet;
-            _day = ExpeditionRules.Day(ExpeditionSession.QuotaLevel);
         }
 
         private void Show()

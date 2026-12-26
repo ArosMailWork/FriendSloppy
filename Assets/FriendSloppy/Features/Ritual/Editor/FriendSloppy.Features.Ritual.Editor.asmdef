@@ -4,6 +4,7 @@
     "references": [
         "FriendSloppy.Features.Ritual",
         "FriendSloppy.PlayerFeatures",
+        "FriendSloppy.UI.Settings",
         "FriendSloppy.Features.Interact",
         "FriendSloppy.Features.HandItems",
         "Mirror",

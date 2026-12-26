@@ -54,6 +54,21 @@ namespace FriendSloppy.Features.Ritual
         [Tooltip("HUD result colour on failure.")]
         public Color failureColor = new Color(1f, 0.3f, 0.25f);
 
+        [Tooltip("HUD colour of the small caption above the timer.")]
+        public Color captionColor = new Color(0.72f, 0.74f, 0.78f);
+        [Tooltip("HUD checklist: steps that come later.")]
+        public Color laterColor = new Color(0.55f, 0.57f, 0.62f);
+        [Tooltip("HUD checklist: label of a finished step (dimmed success colour).")]
+        public Color doneLabelColor = new Color(0.4f, 1f, 0.5f, 0.55f);
+        [Tooltip("HUD checklist: bar behind the step to do now.")]
+        public Color highlightColor = new Color(1f, 1f, 1f, 0.14f);
+        [Tooltip("HUD checklist: fill of its box.")]
+        public Color boxColor = new Color(0.07f, 0.08f, 0.11f, 0.5f);
+        [Tooltip("HUD checklist: thin outline of its box and tick boxes.")]
+        public Color outlineColor = new Color(1f, 1f, 1f, 0.45f);
+        [Tooltip("Seconds the checklist takes to slide open when a round starts.")]
+        public float checklistOpenSeconds = 0.3f;
+
         [Tooltip("Fewest living sacrifices a round asks for.")]
         public int sacrificesMin = 1;
         [Tooltip("Most living sacrifices a round asks for.")]

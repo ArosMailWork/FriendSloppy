@@ -3,6 +3,7 @@
     "rootNamespace": "FriendSloppy.Features.HandItems.Tests",
     "references": [
         "FriendSloppy.Features.HandItems",
+        "Unity.Localization",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

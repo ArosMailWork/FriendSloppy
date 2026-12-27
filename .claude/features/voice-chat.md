@@ -46,8 +46,7 @@ Peer id = Mirror `connectionId` (UniVoice's `IAudioClient<int>`; host = 0).
 | `Net/` | `VoiceCodec` (`IVoiceEncoder`/`IVoiceDecoder`: native `Native/LibOpus`, managed Concentus fallback; `EncodeFilter`: media clock that counts every mic frame sent or not, 5 silence frames after speech), `VoiceJitterBuffer` (40..240 ms delay, never under one FMOD read + 20 ms = about 62 ms, lost packet rebuilt from the next one by FEC, concealment with fade, speed 1 ± 0.5 % to follow the sender's clock, frame blending to play off a pile-up (hard drop only past 1 s), `Gain` for volume above 100 %, `PeakLimiter.ForReceive` as safety) |
 | `VoiceSpatial` | pure distance and ear gains |
 | `FmodVoiceOutput` | `IAudioOutput` (UniVoice) + nested `Factory : IAudioOutputFactory`. One per remote peer |
-| `FmodVoicePlayback` | FMOD user stream per peer (2D; decode buffer = 2 mixer blocks, min 2048 samples, `StreamBufferSamples`; smaller than the mixer block = crackle, even with all voice options off), shared `Voice` group with limiter, applies `VoiceSpatial` every frame |
-| `FmodVoicePlayback` | FMOD user stream per peer (2D), shared `Voice` group with limiter (your own monitored voice: group `OwnVoice`), applies `VoiceSpatial` every frame |
+| `FmodVoicePlayback` | FMOD user stream per peer (2D; decode buffer = 2 mixer blocks, min 2048 samples, `StreamBufferSamples`; smaller than the mixer block = crackle, even with all voice options off), shared `Voice` group with limiter (your own monitored voice: group `OwnVoice`), applies `VoiceSpatial` every frame |
 | `VoicePlayer` | `NetworkBehaviour` on the player prefab: server-set `voicePeerId` SyncVar, FX preset SyncVar, global flag, `CmdRequestFx` |
 | `VoiceFxPreset` / `VoiceFxChain` | DSP preset ScriptableObject / applies DSPs to a channel |
 | `VoiceSettings` | serialised settings (input mode, mic, gain trim, noise suppression, echo cancellation, auto volume, gate threshold, voice volume, mute self) |

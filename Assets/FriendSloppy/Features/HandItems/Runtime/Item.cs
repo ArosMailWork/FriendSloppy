@@ -9,7 +9,6 @@ using Mirror;
 // using MoreMountains.Feedbacks;
 using UnityEngine;
 using UnityEngine.Localization;
-using UnityEngine.Localization.Settings;
 using UnityEngine.Serialization;
 using FriendSloppy.Core;
 using FriendSloppy.Features.Interact;
@@ -171,7 +170,7 @@ namespace FriendSloppy.Features.HandItems
         protected virtual void OnEnable()
         {
             SubscribeToEvents(true);
-            LocalizationSettings.SelectedLocaleChanged += OnInteractLocaleChanged;
+            ItemInteractLocalization.AddLocaleListener(OnInteractLocaleChanged);
             RefreshInteractLocalization();
 
             modelTransform.DOKill(false);
@@ -187,7 +186,7 @@ namespace FriendSloppy.Features.HandItems
         protected virtual void OnDisable()
         {
             SubscribeToEvents(false);
-            LocalizationSettings.SelectedLocaleChanged -= OnInteractLocaleChanged;
+            ItemInteractLocalization.RemoveLocaleListener(OnInteractLocaleChanged);
 
             if (_interactLocalizationRoutine != null)
             {
@@ -213,8 +212,11 @@ namespace FriendSloppy.Features.HandItems
 
         private IEnumerator ApplyInteractLocalization()
         {
+            // Without settings nothing below yields, so the English texts are set within OnEnable.
+            bool translate = ItemInteractLocalization.IsAvailable;
+
             string localizedName = null;
-            if (ShouldLocalizeInteractName())
+            if (translate && ShouldLocalizeInteractName())
             {
                 if (spawnableSo != null)
                 {
@@ -227,7 +229,7 @@ namespace FriendSloppy.Features.HandItems
             }
 
             string localizedTooltip = null;
-            yield return ItemInteractLocalization.FetchTooltip(_fallbackInteractTooltip, value => localizedTooltip = value);
+            if (translate) yield return ItemInteractLocalization.FetchTooltip(_fallbackInteractTooltip, value => localizedTooltip = value);
 
             if (ShouldLocalizeInteractName() && !string.IsNullOrEmpty(localizedName))
             {

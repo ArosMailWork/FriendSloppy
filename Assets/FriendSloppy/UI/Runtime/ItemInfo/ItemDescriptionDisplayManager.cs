@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Localization;
-using UnityEngine.Localization.Settings;
 using FriendSloppy.Features.HandItems;
 
 namespace FriendSloppy.UI
@@ -33,9 +32,9 @@ namespace FriendSloppy.UI
         /// <summary>Camera used to place the description canvas beside the item. Set by the composition root (App).</summary>
         public void SetCamera(Camera cam) => _camera = cam;
 
-        private void OnEnable() => LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged;
+        private void OnEnable() => ItemInteractLocalization.AddLocaleListener(OnLocaleChanged);
 
-        private void OnDisable() => LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
+        private void OnDisable() => ItemInteractLocalization.RemoveLocaleListener(OnLocaleChanged);
 
         private void OnDestroy()
         {
@@ -111,11 +110,15 @@ namespace FriendSloppy.UI
             int gen = _refreshGeneration;
             string localized = null;
 
-            yield return ItemDescriptionLocalization.FetchDescription(item.spawnableSo.spawnableID, s => localized = s);
-
-            if (string.IsNullOrEmpty(localized))
+            // Without settings nothing below yields: the English description is shown in the same frame.
+            if (ItemInteractLocalization.IsAvailable)
             {
-                yield return ItemDescriptionLocalization.FetchDefaultDescription(s => localized = s);
+                yield return ItemDescriptionLocalization.FetchDescription(item.spawnableSo.spawnableID, s => localized = s);
+
+                if (string.IsNullOrEmpty(localized))
+                {
+                    yield return ItemDescriptionLocalization.FetchDefaultDescription(s => localized = s);
+                }
             }
 
             if (gen != _refreshGeneration || canvas == null || item == null) yield break;

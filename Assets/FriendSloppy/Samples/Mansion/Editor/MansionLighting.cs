@@ -64,8 +64,8 @@ namespace FriendSloppy.Samples.Mansion.Editor
             new Lamp("Sewing", -5f, 2.6f, 20f, 10f, 3f, Warm),
             new Lamp("Landing", 3.5f, 2.8f, 20f, 8f, 2.5f, Warm),
             new Lamp("GuestRoom", 12f, 2.8f, 20f, 8f, 2.5f, Warm),
-            new Lamp("Attic", -4.5f, 2.6f, 21f, 10f, 2.5f, Damp),
-            new Lamp("Attic", 3.5f, 2.6f, 21f, 10f, 2.5f, Damp),
+            new Lamp("Attic", -4.5f, 2.6f, 21f, 10f, 3f, Warm),
+            new Lamp("Attic", 3.5f, 2.6f, 21f, 10f, 3f, Warm),
             // Ends of the long corridors: the single middle lamp leaves them black.
             new Lamp("NorthCorridor", -11f, 2.6f, 26.5f, 8f, 2f, Candle),
             new Lamp("NorthCorridor", 10f, 2.6f, 26.5f, 8f, 2f, Candle),

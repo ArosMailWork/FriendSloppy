@@ -2,6 +2,7 @@
 // Read-only; put it on a HUD canvas and assign the parts (RitualBuilder.AddHud does). Texts change only when their value
 // does. Extend: a new step goes into RitualRules.Checklist, not here.
 using System.Collections.Generic;
+using FriendSloppy.Input;
 using TMPro;
 using UnityEngine;
 
@@ -120,7 +121,9 @@ namespace FriendSloppy.Features.Ritual
 
         private void Slide(float seconds)
         {
-            _open = seconds > 0f ? Mathf.Min(1f, _open + Time.unscaledDeltaTime / seconds) : 1f;
+            // Stays closed under the loading screen (input layer Cutscene), else nobody sees it open.
+            float step = InputEvents.ActiveLayer == InputLayer.Cutscene ? 0f : Time.unscaledDeltaTime;
+            _open = seconds > 0f ? Mathf.Min(1f, _open + step / seconds) : 1f;
             var size = new Vector2(checklist.sizeDelta.x, _listHeight * Mathf.SmoothStep(0f, 1f, _open));
             if (checklist.sizeDelta != size) checklist.sizeDelta = size;
         }

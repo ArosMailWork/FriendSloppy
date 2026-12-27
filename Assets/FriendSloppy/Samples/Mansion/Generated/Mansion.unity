@@ -63166,8 +63166,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 2
-  m_Color: {r: 0.7254902, g: 0.7882353, b: 0.627451, a: 1}
-  m_Intensity: 6.25
+  m_Color: {r: 1, g: 0.7764706, b: 0.5411765, a: 1}
+  m_Intensity: 7.5
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -156081,8 +156081,8 @@ Light:
   m_Enabled: 1
   serializedVersion: 12
   m_Type: 2
-  m_Color: {r: 0.7254902, g: 0.7882353, b: 0.627451, a: 1}
-  m_Intensity: 6.25
+  m_Color: {r: 1, g: 0.7764706, b: 0.5411765, a: 1}
+  m_Intensity: 7.5
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208

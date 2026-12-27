@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
 using UnityEngine.ResourceManagement.AsyncOperations;
 
@@ -10,6 +11,22 @@ namespace FriendSloppy.Features.HandItems
         public const string StringTable = "GWYF_Items_Localization";
         public const string PickUpTooltipKey = "gameplay.item.interact.pick_up";
         public const string PressInteractTooltipKey = "gameplay.item.interact.press_e";
+
+        /// <summary>
+        /// False when the project has no Localization settings: callers then use their English text at once.
+        /// Check this before any other LocalizationSettings member: those create default settings, start Addressables and log errors.
+        /// </summary>
+        public static bool IsAvailable => LocalizationSettings.HasSettings;
+
+        public static void AddLocaleListener(Action<Locale> listener)
+        {
+            if (IsAvailable) LocalizationSettings.SelectedLocaleChanged += listener;
+        }
+
+        public static void RemoveLocaleListener(Action<Locale> listener)
+        {
+            if (IsAvailable) LocalizationSettings.SelectedLocaleChanged -= listener;
+        }
 
         public static string NameKey(int spawnableId) => $"gameplay.item.{spawnableId}.interact.name";
 
@@ -25,6 +42,12 @@ namespace FriendSloppy.Features.HandItems
 
         public static IEnumerator FetchString(string key, Action<string> onComplete)
         {
+            if (!IsAvailable)
+            {
+                onComplete?.Invoke(null);
+                yield break;
+            }
+
             AsyncOperationHandle<string> handle = LocalizationSettings.StringDatabase.GetLocalizedStringAsync(
                 StringTable,
                 key,

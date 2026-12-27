@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using UnityEngine.Localization.Settings;
 using UnityEngine.ResourceManagement.AsyncOperations;
+using FriendSloppy.Features.HandItems;
 
 namespace FriendSloppy.UI
 {
@@ -21,6 +22,12 @@ namespace FriendSloppy.UI
 
         public static IEnumerator FetchString(string key, Action<string> onComplete)
         {
+            if (!ItemInteractLocalization.IsAvailable)
+            {
+                onComplete?.Invoke(null);
+                yield break;
+            }
+
             AsyncOperationHandle<string> handle = LocalizationSettings.StringDatabase.GetLocalizedStringAsync(
                 StringTable,
                 key,

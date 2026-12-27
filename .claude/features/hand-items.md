@@ -34,7 +34,7 @@ Removing `Interact` breaks it (items are interactables). Player and Grab do not 
 | `Item` | `InteractableBase` subclass for pick-up objects: server pick-up/drop/throw/hand enter-exit, hand rig + tint (`IHandTint` from PlayerFeatures, implemented by `PlayerCosmetics`, followed live while held), `OnUseItem` hook, `CmdUseItem` (only the holder's connection). Derive for real items. |
 | `ItemAction` | Data row shown by the held-item HUD (name, key, hold). |
 | `SpawnableSO` | Spawnable id/name/description/prefab asset. |
-| `ItemInteractLocalization` | Localised interact name/tooltip lookup used by `Item`. |
+| `ItemInteractLocalization` | Localised interact name/tooltip lookup used by `Item`; also the one gate (`IsAvailable`, `Add/RemoveLocaleListener`) for all item texts: without Localization settings (current state, English only) nothing touches `LocalizationSettings` and the authored English text is used at once. |
 | `ItemThrowSettings` | Throw tuning asset (replaces `IItemThrowSettings`/PlayerSettings). |
 
 ## Settings
